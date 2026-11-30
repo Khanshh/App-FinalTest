@@ -41,7 +41,12 @@ local.properties
 *.p12
 *.p8
 *.mobileprovision
+<<<<<<< HEAD
 
 # Keep package-lock.json, .nvmrc, Expo config and Maven wrapper files tracked.
 # Personal / per-member working folders
 nhan/
+=======
+# Local AI skills
+/.agents/skills/
+>>>>>>> 612c957 (skilss)
