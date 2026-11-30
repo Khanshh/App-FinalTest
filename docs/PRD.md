@@ -1,5 +1,9 @@
 # PRD — Ứng dụng Android đặt sân cầu lông
 
+**Quyết định mới đã xác nhận:** Đăng nhập bằng Gmail và OTP gửi qua email; khách được hủy lịch bất cứ lúc nào, không áp dụng mốc 24 giờ. Các mục cũ quy định mật khẩu hoặc hạn hủy không còn là quyết định hiện hành. Trạng thái đơn được hủy, hoàn tiền và thời lượng khung còn cần làm rõ.
+
+**Lưu ý chuyển đổi nghiệp vụ:** Người dùng đã chọn hướng theo thiết kế [pen.dev](../pendev/untitled.pen). Phạm vi mới và các điểm chưa chốt được tổng hợp tại [DESIGN.md](DESIGN.md). Nội dung PRD 1.0 bên dưới là phương án cũ, không còn là nguồn chốt khi mâu thuẫn với thiết kế; cần cập nhật lại sau khi xác nhận các điểm chưa rõ.
+
 - **Phiên bản:** 1.0
 - **Ngày cập nhật:** 02/11/2026
 - **Trạng thái:** Đã được người dùng phê duyệt để lưu tài liệu.
@@ -8,6 +12,18 @@
 - **Phạm vi được duyệt:** Nhiều cơ sở, nhiều chủ sân; ba vai trò; chủ sân đăng ký để Admin xét duyệt; một chủ quản lý nhiều cơ sở.
 
 Tài liệu mô tả nghiệp vụ và phạm vi sản phẩm, không phải thiết kế kỹ thuật. Việc phê duyệt tài liệu không đồng nghĩa triển khai các chức năng ngoài MVP.
+
+## Phạm vi sản phẩm mới theo pen.dev
+
+**Nguồn hiện hành:** [DESIGN.md](DESIGN.md) và [thiết kế pen.dev](../pendev/untitled.pen). Phần PRD 1.0 từ mục 1 bên dưới được giữ để tham khảo lịch sử, không phải đặc tả hiện hành cho các điểm mâu thuẫn.
+
+Sản phẩm gồm khách chưa đăng nhập, khách hàng, chủ sân và Admin. Các nhóm chức năng theo thiết kế gồm xem/tìm/chia sẻ cơ sở và lịch; đăng nhập Gmail bằng OTP qua email; đặt, thanh toán QR, xem và hủy lịch; đánh giá; ưu đãi; thông báo; tin nhắn; hồ sơ và cài đặt; đăng ký chủ sân, quản lý cơ sở/sân/lịch; Admin duyệt hồ sơ và tra cứu. Chi tiết và trạng thái chưa xác nhận xem DESIGN.md.
+
+**Các quyết định đã xác nhận:** khách được hủy bất cứ lúc nào, không áp dụng giới hạn 4 hoặc 24 giờ; xác thực dùng Gmail và OTP qua email. Thiết kế mô tả thanh toán QR nhưng phương thức xác nhận giao dịch chưa chốt. Thời lượng khung, phạm vi hủy theo trạng thái đơn, hoàn tiền và các quyết định mở khác chưa chốt; không suy diễn từ phần lịch sử bên dưới.
+
+---
+
+# Phụ lục lịch sử — PRD 1.0 (không phải đặc tả mới)
 
 ## 1. Bối cảnh và mục tiêu
 
@@ -31,7 +47,7 @@ Tài liệu mô tả nghiệp vụ và phạm vi sản phẩm, không phải thi
 | Thành phần | Công nghệ |
 |---|---|
 | Frontend Android | React Native, TypeScript, Expo |
-| Backend | Java, Spring Boot |
+| Backend | Python, FastAPI |
 | Database | PostgreSQL |
 | Công cụ phát triển | Android Studio Emulator, VS Code, Codex CLI |
 

@@ -515,8 +515,8 @@ Không tự quy định một tài liệu luôn thắng mọi tài liệu khác.
 - Không sửa migration đã được nhóm áp dụng; thêm migration mới cho thay đổi tiếp theo.
 - Các migration V001–V006 đã được dự kiến trong ROADMAP; không tùy tiện dùng trùng version cho việc khác.
 - Nếu hai bản nháp chưa áp dụng bị trùng version, thống nhất lại trước khi merge.
-- Kiểm tra migration trên PostgreSQL test và Hibernate validate; Git merge sạch không chứng minh migration chạy đúng.
-- Không reset database của thành viên khác hoặc dùng `ddl-auto=update` để che lỗi.
+- Kiểm tra migration trên PostgreSQL test và kiểm thử mapping PostgreSQL; Git merge sạch không chứng minh migration chạy đúng.
+- Không reset database của thành viên khác hoặc tự động sửa schema để che lỗi migration/mapping.
 
 Demo seed và fixture test phải tách đúng mục đích theo ROADMAP, không đưa seed demo vào chuỗi migration schema tự chạy ở mọi môi trường.
 
@@ -524,7 +524,7 @@ Demo seed và fixture test phải tách đúng mục đích theo ROADMAP, không
 
 - Báo trước khi sửa cấu hình dependency và lockfile.
 - Giữ bộ Expo/React/React Native tương thích; không nâng riêng từng thành phần theo ý mình.
-- Commit `package-lock.json`, dùng npm theo TECH_STACK; giữ Maven Wrapper khi backend được thiết lập.
+- Commit `package-lock.json`, dùng npm theo TECH_STACK; khóa dependency Python khi backend được thiết lập.
 - Không xóa lockfile hoặc lấy nguyên một phía một cách máy móc để tránh conflict.
 - Thống nhất dependency cần giữ, cập nhật lockfile bằng công cụ tương ứng và kiểm tra cài sạch.
 - Không thêm thư viện/công nghệ ngoài phạm vi đã chốt chỉ để giải quyết xung đột.

@@ -1,5 +1,9 @@
 # API SPEC — REST API ứng dụng đặt sân cầu lông
 
+**Thay đổi hợp đồng đang chờ thiết kế:** Đăng nhập Gmail + OTP thay cho hợp đồng email/mật khẩu cũ; không áp dụng điều kiện hủy trước 24 giờ. Endpoint, request/response, bảo mật OTP, các trạng thái được hủy và chính sách hoàn tiền chưa chốt; không triển khai các endpoint cũ như hợp đồng mới.
+
+**Lưu ý chuyển đổi nghiệp vụ:** Hợp đồng API bên dưới là phiên bản cũ, chưa đáp ứng đầy đủ thiết kế pen.dev trong [DESIGN.md](DESIGN.md). Không tự triển khai như hợp đồng cuối cho nghiệp vụ mới; cần thống nhất các quy tắc chưa rõ rồi cập nhật endpoint/schema.
+
 - **Phiên bản:** 1.0
 - **Ngày cập nhật:** 02/11/2026
 - **Trạng thái:** Thiết kế đã được người dùng phê duyệt và yêu cầu lưu tài liệu.
@@ -8,7 +12,15 @@
 
 Các endpoint tham chiếu request DTO, response DTO, validation, authentication và định dạng lỗi dùng chung trong tài liệu. Các tham chiếu này là một phần hợp đồng của từng endpoint, không phải phần để trống cho người triển khai tự quyết định.
 
-Đây là đặc tả thiết kế. Việc lưu tài liệu không tạo controller, service, DTO Java, OpenAPI implementation, migration hoặc code frontend.
+Đây là đặc tả thiết kế. Việc lưu tài liệu không tạo controller, service, schema Pydantic, OpenAPI implementation, migration hoặc code frontend.
+
+## Trạng thái hợp đồng mới
+
+Đặc tả API bên dưới là **hợp đồng lịch sử**, chưa phải hợp đồng được duyệt cho phạm vi [DESIGN.md](DESIGN.md). Hợp đồng mới cần bao phủ Gmail/OTP, hủy không có ngưỡng 24 giờ, thanh toán QR, tin nhắn, đánh giá, ưu đãi và thông báo. Endpoint, schema và mã lỗi cho các chức năng này chưa được xác định. Không dùng API mật khẩu hoặc điều kiện hủy cũ như mô tả hiện hành; giữ chúng để đối chiếu trong quá trình thiết kế lại.
+
+---
+
+# Phụ lục lịch sử — API theo phạm vi cũ
 
 ## 1. Quy ước giao tiếp
 
@@ -34,7 +46,7 @@ Tiền truyền bằng chuỗi để giữ nguyên PostgreSQL bigint khi fronten
 
 Tạo tài nguyên thông thường trả 201 và Location tới endpoint chi tiết mà người gọi có quyền đọc. Đăng ký tài khoản trả UserDto và chưa đăng nhập nên không cần Location tới một API riêng tư. Token response và dữ liệu riêng tư dùng Cache-Control: no-store.
 
-Không trả trực tiếp JPA entity. Các projection/DTO phải được lựa chọn rõ theo phạm vi công khai, cá nhân, chủ sở hữu hoặc Admin.
+Không trả trực tiếp ORM model. Các projection/schema phải được lựa chọn rõ theo phạm vi công khai, cá nhân, chủ sở hữu hoặc Admin.
 
 ## 2. Authentication và phạm vi quyền
 
@@ -596,7 +608,7 @@ Location cho ví dụ là /api/v1/me/bookings/44444444-4444-4444-8444-4444444444
 
 ## 10. Kiểm chứng hợp đồng API
 
-- Mỗi endpoint có DTO vào/ra, validation, auth, status và lỗi; không serialize JPA entity.
+- Mỗi endpoint có schema vào/ra, validation, auth, status và lỗi; không serialize trực tiếp ORM model.
 - Endpoint công khai không trả dữ liệu khách đặt, tài khoản chủ hoặc dữ liệu nội bộ.
 - Không response trả password hash, refresh-token hash, request hash hoặc storage key.
 - Vai trò sai trả 403; tài nguyên riêng tư ngoài sở hữu hoặc sai cha–con trả 404.
@@ -619,7 +631,7 @@ Các mục trên là tiêu chí kiểm chứng cho giai đoạn lập trình, ch
 
 - Không có API thanh toán, QR, push notification, bản đồ, chat, đánh giá hoặc chuyển quyền sở hữu.
 - Không thêm API xóa tài khoản/cơ sở/sân hoặc tùy ý chỉnh trạng thái đơn.
-- Chưa viết controller, service, DTO Java, migration hoặc frontend; chỉ lưu hợp đồng đã thống nhất.
+- Chưa viết controller, service, schema Pydantic, migration hoặc frontend; chỉ lưu hợp đồng đã thống nhất.
 - Không thay đổi schema đã duyệt; trường dẫn xuất trong DTO không bắt buộc thêm cột database.
 
 Tham khảo chính thức:

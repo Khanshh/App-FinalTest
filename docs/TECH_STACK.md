@@ -1,5 +1,9 @@
 # TECH STACK — Ứng dụng Android đặt sân cầu lông
 
+**Quyết định mới:** Xác thực dựa trên Gmail và OTP gửi qua email; các lựa chọn băm mật khẩu bên dưới thuộc thiết kế cũ và không mặc định dùng cho luồng đăng nhập mới. Chưa chọn nhà cung cấp gửi email hay cơ chế OTP.
+
+**Lưu ý chuyển đổi nghiệp vụ:** Stack FastAPI/PostgreSQL vẫn là định hướng, nhưng phạm vi pen.dev mới tại [DESIGN.md](DESIGN.md) có thanh toán, chat, đánh giá, ưu đãi và thông báo. Các tuyên bố giới hạn phạm vi cũ bên dưới cần được rà soát; công cụ/tích hợp bổ sung chưa được chọn.
+
 - **Phiên bản tài liệu:** 1.0
 - **Ngày cập nhật:** 02/11/2026
 - **Trạng thái:** Bộ công nghệ đã được người dùng thống nhất và yêu cầu lưu tài liệu.
@@ -8,10 +12,18 @@
 
 Tài liệu này chốt các lựa chọn công nghệ và nguyên tắc sử dụng. Các phiên bản dependency cụ thể sẽ được kiểm tra tương thích khi thiết lập dự án rồi khóa lại. Chưa có môi trường cài đặt hoặc bản build được xác minh chỉ từ việc tạo tài liệu này.
 
+## Stack theo phạm vi mới
+
+Giữ React Native/Expo, Python/FastAPI, SQLAlchemy, Alembic và PostgreSQL làm định hướng. Đăng nhập dùng Gmail/OTP qua email; chưa chọn nhà cung cấp gửi email, cơ chế OTP hay tích hợp thanh toán QR. Chat, thông báo, đánh giá và ưu đãi cần thiết kế và lựa chọn dependency phù hợp sau khi chốt yêu cầu, không mặc định dùng hay loại trừ công nghệ cụ thể. Các giới hạn và mô tả xác thực cũ bên dưới chỉ mang tính lịch sử.
+
+---
+
+# Phụ lục lịch sử — stack theo phạm vi cũ
+
 ## 1. Nguyên tắc lựa chọn
 
 - Phù hợp sinh viên, dễ học, dễ debug, có tài liệu chính thức.
-- Tận dụng kinh nghiệm Java của nhóm và kinh nghiệm backend/FastAPI đã có.
+- Tận dụng kinh nghiệm backend/FastAPI đã có.
 - Một backend monolith, một PostgreSQL; chia module theo nghiệp vụ.
 - Chỉ thêm thư viện khi có nhu cầu rõ trong MVP.
 - Kiểm tra quyền sở hữu và tính đúng đắn của lịch đặt ở backend/database.
@@ -32,15 +44,15 @@ Tài liệu này chốt các lựa chọn công nghệ và nguyên tắc sử d�
 | HTTP client | Axios | REST API, header, timeout, xử lý lỗi dùng chung |
 | Lưu xác thực | Expo SecureStore | Lưu thông tin xác thực cần lưu bền trên thiết bị |
 | Chọn ảnh | Expo ImagePicker | Chọn ảnh cơ sở/sân từ thiết bị |
-| Backend | Java 21 + Spring Boot | API, phân quyền và nghiệp vụ |
-| Build backend | Maven Wrapper | Tải dependency, build và test |
-| Persistence | Spring Data JPA / Hibernate | Repository, ORM và transaction |
+| Backend | Python + FastAPI | API, phân quyền và nghiệp vụ |
+| Build backend | môi trường ảo Python + pyproject.toml | Tải dependency, build và test |
+| Persistence | SQLAlchemy + psycopg | Repository, ORM và transaction |
 | Database | PostgreSQL | Dữ liệu quan hệ và ràng buộc toàn vẹn |
-| Migration | Flyway | Quản lý phiên bản cấu trúc database |
-| Xác thực | Spring Security + JWT | Xác thực request và kiểm soát quyền |
-| Tài liệu API | springdoc-openapi + Swagger UI | Sinh OpenAPI và thử API trên trình duyệt |
+| Migration | Alembic | Quản lý phiên bản cấu trúc database |
+| Xác thực | FastAPI security + JWT | Xác thực request và kiểm soát quyền |
+| Tài liệu API | FastAPI OpenAPI + Swagger UI | Sinh OpenAPI và thử API trên trình duyệt |
 | Môi trường database | Docker Compose | Chạy PostgreSQL local nhất quán |
-| Kiểm thử backend | JUnit + Mockito, kiểm thử tích hợp PostgreSQL | Nghiệp vụ, phân quyền, transaction và đồng thời |
+| Kiểm thử backend | pytest + HTTPX, kiểm thử tích hợp PostgreSQL | Nghiệp vụ, phân quyền, transaction và đồng thời |
 | Xem database | DBeaver, tùy chọn | Xem bảng, dữ liệu và chạy SQL |
 | Công cụ làm việc | VS Code, Android Studio Emulator, Git | Viết code, chạy Android và quản lý phiên bản |
 
@@ -50,9 +62,9 @@ Zustand và Redux chưa được sử dụng. pgAdmin là phương án thay DBea
 
 ```mermaid
 flowchart LR
-    A[Ứng dụng Android React Native] -->|REST API / JSON| B[Spring Boot]
+    A[Ứng dụng Android React Native] -->|REST API / JSON| B[FastAPI]
     A -->|Upload ảnh multipart| B
-    B -->|JPA / SQL| C[(PostgreSQL)]
+    B -->|SQLAlchemy / SQL| C[(PostgreSQL)]
     B --> D[Thư mục lưu ảnh ngoài source code]
     E[Trình duyệt của nhóm phát triển] -->|Swagger UI| B
 ```
@@ -91,7 +103,7 @@ Quy trình sử dụng Expo:
 
 Expo Go là ứng dụng chạy thử. Development build là bản phát triển riêng của dự án. APK nghiệm thu được đóng gói để người dùng cài và chạy, vẫn cần Internet tới backend theo PRD.
 
-Người dùng cuối không cài Node.js, Java backend, Maven hoặc từng npm package. Những công cụ đó phục vụ máy phát triển và máy chạy backend.
+Người dùng cuối không cài Node.js, Python backend hoặc từng npm package. Những công cụ đó phục vụ máy phát triển và máy chạy backend.
 
 ### 4.2. Điều hướng: Expo Router
 
@@ -152,64 +164,18 @@ Chốt theme màu, typography, khoảng cách và các trạng thái tải/rỗn
 
 Không lưu mật khẩu trên thiết bị. AsyncStorage, nếu sau này cần cho tùy chọn không nhạy cảm, không thay thế SecureStore cho thông tin xác thực.
 
-## 5. Backend Java và Spring Boot
+## 5. Backend Python và FastAPI
 
-### 5.1. Ngôn ngữ, framework và build
+Backend dùng Python + FastAPI theo yêu cầu mới; frontend vẫn dùng TypeScript. Cần xác nhận Python được phép theo quy định môn học. Các phiên bản cụ thể sẽ được kiểm tra và khóa tại T01.01, chưa coi là đã kiểm chứng.
 
-Nhóm đã xác nhận môn học cho phép React Native và Java được dùng cho backend. Frontend tiếp tục dùng TypeScript; Java không thay thế TypeScript trong giao diện React Native.
+- FastAPI, Uvicorn, Pydantic: REST, validation, response schema và OpenAPI.
+- SQLAlchemy và psycopg: ORM, driver PostgreSQL và transaction; ban đầu dùng mô hình đồng bộ nhất quán.
+- Alembic: migration có phiên bản; review migration tự sinh và dùng SQL thủ công cho constraint PostgreSQL khi cần.
+- PyJWT và bcrypt: JWT và băm mật khẩu; kiểm tra tương thích khi khóa dependency.
+- pytest và HTTPX: unit/API test; kiểm thử transaction và đồng thời dùng PostgreSQL riêng.
+- Dùng môi trường ảo và `pyproject.toml`; khóa dependency sau khi xác minh setup.
 
-| Lựa chọn | Lý do/ưu điểm | Nhược điểm | Độ khó | Thay thế |
-|---|---|---|---|---|
-| Java 21 | Tận dụng kiến thức môn học, hệ sinh thái backend và kiểu dữ liệu chặt chẽ | Code có thể dài hơn Python; cần học idiom Java | Trung bình | Kotlin hoặc Python/FastAPI, không phải lựa chọn hiện tại |
-| Spring Boot | Phù hợp REST, security, JPA và transaction; cấu hình theo starter | Nhiều khái niệm hơn CRUD cơ bản; cần hiểu dependency injection | Trung bình | FastAPI tận dụng kinh nghiệm Python nhưng thay đổi công nghệ bắt buộc |
-| Maven Wrapper | Nhóm dùng cùng công cụ build, dependency khai báo tập trung | XML dài; lần đầu cần tải dependency | Thấp | Gradle |
-
-Kinh nghiệm HTTP, JSON, status code, JWT và thiết kế API với FastAPI vẫn áp dụng. Phần cần học thêm là Controller, Service, Repository, dependency injection, JPA và transaction.
-
-### 5.2. Các nhóm dependency
-
-Các tên dưới đây là định hướng cho Spring Boot 4.x; bộ phiên bản cụ thể phải được kiểm tra tại bước khởi tạo. Nếu đổi dòng Boot thì phải đối chiếu lại tên starter và thư viện tương thích.
-
-| Dependency/nhóm | Mục đích | Lưu ý và phương án thay thế |
-|---|---|---|
-| spring-boot-starter-webmvc | REST API, JSON, upload multipart | MVC phù hợp JPA; chưa cần WebFlux |
-| spring-boot-starter-validation | Kiểm tra request DTO | Không thay thế kiểm tra nghiệp vụ/quyền; tránh validation thủ công lặp lại |
-| spring-boot-starter-data-jpa | Repository, ORM, transaction | Học lazy loading và truy vấn để tránh N+1; JDBC là phương án thay thế |
-| spring-boot-starter-security | Xác thực, phân quyền, PasswordEncoder | Cần test cả truy cập thành công và bị từ chối; không tự viết toàn bộ cơ chế bảo mật |
-| spring-boot-starter-security-oauth2-resource-server | Kiểm tra JWT bearer token | Không tự cung cấp API đăng nhập/phát hành token; không yêu cầu thêm mạng xã hội hoặc dịch vụ OAuth ngoài |
-| org.postgresql:postgresql | JDBC driver PostgreSQL | Ưu tiên version được Boot quản lý tương thích |
-| spring-boot-starter-flyway + org.flywaydb:flyway-database-postgresql | Tích hợp migration PostgreSQL | Cần module PostgreSQL, không chỉ flyway-core |
-| org.springdoc:springdoc-openapi-starter-webmvc-ui | OpenAPI và Swagger UI | Version springdoc phải khớp dòng Boot |
-| Test starter tương ứng, JUnit, Mockito | Unit/integration test, security và persistence | Test nghiệp vụ database trên PostgreSQL; không giả định H2 có hành vi giống hoàn toàn |
-
-Boot quản lý bộ dependency tương thích; không tự pin các thư viện con tùy tiện. JPA có độ khó trung bình; Security/JWT trung bình–cao; Validation và tích hợp Swagger thấp–trung bình.
-
-### 5.3. Xác thực và quyền sở hữu
-
-- Spring Security xử lý xác thực và phân quyền; dùng JWT cho bearer token.
-- Dùng PasswordEncoder, dự kiến BCrypt, để băm mật khẩu; không lưu mật khẩu rõ.
-- Backend kiểm tra vai trò lẫn quan hệ sở hữu cho từng thao tác quản lý.
-- Chủ A không được xem thông tin khách hoặc sửa cơ sở, sân, đơn và bảo trì của chủ B dù biết mã dữ liệu.
-- Quyền sở hữu lấy từ tài khoản đã xác thực và database, không tin ownerId do client tự gửi.
-- Cơ chế phiên phải xử lý hết hạn, đăng xuất/thu hồi và cập nhật quyền sau xét duyệt. Chỉ xóa token trên điện thoại không làm token đã phát hành mất hiệu lực ở server.
-- Không để frontend coi quyền trong cache là nguồn quyết định cuối cùng.
-
-**Ưu điểm JWT:** Thuận tiện cho ứng dụng mobile và bearer API. **Nhược điểm:** Phải thiết kế vòng đời phiên và thu hồi; token không tự giải quyết quyền sở hữu. **Độ khó:** Trung bình–cao. **Thay thế:** Session phía server. Chi tiết token/phiên sẽ được thiết kế ở bước kiến trúc API và bảo mật, không bổ sung nghiệp vụ ngoài PRD.
-
-### 5.4. Swagger UI cho người đã quen FastAPI
-
-springdoc-openapi tạo mô tả OpenAPI từ API Spring, đồng thời cung cấp Swagger UI để xem request/response và thử gọi API trên trình duyệt.
-
-| FastAPI thường dùng | Spring Boot với springdoc |
-|---|---|
-| Swagger UI: /docs | Swagger UI mặc định: /swagger-ui.html |
-| OpenAPI: /openapi.json | OpenAPI mặc định: /v3/api-docs |
-| Pydantic request/response model | DTO và validation |
-| Khai báo route | Controller và mapping |
-
-Với backend local cổng 8080, Swagger thường ở `http://localhost:8080/swagger-ui.html`. Cần cấu hình quyền truy cập tài liệu trong môi trường phát triển và bearer authentication để thử API bảo vệ. Swagger không bỏ qua phân quyền của API.
-
-**Ưu điểm:** Dễ thử API trước khi frontend hoàn thành, hỗ trợ phối hợp và demo. **Nhược điểm:** Cần mô tả DTO/lỗi và cấu hình security chính xác. **Độ khó:** Thấp–trung bình. **Thay thế:** Postman có thể bổ trợ thử API nhưng không thay thế hoàn toàn tài liệu OpenAPI tự sinh.
+Bearer JWT phải được xác minh chữ ký, issuer, audience, hạn và trạng thái phiên; quyền hiện tại và sở hữu lấy từ database. Không tin ownerId client gửi. Refresh token lưu hash, phiên có thể thu hồi. Trả Pydantic schema thay vì ORM model. Xử lý tập trung lỗi theo RFC 9457 và API_SPEC, bao gồm validation mặc định của FastAPI. Swagger tại `/docs`, OpenAPI tại `/openapi.json` trong local/test; production mặc định tắt tài liệu. Swagger không bỏ qua quyền API.
 
 ## 6. PostgreSQL và quản lý cấu trúc dữ liệu
 
@@ -224,7 +190,7 @@ Nguyên tắc:
 - Khóa ngoại và ràng buộc hợp lệ bảo vệ dữ liệu.
 - Tên sân duy nhất trong một cơ sở; không bắt buộc duy nhất toàn nền tảng.
 - Tiền VND nguyên đồng dùng kiểu số nguyên đủ lớn, không dùng float/double; lưu giá đã chốt trong đơn.
-- Dùng java.time; lịch kinh doanh diễn giải theo Asia/Ho_Chi_Minh. Thời điểm sự kiện lưu nhất quán, tách với ngày/giờ kinh doanh tại địa phương khi thiết kế schema.
+- Dùng datetime và zoneinfo của Python; lịch kinh doanh diễn giải theo Asia/Ho_Chi_Minh. Thời điểm sự kiện lưu nhất quán, tách với ngày/giờ kinh doanh tại địa phương khi thiết kế schema.
 - Có chỉ mục cho các truy vấn thực tế: chủ/cơ sở/sân, ngày và trạng thái.
 - Không xóa mất lịch sử đơn, sân và xét duyệt mà PRD yêu cầu giữ lại.
 
@@ -232,7 +198,7 @@ Nguyên tắc:
 
 ### 6.2. Transaction và chống đặt trùng
 
-- Không chỉ kiểm tra trống rồi lưu ở Java: hai request có thể cùng thấy trống.
+- Không chỉ kiểm tra trống rồi lưu trong backend: hai request có thể cùng thấy trống.
 - Với khung cố định 60 phút, định hướng dùng dữ liệu chiếm khung đang hiệu lực với ràng buộc duy nhất theo sân, ngày và khung; cả đặt sân lẫn bảo trì phải được bảo vệ bằng cùng cơ chế chống xung đột.
 - Đặt nhiều khung thực hiện trong một transaction; một khung xung đột khiến toàn yêu cầu thất bại.
 - Hủy giải phóng khả dụng nhưng vẫn giữ lịch sử và chi tiết đơn.
@@ -241,18 +207,9 @@ Nguyên tắc:
 
 Schema và chiến lược khóa chi tiết được chốt ở bước thiết kế database/API. Đây là yêu cầu kỹ thuật để đáp ứng PRD, không phải tính năng giữ chỗ tạm hoặc hàng đợi đặt sân.
 
-### 6.3. Flyway
+### 6.3. Alembic
 
-Flyway quản lý thay đổi database bằng các file migration có phiên bản, thường viết bằng SQL. Nó ghi nhận migration đã chạy để chỉ áp dụng phần còn thiếu theo thứ tự.
-
-Ví dụ: V1 tạo tài khoản; V2 tạo cơ sở và sân; V3 tạo đơn đặt. Máy đã có V1–V2 chỉ cần chạy thêm V3. Vai trò tương tự Alembic trong dự án Python dùng migration, dù cách khai báo và workflow có khác.
-
-- **Lý do/ưu điểm:** Các thành viên có cùng lịch sử schema, thay đổi được review bằng Git, dễ dựng database mới.
-- **Nhược điểm:** Cần thống nhất thứ tự migration; không sửa migration đã được chia sẻ và áp dụng, mà tạo migration mới.
-- **Độ khó:** Thấp–trung bình.
-- **Thay thế:** Liquibase; chưa dùng đồng thời hai công cụ migration.
-
-Flyway quản lý schema; Hibernate kiểm tra schema khớp mapping bằng chế độ validate. Không dùng ddl-auto=update làm cách đồng bộ schema chính. Dữ liệu mẫu/test tách khỏi dữ liệu vận hành và không ghi đè tùy tiện dữ liệu thật.
+Alembic quản lý migration schema. Review revision tự sinh, nhất là constraint, index và cột generated; dùng SQL thủ công khi cần. Không sửa migration đã áp dụng chung; tạo revision mới. Không dùng `create_all` để tự sửa schema khi khởi động. Kiểm tra mapping và schema bằng integration test PostgreSQL; dữ liệu demo/test tách khỏi dữ liệu vận hành.
 
 ### 6.4. Công cụ xem database
 
@@ -266,7 +223,7 @@ REST API trao đổi JSON; upload ảnh dùng multipart. HTTPS cho môi trườn
 
 Nguyên tắc:
 
-- API dùng DTO, không trả trực tiếp JPA entity.
+- API dùng DTO, không trả trực tiếp ORM model.
 - Chuẩn hóa lỗi validation, chưa đăng nhập, thiếu quyền, xung đột lịch và thay đổi giá.
 - Chỉ hiển thị đặt thành công sau xác nhận từ backend.
 - Mất kết nối lúc gửi đơn cần kiểm tra lại kết quả hoặc gửi lại cùng định danh yêu cầu; không mù quáng tạo yêu cầu mới.
@@ -279,7 +236,7 @@ Không định nghĩa toàn bộ endpoint/schema request-response trong tài li�
 
 ## 8. Lưu trữ ảnh
 
-- Chọn ảnh bằng Expo ImagePicker; upload qua Spring Boot.
+- Chọn ảnh bằng Expo ImagePicker; upload qua FastAPI.
 - Backend kiểm tra quyền, loại file và dung lượng; đặt định danh lưu trữ do server quản lý.
 - File lưu ở thư mục ngoài source code; database lưu đường dẫn/metadata.
 - URL ảnh phải truy cập được từ Emulator/thiết bị, không dùng đường dẫn file nội bộ của máy backend.
@@ -292,7 +249,7 @@ Không định nghĩa toàn bộ endpoint/schema request-response trong tài li�
 ### 9.1. Mặc định: Docker chỉ chạy PostgreSQL
 
 - Docker Compose khai báo PostgreSQL và volume lưu dữ liệu.
-- Backend chạy trực tiếp để debug Java; Expo/Metro chạy trực tiếp; Emulator chạy trên máy.
+- Backend chạy trực tiếp để debug Python; Expo/Metro chạy trực tiếp; Emulator chạy trên máy.
 - Không dùng image tag latest làm cách giữ phiên bản; ghi rõ phiên bản đã kiểm tra.
 - Xóa/tạo lại container không được đồng nghĩa tự xóa volume dữ liệu.
 - Database local và database test dùng dữ liệu riêng.
@@ -313,9 +270,9 @@ Nên đặt bản làm việc ngoài thư mục OneDrive để giảm vấn đ�
 
 ### 10.1. Quy trình dự kiến
 
-1. Cài Node LTS tương thích, JDK backend, Android Studio và Android SDK theo Expo SDK đã chọn.
+1. Cài Node LTS tương thích, Python backend và JDK Android, Android Studio và Android SDK theo Expo SDK đã chọn.
 2. Tạo AVD có Android API level được hỗ trợ, chọn system image phù hợp CPU và bật tăng tốc phần cứng.
-3. Khởi động PostgreSQL rồi backend Spring Boot.
+3. Khởi động PostgreSQL rồi backend FastAPI.
 4. Khởi động Emulator và Metro; mở Expo Go để thử nếu tương thích hoặc cài development build.
 5. Kiểm tra app gọi được backend, tải ảnh và thực hiện các luồng nghiệp vụ.
 6. Build APK nghiệm thu độc lập, cài và thử khi Metro đã tắt.
@@ -338,13 +295,11 @@ Khi triển khai, app kết nối backend qua URL HTTPS; database chỉ do backe
 
 ### 11.1. Trạng thái phiên bản
 
-- **Java backend:** Chọn Java 21.
-- **Spring Boot:** Định hướng dòng stable tương thích Java 21; dòng 4.1.x đã được xem xét trong thảo luận. Phiên bản cuối được ghi rõ sau kiểm tra setup.
+- **Python/FastAPI/SQLAlchemy/Alembic:** Chọn và khóa bộ tương thích sau kiểm tra setup.
 - **Expo/React Native/React:** Chọn nguyên bộ được Expo SDK stable hỗ trợ. Không nâng từng thành phần độc lập; kiểm tra khả năng dùng Expo Go khi cần.
 - **Node:** Chọn một dòng LTS đáp ứng yêu cầu SDK, thống nhất cho nhóm.
-- **PostgreSQL:** Dòng 18 đã được xem xét; chốt minor/patch sau kiểm tra JDBC và Flyway tương ứng.
-- **springdoc:** Chọn theo bảng tương thích Spring Boot, không lấy tùy ý phiên bản của hướng dẫn khác.
-- **Android JDK/Gradle/SDK:** Theo yêu cầu template Expo/native build; Java 21 backend không tự quyết định JDK build Android.
+- **PostgreSQL:** Dòng 18 đã được xem xét; chốt minor/patch sau kiểm tra driver PostgreSQL và Alembic tương ứng.
+- **Android JDK/Gradle/SDK:** Theo yêu cầu template Expo/native build; Python backend không tự quyết định JDK build Android.
 
 Các dòng được xem xét không phải tuyên bố đã cài hoặc build thành công. Sau smoke test môi trường, cập nhật bảng phiên bản chính xác vào tài liệu và khóa trong cấu hình dự án.
 
@@ -352,7 +307,7 @@ Các dòng được xem xét không phải tuyên bố đã cài hoặc build th
 
 - Dùng npm làm package manager frontend; commit package-lock.json và dùng npm ci khi dựng lại đúng bộ dependency.
 - Cài native module bằng npx expo install khi phù hợp; kiểm tra bằng Expo Doctor.
-- Dùng Maven Wrapper; tận dụng dependency management của Spring Boot.
+- Dùng môi trường ảo, pyproject.toml và khóa dependency backend sau khi kiểm chứng.
 - Không dùng ép cài dependency xung đột làm cách xử lý mặc định.
 - Chỉ thêm thư viện phục vụ chức năng cụ thể; không cài Redux/Zustand hay nhiều bộ UI/navigation song song.
 - Kiểm tra cài sạch trên máy thành viên khác từ sớm.
@@ -367,8 +322,8 @@ Các dòng được xem xét không phải tuyên bố đã cài hoặc build th
 | Expo, React, React Native lệch | Giữ bộ SDK, lockfile và chạy kiểm tra tương thích |
 | Native dependency không hỗ trợ phiên bản hiện tại | Thử sớm trên development build; chỉ giữ thư viện đã xác minh |
 | Node/JDK/Gradle khác nhau giữa máy | Ghi và thống nhất phiên bản theo từng toolchain |
-| Sao chép hướng dẫn Boot cũ | Đối chiếu tên starter, jakarta.*, Security và springdoc theo dòng Boot đã chọn |
-| Flyway không nhận PostgreSQL | Kiểm tra module PostgreSQL và bộ version, không tắt migration để bỏ qua lỗi |
+| Dependency Python không tương thích | Kiểm tra phiên bản Python và lockfile trên môi trường sạch |
+| Alembic không nhận PostgreSQL | Kiểm tra module PostgreSQL và bộ version, không tắt migration để bỏ qua lỗi |
 | HTTP bị Android chặn | Cấu hình phát triển phù hợp; môi trường triển khai dùng HTTPS |
 | Nhầm lỗi CORS với lỗi mạng native | Native không áp dụng CORS như trình duyệt; kiểm tra URL, firewall, port và HTTP policy trước |
 | Windows–WSL hoặc OneDrive | Thống nhất nơi chạy tiến trình, cấu trúc thư mục và file watcher |
@@ -381,7 +336,7 @@ Không thể cam kết mọi máy đều tải/build được. Bộ phiên bản
 
 ### 12.1. Smoke test môi trường
 
-- Dựng database rỗng, chạy Flyway, khởi động backend và mở Swagger UI.
+- Dựng database rỗng, chạy Alembic, khởi động backend và mở Swagger UI.
 - Dựng frontend từ lockfile, mở trên Emulator và gọi được một API.
 - Kiểm tra Paper, navigation, nhập form, chọn/upload/hiển thị ảnh và SecureStore.
 - Build development build, sau đó kiểm tra APK độc lập.
@@ -389,18 +344,18 @@ Không thể cam kết mọi máy đều tải/build được. Bộ phiên bản
 
 ### 12.2. Kiểm thử nghiệp vụ theo PRD
 
-- JUnit/Mockito cho tính giá, quy tắc ngày/giờ và mốc hủy; không chỉ kiểm tra code CRUD đơn giản.
+- pytest/unittest.mock cho tính giá, quy tắc ngày/giờ và mốc hủy; không chỉ kiểm tra code CRUD đơn giản.
 - Kiểm thử API/Security cho khách, chủ A, chủ B và Admin, gồm gửi trực tiếp mã tài nguyên ngoài quyền sở hữu.
 - Kiểm thử tích hợp với PostgreSQL cho constraint, transaction và các yêu cầu đặt/bảo trì đồng thời.
 - Kiểm thử đơn nhiều khung thành công toàn bộ hoặc thất bại toàn bộ, gửi lại không tạo trùng.
 - Kiểm thử xét duyệt đồng thời, rollback khi cấp quyền/tạo cơ sở thất bại và cập nhật quyền sau duyệt.
 - Kiểm tra UI chuyển cơ sở không lẫn dữ liệu, đăng xuất không lộ cache riêng tư, tải/lỗi/rỗng và mất mạng lúc đặt.
 
-**Ưu điểm:** Tập trung kiểm chứng rủi ro quan trọng. **Nhược điểm:** Integration test cần môi trường PostgreSQL riêng. **Độ khó:** Trung bình. Mockito phù hợp unit test nhưng không thay thế database thật cho kiểm thử concurrency/SQL.
+**Ưu điểm:** Tập trung kiểm chứng rủi ro quan trọng. **Nhược điểm:** Integration test cần môi trường PostgreSQL riêng. **Độ khó:** Trung bình. Mock phù hợp unit test nhưng không thay thế database thật cho kiểm thử concurrency/SQL.
 
 ## 13. Giới hạn và bước tiếp theo
 
-- Chưa dùng Redux/Zustand, Redis, Kafka, microservices, Spring Cloud, GraphQL hoặc WebSocket.
+- Chưa dùng Redux/Zustand, Redis, Kafka, microservices, GraphQL hoặc WebSocket.
 - Chưa tích hợp thanh toán, bản đồ, QR, push notification hoặc các tính năng ngoài MVP đã nêu trong PRD.
 - Công nghệ thay thế trong tài liệu là thông tin so sánh, không phải yêu cầu cài tất cả.
 - Tạo tài liệu này không khởi tạo source frontend/backend, không cài package, không chạy migration và không thay đổi PRD.
@@ -418,12 +373,9 @@ Không thể cam kết mọi máy đều tải/build được. Bộ phiên bản
 - [Axios](https://axios-http.com/docs/intro).
 - [Expo SecureStore](https://docs.expo.dev/versions/latest/sdk/securestore/).
 - [Expo ImagePicker](https://docs.expo.dev/versions/latest/sdk/imagepicker/).
-- [Spring Boot: yêu cầu hệ thống](https://docs.spring.io/spring-boot/system-requirements.html).
-- [Spring Boot: starters và quản lý dependency](https://docs.spring.io/spring-boot/reference/using/build-systems.html).
-- [Spring Security: JWT resource server](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html).
-- [springdoc-openapi: Swagger UI và bảng tương thích](https://springdoc.org/).
-- [Spring Boot: database initialization và Flyway](https://docs.spring.io/spring-boot/how-to/data-initialization.html).
-- [Flyway: migration](https://documentation.red-gate.com/flyway/flyway-concepts/migrations).
+- [FastAPI](https://fastapi.tiangolo.com/).
+- [SQLAlchemy](https://docs.sqlalchemy.org/).
+- [Alembic](https://alembic.sqlalchemy.org/).
 - [PostgreSQL: constraints](https://www.postgresql.org/docs/current/ddl-constraints.html).
 - [Docker Compose](https://docs.docker.com/compose/intro/features-uses/).
 - [Expo: Android Studio Emulator](https://docs.expo.dev/workflow/android-studio-emulator/).
