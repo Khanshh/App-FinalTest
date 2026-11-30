@@ -43,3 +43,6 @@ local.properties
 *.mobileprovision
 # Local AI skills
 /.agents/skills/
+
+# Pendev
+/pendev/
