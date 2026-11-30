@@ -1,132 +1,75 @@
-# DESIGN — Định hướng giao diện ứng dụng đặt sân cầu lông
+# DESIGN — Thiết kế SHUTTLE theo pen.dev
 
-- **Phiên bản:** 1.0 — 10/11/2026.
-- **Trạng thái:** Đã thống nhất giữ phong cách mẫu, điều chỉnh theo MVP hiện hành.
-- **Nguồn thiết kế:** [pendev.txt](../pendev.txt), bản HTML với ảnh nhúng và các khung giao diện SHUTTLE.
-- **Tham chiếu:** [PRD](PRD.md), [Tech Stack](TECH_STACK.md), [Architecture](ARCHITECTURE.md), [API Spec](API_SPEC.md), [Roadmap](ROADMAP.md).
+- **Nguồn chính:** [pendev/untitled.pen](../pendev/untitled.pen); font đi kèm trong `pendev/fonts/`.
+- **Trạng thái:** Cập nhật theo yêu cầu chuyển nghiệp vụ sang thiết kế pen.dev. File thiết kế là nguồn tham chiếu về màn hình và nội dung; những quy tắc chưa thể xác định được ghi rõ bên dưới.
+- **Phạm vi:** Khách chưa đăng nhập, khách hàng, chủ sân và Admin. Mọi chức năng hiển thị trong thiết kế đều thuộc phạm vi sản phẩm định hướng mới; thứ tự triển khai và tiêu chí nghiệm thu chi tiết chưa được chốt.
 
-Tài liệu ghi nhận định hướng thị giác và cách áp dụng mẫu vào MVP. Đây không phải thiết kế hoàn chỉnh cho toàn bộ ứng dụng. Mẫu không thay đổi hợp đồng API, schema, phân quyền hoặc quy tắc nghiệp vụ đã duyệt.
+## 1. Định hướng chung
 
-## 1. Phạm vi nguồn thiết kế
+SHUTTLE là ứng dụng đặt sân cầu lông. Giao diện sử dụng nền sáng, chữ đậm, điểm nhấn xanh, thẻ sân và điều hướng dưới. Có các thành phần dùng chung như nút, thanh điều hướng, thẻ và dòng menu. Nội dung ví dụ, tên cơ sở, địa chỉ, số liệu, tài khoản ngân hàng, ảnh và giá trong thiết kế là dữ liệu minh họa, không mặc định là dữ liệu thật.
 
-File nguồn chứa 7 khung, kích thước tham chiếu 390 × 844:
+Ứng dụng có các trạng thái: khách chưa đăng nhập, người dùng đã đăng nhập, chủ sân đã được duyệt và Admin. Chủ sân vẫn có thể dùng chức năng khách hàng. Phân quyền và quyền sở hữu phải được kiểm tra phía server.
 
-| Khung trong nguồn | Nội dung | Cách sử dụng |
-|---|---|---|
-| 01 · Welcome | Ảnh nền, thương hiệu, lời giới thiệu, nút bắt đầu | Tham khảo phong cách; chưa chốt là màn hình khởi động bắt buộc |
-| 02 · Đăng nhập — điện thoại | Nhập số điện thoại, nhận mã, Google, tiếp tục với tư cách khách | Giữ phong cách; thay luồng bằng email + mật khẩu |
-| 02 · Đăng nhập — email | Email và liên kết/mã xác thực | Giữ bố cục; không triển khai liên kết/mã xác thực |
-| 03 · Xác thực OTP | Sáu ô mã, đếm ngược, gửi lại | Ngoài MVP, không tạo màn hình OTP |
-| 02B · Lỗi SĐT | Lỗi ngay dưới ô nhập | Tham khảo cách trình bày lỗi; không sao chép quy tắc số điện thoại |
-| 02C · Lỗi email | Email sai và thông báo khóa tài khoản | Giữ cách trình bày lỗi; bỏ thông báo khóa chưa có trong đặc tả |
-| 03B · OTP không đúng | Mã sai, số lần thử, thời gian chờ | Ngoài MVP |
+## 2. Khách chưa đăng nhập và xác thực
 
-Hai khung cùng nhãn “02” được phân biệt bằng phương thức đăng nhập. Thứ tự đặt các khung trong HTML không được coi là sơ đồ điều hướng đã duyệt.
+- Khách xem trang chủ, tìm cơ sở, xem chi tiết, giá và lịch trống; có thể chọn lịch trước khi đăng nhập.
+- Khi hoàn tất đặt sân, yêu cầu đăng nhập; thiết kế thể hiện lựa chọn trước đó được giữ lại khi chuyển sang đăng nhập. Lịch chỉ được coi là đặt thành công khi backend xác nhận.
+- Người dùng chọn đăng nhập bằng địa chỉ Gmail và mã OTP gửi qua email; giao diện có mã sáu số, báo lỗi, gửi lại mã và thời gian chờ. Không mặc định triển khai liên kết đăng nhập hoặc Google OAuth; cần xác nhận liệu có giới hạn riêng địa chỉ Gmail hay hỗ trợ mọi email.
+- Có thông báo giới hạn số lần nhập sai và thời gian chờ 15 phút. Cần làm rõ áp dụng cho email, OTP hay cả hai, thời hạn OTP và cơ chế gửi email.
+- Thiết kế có hồ sơ cá nhân, đổi ảnh, tên, điện thoại, email, ngày sinh, địa chỉ, giới tính; đổi email/điện thoại yêu cầu xác thực lại. Quy trình đăng ký tài khoản mới, phiên và khôi phục tài khoản cần thiết kế thêm.
 
-Chưa có thiết kế chi tiết cho đăng ký, danh sách/chi tiết cơ sở và sân, lịch trống, đặt/hủy sân, hồ sơ chủ sân, vận hành cơ sở hoặc Admin. Không suy diễn các màn hình này từ mẫu xác thực.
+## 3. Khách tìm và đặt sân
 
-## 2. Phong cách và giá trị tham chiếu
+Luồng tham chiếu: **Trang chủ → Tìm sân → Chi tiết cơ sở → Chọn sân/ngày/giờ → Xác nhận → Thanh toán → Kết quả → Lịch đặt**.
 
-### 2.1. Nhận diện và màu sắc
+- Trang chủ hiển thị tìm kiếm, lịch sắp tới, sân gần và ưu đãi.
+- Tìm sân có sắp xếp theo độ phù hợp, giá, đánh giá, khoảng cách và lựa chọn trong nhà/ngoài trời.
+- Chi tiết cơ sở gồm địa chỉ, ảnh, số sân, loại sân, giờ hoạt động, tiện ích, bảng giá, đánh giá và chia sẻ liên kết.
+- Lịch thể hiện ngày, các sân và khung còn trống/đang chọn/đã đặt. Các mốc trong mẫu cách nhau 30 phút, có ví dụ 90 phút; đơn vị khung và quy tắc chọn liên tiếp cần xác nhận trước khi chốt API/schema.
+- Màn xác nhận thể hiện thông tin lịch, người đặt, số người, ưu đãi, tổng tiền và QR. Thiết kế có trạng thái giữ chỗ, chờ thanh toán và đã xác nhận; thời điểm tạo đơn, giữ lịch và xử lý hết hạn cần xác định.
+- Thanh toán QR thể hiện mã có thời hạn 10 phút và nội dung tự xác nhận sau khi giao dịch. Thiết kế cũng có QR nhận tiền tại sân; cần xác định hình thức này liên hệ thế nào với thanh toán tự động, nhà cung cấp, đối soát, thất bại và hoàn tiền trước khi thiết kế kỹ thuật.
+- Kết quả thành công có mã đặt sân; mẫu còn thể hiện mã QR cho lễ tân. Cần xác định mã này có phải tính năng check-in hay chỉ hiển thị thông tin đơn.
 
-Mẫu sử dụng tên **SHUTTLE**, ảnh thể thao và phong cách gọn, nền sáng, xanh đậm. Tên này là nhận diện trong nguồn tham khảo; tài liệu không tự đổi tên ứng dụng, package ID hoặc slug hiện có.
+## 4. Lịch đặt, hủy và đánh giá
 
-| Vai trò thị giác | Màu lấy từ mẫu |
-|---|---|
-| Màu chính, nút chính | `#0E7A5A` |
-| Nền chính | `#FFFFFF` |
-| Nền ô nhập, vùng phụ | `#F5F7F6` |
-| Chữ chính | `#0E1613` |
-| Chữ phụ | `#6D7A75` |
-| Chữ mờ | `#9DA9A4` |
-| Đường viền, phân cách | `#E7EBE9` |
-| Lỗi | `#B4462F` |
-| Điểm nhấn ở Welcome | `#D7F26B` |
+- Lịch cá nhân chia Sắp tới, Đã qua và Đã hủy; có chi tiết đơn, trạng thái, liên hệ cơ sở và bước xác nhận hủy toàn bộ.
+- Theo quyết định mới của người dùng, khách có thể hủy lịch bất cứ lúc nào, không áp dụng mốc 4 hoặc 24 giờ trong các màn mẫu. Hủy giải phóng khung và giữ lịch sử; cần làm rõ việc hủy sau khi trận đã kết thúc, trạng thái đơn được phép hủy, đổi lịch và hoàn tiền.
+- Sau trận, khách có thể đánh giá bằng sao, chọn nhận xét nhanh, viết cảm nhận, thêm ảnh/video và ẩn danh. Cần xác định điều kiện được đánh giá, giới hạn nội dung/tệp, sửa hoặc xóa đánh giá và kiểm duyệt.
 
-Đây là giá trị trích từ nguồn, chưa phải xác nhận đạt tương phản cho mọi cách kết hợp. Khi triển khai, kiểm tra tương phản, đặc biệt chữ nhỏ/mờ trên nền sáng; dùng chữ đậm hơn khi cần. Trạng thái lỗi hoặc lịch sân phải có nhãn, không chỉ dựa vào màu.
+## 5. Ưu đãi, thông báo và tin nhắn
 
-### 2.2. Typography
+- Khách xem ưu đãi có thể dùng/đã dùng/hết hạn, nhập và áp dụng mã.
+- Chủ sân xem, tạo, chỉnh sửa, phát hành hoặc tạm dừng ưu đãi; mẫu có giảm phần trăm/số tiền, đơn tối thiểu, cơ sở, sân, giờ, số lượng, giới hạn khách và thời gian áp dụng.
+- Thông báo thể hiện nhắc lịch, thanh toán, ưu đãi, sân yêu thích và đánh giá; cần xác định thông báo trong ứng dụng, push, sự đồng ý và cơ chế gửi.
+- Tin nhắn gồm hội thoại khách–cơ sở và hỗ trợ; giao diện chủ sân có lọc, gửi bảng giá/lịch trống và gợi ý giữ chỗ. Cần làm rõ lưu trữ, quyền xem, hỗ trợ và quy tắc giữ chỗ trước khi triển khai.
 
-- Font tham chiếu: **Be Vietnam Pro**, các trọng lượng 400, 500, 600, 700.
-- Tiêu đề Welcome: 42; tiêu đề xác thực: 30; nội dung: 14–15; nhãn: 12–13; nội dung phụ trong mẫu: 11–12.5.
-- Các số trên lấy từ CSS pixel của bản HTML, là cơ sở tham khảo khi chuyển sang đơn vị giao diện React Native; không khóa font scaling theo kích thước mẫu.
-- Đảm bảo dấu tiếng Việt, xuống dòng và chữ lớn theo cài đặt thiết bị. Không giữ `white-space: nowrap` khiến nội dung tràn màn hình.
-- Khi triển khai font, đóng gói tài nguyên phù hợp và kiểm tra quyền sử dụng; không phụ thuộc tải Google Fonts trong lúc mở app. Có font hệ thống dự phòng.
+## 6. Chủ sân
 
-### 2.3. Khoảng cách và hình dạng
+- Người dùng đăng ký làm chủ sân với thông tin người đăng ký, cơ sở ban đầu, giá, địa chỉ, ảnh và giấy tờ xác minh. Có màn theo dõi hồ sơ chờ duyệt và sửa hồ sơ; điều kiện sửa theo trạng thái cần xác nhận.
+- Sau khi duyệt, chủ sân xem lịch cơ sở, chi tiết lượt đặt và thông tin khách; quản lý danh sách nhiều cơ sở, thêm sân, giá, giờ hoạt động, trạng thái và ảnh.
+- Giao diện có thống kê lượt đặt, doanh thu, giá trung bình và tỷ lệ lấp đầy; cần định nghĩa kỳ tính và nguồn dữ liệu.
+- Có màn quản lý ưu đãi và QR nhận tiền ngân hàng. Không coi dữ liệu ngân hàng ví dụ trong mẫu là cấu hình thật.
+- Thiết kế gợi ý đổi giá theo khung giờ và giá thường/cao điểm; quy tắc áp dụng, xung đột và lịch sử giá cần xác nhận.
 
-- Lề ngang phần nội dung xác thực: 24; khoảng cách các nhóm khoảng 22; khoảng cách trong nhóm thường 8–12.
-- Nút chính: cao 52, bo góc 14. Ô nhập: cao 56, bo góc 14, padding ngang 16.
-- Thẻ phụ: bo góc 16; ô biểu tượng phụ: bo góc 12.
-- Nút quay lại trong mẫu là 40 × 40; vùng chạm khi triển khai phải tối thiểu 48 × 48 dp.
-- Bo góc 44 của khung ngoài thuộc hình minh họa thiết bị, không áp lên toàn bộ màn hình Android.
+## 7. Admin
 
-## 3. Component và trạng thái
+- Xem danh sách và chi tiết hồ sơ, giấy tờ, chấp thuận hoặc từ chối kèm lý do. Người đăng ký thấy lý do và có thể sửa, gửi lại; giữ lịch sử xét duyệt.
+- Khi duyệt, cấp quyền chủ sân và tạo/gán cơ sở ban đầu cùng một thao tác; nếu thất bại không cấp quyền một phần. Cơ sở chỉ hiển thị công khai khi đủ thông tin, giờ hoạt động và ít nhất một sân nhận đặt có giá hợp lệ theo nội dung thiết kế.
+- Tra cứu chủ sân, các cơ sở trực thuộc, danh sách người dùng và chi tiết/lịch sử đặt như các màn hình Admin thể hiện. Cần xác nhận phạm vi dữ liệu cá nhân được phép hiển thị và bảo vệ giấy tờ.
+- Admin không tự động có quyền vận hành đơn, giá hoặc bảo trì của chủ sân. Mẫu ghi chưa có khóa tài khoản hoặc đổi vai trò.
 
-| Component | Hướng áp dụng |
-|---|---|
-| Nút chính | Nền xanh, chữ trắng, nhãn hành động rõ; thể hiện loading và chặn gửi lặp trong lúc xử lý |
-| Nút phụ/liên kết | Phân cấp nhẹ hơn nút chính; chỉ hiển thị hành động thuộc MVP |
-| Ô nhập | Nhãn luôn nhận biết được, nền xám nhạt; có trạng thái focus, lỗi, vô hiệu hóa |
-| Lỗi tại trường | Chữ lỗi dưới ô nhập, có mô tả cụ thể; không xóa giá trị người dùng đã nhập |
-| Quay lại | Tương thích lịch sử điều hướng và nút Back của Android |
-| Tiếp tục với tư cách khách | Đi tới nội dung công khai; không tạo tài khoản hay cấp quyền đặt sân |
-| Tải/rỗng/lỗi | Có nội dung giải thích; lỗi mạng có thao tác thử lại phù hợp, không báo thành công giả |
+## 8. Cài đặt và hỗ trợ
 
-Đối với form, lỗi định dạng hiển thị tại trường. Lỗi đăng nhập sai thông tin dùng thông báo chung, không tiết lộ email có tồn tại hay không. Lỗi mạng/timeout tách biệt lỗi thông tin đăng nhập; không tự thêm bộ đếm số lần sai hoặc thời gian khóa.
+Thiết kế có thông tin cá nhân, ngôn ngữ, giao diện, thông báo đẩy, quyền vị trí, điều khoản/chính sách, hỗ trợ chat/hotline/FAQ và báo lỗi. Ngôn ngữ mẫu gồm tiếng Việt, Anh, Nhật và Hàn; cần xác nhận phạm vi bản dịch và nội dung pháp lý trước khi công bố.
 
-## 4. Điều chỉnh luồng xác thực theo MVP
+## 9. Điểm cần quyết định trước khi triển khai hợp đồng
 
-### 4.1. Đăng nhập
+1. Phạm vi địa chỉ Gmail/email; đăng ký, xác minh OTP và vòng đời phiên.
+2. Đơn vị khung giờ, thời lượng, tính giá và giá theo thời gian.
+3. Giữ chỗ: thời điểm bắt đầu/kết thúc, cạnh tranh lịch và hành vi hết hạn.
+4. Thanh toán QR: tự động/thủ công, đơn vị nhận tiền, tích hợp, đối soát và hoàn tiền.
+5. Trạng thái đơn có thể hủy, hủy sau khi trận kết thúc, đổi lịch và chính sách hoàn tiền.
+6. Quyền riêng tư, giấy tờ xác minh, chat, đánh giá, thông báo và tích hợp bên ngoài.
+7. Xác nhận phần chức năng cũ không xuất hiện rõ trong thiết kế, như đặt trực tiếp, bảo trì và hoàn thành đơn: giữ hay bỏ.
 
-- Giữ phong cách nền, tiêu đề, ô nhập và nút từ mẫu.
-- Tiêu đề: “Đăng nhập”; mô tả: “Nhập email và mật khẩu để tiếp tục.”
-- Hai trường: email và mật khẩu; mật khẩu được che khi nhập. Nút chính: “Đăng nhập”.
-- Liên kết đăng ký dẫn tới form đăng ký; giữ lối tiếp tục với tư cách khách để xem nội dung công khai.
-- Gửi `LoginRequest` với `email`, `password`; không gửi số điện thoại hoặc mã OTP thay thế.
-- Hành vi phiên, khôi phục đăng nhập và phân quyền theo ARCHITECTURE/API_SPEC, không suy ra từ hình ảnh thiết kế.
-
-### 4.2. Đăng ký — cần bổ sung thiết kế
-
-Đây là màn hình bắt buộc trong PRD nhưng chưa có khung trong nguồn. Dùng cùng phong cách với form đăng nhập, gồm họ tên, email, số điện thoại và mật khẩu theo `RegisterRequest`. Tài khoản mới là khách hàng; không có tùy chọn tự cấp quyền OWNER/ADMIN.
-
-Validation tuân API_SPEC, không dùng quy tắc “9 số sau +84” của mẫu thay thế quy tắc số điện thoại đã duyệt. Đăng ký thành công chưa đồng nghĩa đăng nhập; chuyển người dùng tới bước đăng nhập theo hợp đồng hiện hành.
-
-### 4.3. Khách chưa đăng nhập
-
-Cho phép xem danh sách/chi tiết cơ sở, sân và lịch trống công khai. Khi thực hiện đặt sân, yêu cầu đăng nhập. Giao diện dành cho chủ sân/Admin chỉ xuất hiện theo quyền hiện tại; backend vẫn là nơi kiểm tra quyền và sở hữu.
-
-## 5. Nội dung cần sửa hoặc xác nhận
-
-| Nội dung từ mẫu | Quyết định cho MVP |
-|---|---|
-| “Thanh toán ngay trong ứng dụng” | Thay bằng “Thanh toán tại sân” |
-| “240+ sân tại TP.HCM” | Không sử dụng khi chưa có dữ liệu xác minh |
-| “Lịch trống thời gian thực” | Dùng “Xem lịch trống”; không hàm ý có WebSocket hay giữ chỗ. Backend kiểm tra lại khi đặt |
-| OTP điện thoại, liên kết/mã email | Không triển khai; dùng email + mật khẩu |
-| Google/Apple | Không hiển thị phương thức ngoài MVP |
-| Khóa 15 phút sau 5 lần sai, số lần OTP còn lại | Không đưa vào UI hoặc nghiệp vụ khi chưa được duyệt |
-| Điều khoản sử dụng và chính sách bảo mật | Nội dung/đích liên kết chưa được cung cấp; cần xác nhận trước khi hiển thị chính thức, không tạo liên kết giả |
-| Ảnh nền nhúng trong HTML | Tài nguyên tham khảo; cần xác nhận nguồn/quyền sử dụng và chuẩn bị asset trước khi đưa vào ứng dụng |
-
-Lời giới thiệu có thể dùng nếu triển khai Welcome: “Xem lịch trống, đặt sân theo giờ và thanh toán tại sân.” Chưa chốt màn hình này mở mỗi lần, chỉ lần đầu hay làm trang vào ứng dụng; không thêm cờ onboarding chỉ từ tài liệu này.
-
-## 6. Áp dụng vào React Native
-
-- Sử dụng **React Native Paper + StyleSheet**, ánh xạ các vai trò màu sang theme. Không thêm Tailwind, WebView hay kiến trúc navigation khác để chạy nguyên bản HTML.
-- Dùng Expo Router theo ARCHITECTURE; route mỏng, screen/component nằm trong feature tương ứng.
-- Thiết kế co giãn theo chiều rộng thiết bị, có safe area, cuộn và tránh bàn phím che trường nhập/nút gửi. Không sao chép tọa độ tuyệt đối của canvas nhiều màn hình.
-- Status bar, giờ, sóng, pin và thanh điều hướng do Android quản lý; không vẽ lại các biểu tượng hệ thống trong mẫu.
-- Icon nguồn chủ yếu là Lucide, có Phosphor cho Google. Khi triển khai, chọn icon tương đương từ bộ đã dùng nếu phù hợp; không cài thêm bộ icon chỉ để giữ nút social login đã loại khỏi MVP.
-- Các phần thiếu thiết kế phải được cụ thể hóa ở task tương ứng. Không tự thêm chức năng, API hoặc dữ liệu giả để lấp chỗ trống.
-
-## 7. Tiêu chí kiểm tra khi triển khai giao diện
-
-- Màu, font, khoảng cách và phân cấp thị giác nhất quán với định hướng; font tiếng Việt hiển thị đúng.
-- Màn hình nhỏ và font lớn không làm mất nội dung/hành động; bàn phím không che form, vùng chạm đạt tối thiểu 48 dp.
-- Trạng thái tải, lỗi mạng, lỗi trường và thông tin đăng nhập sai phân biệt được; thao tác thất bại không mất nội dung form.
-- Không còn OTP/social login, lời hứa thanh toán online, số liệu cơ sở chưa xác minh hoặc quy tắc khóa ngoài đặc tả.
-- Guest chỉ truy cập nội dung công khai; đăng ký/đăng nhập và giao diện theo quyền tuân PRD/API.
-- Kiểm tra trực tiếp trên Android Emulator trước khi kết luận giao diện đạt; việc lưu tài liệu này không xác nhận ứng dụng đã chạy hoặc milestone đã hoàn thành.
-
-Không thay đổi PRD, TECH_STACK, ARCHITECTURE, DATABASE, API_SPEC hoặc ROADMAP thông qua tài liệu này. Các phần chưa có thiết kế và tài nguyên chưa xác nhận vẫn được ghi nhận là chưa hoàn tất.
+Các chức năng thể hiện bằng hình hoặc nội dung mẫu không tự xác định đầy đủ trạng thái, validation, quyền, API hay schema. Không suy đoán các hợp đồng chưa rõ. Tài liệu PRD/API/database/architecture/roadmap cũ cần được rà soát lại trước khi triển khai nghiệp vụ mới.

@@ -1,5 +1,9 @@
 # DATABASE — Thiết kế PostgreSQL cho ứng dụng đặt sân cầu lông
 
+**Thay đổi schema đang chờ thiết kế:** Xác thực Gmail + OTP thay cho mật khẩu theo quyết định mới. Cần thiết kế lưu trữ/xác minh OTP, phiên và trạng thái hủy phù hợp sau khi chốt vòng đời và bảo mật; schema cũ chưa thể dùng làm migration cuối.
+
+**Lưu ý chuyển đổi nghiệp vụ:** Schema bên dưới là thiết kế cũ, chưa bao phủ đầy đủ phạm vi pen.dev trong [DESIGN.md](DESIGN.md). Cần thiết kế lại và xác nhận các quy tắc chưa rõ trước khi tạo migration cho nghiệp vụ mới.
+
 - **Phiên bản:** 1.0
 - **Ngày cập nhật:** 02/11/2026
 - **Trạng thái:** Thiết kế đã được người dùng phê duyệt và yêu cầu lưu tài liệu.
@@ -7,7 +11,15 @@
 - **Phạm vi:** MVP M01–M15; Khách hàng, Chủ sân và Admin; một chủ quản lý nhiều cơ sở.
 - **Quyết định bổ sung đã chốt:** Khung thuê 60 phút bắt đầu tại giờ tròn; giờ mở/đóng cửa cũng theo giờ tròn.
 
-Đây là tài liệu thiết kế để làm cơ sở cho migration và API sau này. Việc lưu tài liệu không tạo database thực tế, không viết migration SQL hoặc Java entity, không thay đổi PRD và ARCHITECTURE.
+Đây là tài liệu thiết kế để làm cơ sở cho migration và API sau này. Việc lưu tài liệu không tạo database thực tế, không viết migration SQL hoặc ORM model Python, không thay đổi PRD và ARCHITECTURE.
+
+## Trạng thái schema mới
+
+Schema bên dưới là **thiết kế lịch sử**, chưa được phê duyệt cho phạm vi [DESIGN.md](DESIGN.md). Cần thiết kế lưu trữ OTP, thanh toán, tin nhắn, đánh giá, ưu đãi và thông báo, cùng vòng đời và quyền truy cập. Không coi schema mật khẩu cũ hay số lượng bảng cũ là thiết kế cuối; không tạo migration cho các chức năng chưa chốt quy tắc.
+
+---
+
+# Phụ lục lịch sử — schema theo phạm vi cũ
 
 ## 1. Nguyên tắc và danh sách entity
 
@@ -55,7 +67,7 @@ Nguyên tắc chính:
 | Trạng thái | varchar kèm CHECK; không dùng PostgreSQL enum |
 | Giá trị bắt buộc | NOT NULL, trừ trường có cột NULL là Có |
 
-Ví dụ: start_hour = 18 và end_hour = 20 tương ứng hai khung 18–19 và 19–20. Giá trị kết thúc 24 là cuối ngày được chọn; không cho phép đơn kéo dài sang các khung của ngày tiếp theo. Khi chuyển thành thời điểm để tính hạn hủy hoặc hoàn thành, backend kết hợp ngày, số giờ và timezone; không ép giá trị 24 vào Java LocalTime.
+Ví dụ: start_hour = 18 và end_hour = 20 tương ứng hai khung 18–19 và 19–20. Giá trị kết thúc 24 là cuối ngày được chọn; không cho phép đơn kéo dài sang các khung của ngày tiếp theo. Khi chuyển thành thời điểm để tính hạn hủy hoặc hoàn thành, backend kết hợp ngày, số giờ và timezone; không ép giá trị 24 vào datetime.time của Python.
 
 Các bảng users, owner_applications, venues, courts, bookings có thêm hai trường bắt buộc:
 
@@ -657,7 +669,7 @@ Các kịch bản này là yêu cầu kiểm chứng cho giai đoạn triển kh
 
 Thiết kế chốt 14 bảng, thuộc tính, khóa, quan hệ, quy tắc giờ tròn, cơ chế occupancy dùng chung, lịch sử, indexes và ranh giới giữa constraint với service validation. Không thêm bảng cho tính năng ngoài MVP.
 
-Migration sẽ do Flyway quản lý theo TECH_STACK. Java entity và đặc tả API được xây dựng từ thiết kế này ở các bước tiếp theo; không được tự bỏ các FK ghép hoặc ràng buộc nghiệp vụ khi mapping ORM.
+Migration sẽ do Alembic quản lý theo TECH_STACK. ORM model Python và đặc tả API được xây dựng từ thiết kế này ở các bước tiếp theo; không được tự bỏ các FK ghép hoặc ràng buộc nghiệp vụ khi mapping ORM.
 
 Tham khảo chính thức:
 

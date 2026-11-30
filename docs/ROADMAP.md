@@ -1,5 +1,9 @@
 # ROADMAP — Triển khai ứng dụng đặt sân cầu lông
 
+**Quyết định mới:** Các task đăng ký/đăng nhập bằng mật khẩu và kiểm thử giới hạn hủy 24 giờ bên dưới thuộc kế hoạch cũ. Phải lập lại task cho Gmail + OTP và hủy không có mốc 24 giờ sau khi chốt quy tắc trạng thái đơn.
+
+**Lưu ý chuyển đổi nghiệp vụ:** Roadmap và ước lượng dưới đây dựa trên phạm vi cũ. Thiết kế mới tại [DESIGN.md](DESIGN.md) rộng hơn; cần lập lại task, phụ thuộc và ước lượng sau khi chốt các quy tắc chưa rõ. Trạng thái TODO không xác nhận tiến độ thực tế.
+
 - **Phiên bản:** 1.0
 - **Ngày cập nhật:** 02/11/2026
 - **Trạng thái tài liệu:** Roadmap đã được người dùng phê duyệt và yêu cầu lưu.
@@ -8,6 +12,14 @@
 - **Phạm vi:** 15 Must Have M01–M15, 14 bảng và 48 endpoint; không tự bổ sung hoặc cắt nghiệp vụ.
 
 Việc lưu roadmap không khởi tạo source ứng dụng, cài package, tạo database hoặc chạy migration. Các file được liệt kê là file dự kiến cho những task triển khai sau này.
+
+## Kế hoạch chuyển đổi phạm vi
+
+Phạm vi mới lấy từ [DESIGN.md](DESIGN.md). Trước khi triển khai nghiệp vụ, cần: (1) chốt thời lượng khung, trạng thái hủy và thanh toán; (2) thiết kế lại PRD chi tiết, API, database, kiến trúc và tích hợp; (3) lập lại task, phụ thuộc, kiểm thử và ước lượng; (4) triển khai theo từng luồng và tích hợp thực tế. Kế hoạch dưới đây là lịch sử, không phải ước lượng hoặc danh sách task đầy đủ cho phạm vi mới.
+
+---
+
+# Phụ lục lịch sử — roadmap theo phạm vi cũ
 
 ## 1. Mục tiêu, nguồn lực và tiến độ
 
@@ -83,7 +95,7 @@ Sau MS04 ưu tiên MS05 → MS06; MS07/MS08 có thể song song khi đủ ngư�
 
 ### 3.1. Vai trò chủ trì đề xuất
 
-- **A — Backend:** Spring Boot, nghiệp vụ, security.
+- **A — Backend:** FastAPI, nghiệp vụ, security.
 - **B — Mobile:** React Native, UI, navigation, tích hợp.
 - **C — Database/Integration:** migration, fixture, integration test; hỗ trợ UI Admin khi phù hợp.
 - Mỗi task có một người chủ trì và người khác review. A/B/C là vai trò, chưa gán tên thành viên.
@@ -101,13 +113,13 @@ Sau MS04 ưu tiên MS05 → MS06; MS07/MS08 có thể song song khi đủ ngư�
 
 | Ký hiệu | Đường dẫn gốc |
 |---|---|
-| B/ | backend/src/main/java/com/example/badminton/ |
-| R/ | backend/src/main/resources/ |
-| BT/ | backend/src/test/ |
+| B/ | backend/app/ |
+| R/ | backend/ |
+| BT/ | backend/tests/ |
 | F/ | mobile/src/ |
 | I/ | infra/ |
 
-Các tên file không có prefix backend đầy đủ trong một dòng cùng module được hiểu là thuộc module đang nêu. Tên test, controller/service/DTO thể hiện trách nhiệm; không yêu cầu thêm interface hoặc abstraction không cần thiết.
+Tên file backend là gợi ý trách nhiệm, chốt tên Python thực tế khi triển khai. Các tên file không có prefix backend đầy đủ trong một dòng cùng module được hiểu là thuộc module đang nêu. Tên test, controller/service/DTO thể hiện trách nhiệm; không yêu cầu thêm interface hoặc abstraction không cần thiết.
 
 ### 3.4. Definition of Done chung
 
@@ -133,10 +145,10 @@ Không dùng endpoint tạm, tắt security hoặc mock dữ liệu để coi ch
 | ID | Trạng thái | Task/chủ trì | Phụ thuộc thêm | File chính dự kiến | Tiêu chí hoàn thành và kiểm thử | Khó |
 |---|---|---|---|---|---|---|
 | T01.01 | TODO | C: Kiểm tra toolchain, chọn và ghi bộ phiên bản tương thích | — | docs/SETUP.md, docs/TECH_STACK.md, README.md, .gitignore | Ghi phiên bản, nơi chạy Windows/WSL, lệnh kiểm tra; không chứa secret | TB |
-| T01.02 | TODO | A: Khởi tạo Spring Boot và Maven Wrapper | T01.01 | backend/pom.xml, backend/mvnw*, B/BadmintonApplication.java | Build bằng wrapper trên máy nhóm | Dễ |
-| T01.03 | TODO | C: PostgreSQL local/test và cấu hình backend | T01.01, T01.02 | I/compose.yml, cấu hình mẫu môi trường, R/application*.yml | DB local/test riêng; backend kết nối; restart không mất volume | TB |
+| T01.02 | TODO | A: Khởi tạo FastAPI và môi trường Python | T01.01 | backend/pyproject.toml, B/main.py | Cài dependency và khởi động FastAPI trên máy nhóm | Dễ |
+| T01.03 | TODO | C: PostgreSQL local/test và cấu hình backend | T01.01, T01.02 | I/compose.yml, cấu hình mẫu môi trường, backend/.env.example, cấu hình Python | DB local/test riêng; backend kết nối; restart không mất volume | TB |
 | T01.04 | TODO | B: Khởi tạo Expo + TypeScript | T01.01 | mobile/package.json, lockfile, app.config.ts, F/app/_layout.tsx | Mở trên Emulator, typecheck thành công | Dễ |
-| T01.05 | TODO | A: Nền lỗi, phân trang, thời gian và Swagger | T01.02, T01.03 | B/common/, B/config/ClockConfig.java, OpenApiConfig.java | Unit test lỗi/page; Swagger mở; Clock thay thế được trong test | TB |
+| T01.05 | TODO | A: Nền lỗi, phân trang, thời gian và Swagger | T01.02, T01.03 | B/common/, B/common/clock.py, cấu hình OpenAPI | Unit test lỗi/page; Swagger mở; nguồn thời gian thay thế được trong test | TB |
 | T01.06 | TODO | B: Nền UI, HTTP client và providers | T01.04 | F/providers/, F/lib/http.ts, queryClient.ts, F/config/env.ts, F/theme/ | Paper/Query chạy; phân biệt lỗi mạng/API; có UI tải/rỗng/lỗi | TB |
 | T01.07 | TODO | C: Thiết lập test harness | T01.03, T01.05, T01.06 | BT/ cấu hình test, mobile/jest.config.*, test setup | Backend test dùng PostgreSQL riêng; component test mobile chạy được | TB |
 | T01.08 | TODO | C: Smoke test và APK khung trên máy thứ hai | T01.05–T01.07 | docs/SETUP.md, cấu hình build Android | Mobile kiểm tra kết nối Swagger trong dev; APK khung mở khi Metro tắt | TB |
@@ -151,17 +163,17 @@ Không dùng endpoint tạm, tắt security hoặc mock dữ liệu để coi ch
 
 | ID | Trạng thái | Task/chủ trì | Phụ thuộc thêm | File chính dự kiến | Tiêu chí hoàn thành và kiểm thử | Khó |
 |---|---|---|---|---|---|---|
-| T02.01 | TODO | C: Identity schema và mapping | — | R/db/migration/V001__identity_schema.sql, B/identity/entity/ | Bốn bảng identity đúng khóa; test email, role ghép, hash, hạn phiên | TB |
-| T02.02 | TODO | C: Hồ sơ và lịch sử xét duyệt | T02.01 | V002__owner_application_schema.sql, B/ownerapplication/entity/ | Hai bảng đúng FK/UNIQUE; JSONB đọc/ghi; lý do từ chối hợp lệ | TB |
-| T02.03 | TODO | C: Media, cơ sở và sân | T02.02 | V003__venue_media_schema.sql, entity của media/ và venue/ | Ba bảng đúng FK; tên sân trùng giữa hai cơ sở được phép, cùng cơ sở bị chặn | TB |
-| T02.04 | TODO | A/C: Đơn và chi tiết khung | T02.03 | V004__booking_schema.sql, B/booking/entity/Booking*.java | Hai bảng đúng CHECK, tiền generated; ORM không ghi cột generated | TB |
-| T02.05 | TODO | A/C: Bảo trì và occupancy | T02.04 | V005__maintenance_occupancy_schema.sql, entity/key tương ứng | Ba bảng đúng khóa ghép; sai nguồn/sân/ngày/khung bị từ chối | Khó |
-| T02.06 | TODO | C: Indexes và kiểm thử schema | T02.05 | V006__query_indexes.sql, BT/.../SchemaIntegrityIT.java | Đủ 14 bảng; FK/UNIQUE/CHECK được kiểm tra âm-dương; không index trùng không cần thiết | TB |
-| T02.07 | TODO | C: Fixture và seed local có kiểm soát | T02.06 | R/db/demo/demo_seed.sql, BT/resources/fixtures/, hướng dẫn seed | Có khách/Admin/hai chủ/nhiều cơ sở; không seed prod; hồ sơ nguồn/quyền nhất quán | TB |
+| T02.01 | TODO | C: Identity schema và mapping | — | R/alembic/versions/revision Alembic tương ứng, B/identity/entity/ | Bốn bảng identity đúng khóa; test email, role ghép, hash, hạn phiên | TB |
+| T02.02 | TODO | C: Hồ sơ và lịch sử xét duyệt | T02.01 | revision Alembic tương ứng, B/ownerapplication/entity/ | Hai bảng đúng FK/UNIQUE; JSONB đọc/ghi; lý do từ chối hợp lệ | TB |
+| T02.03 | TODO | C: Media, cơ sở và sân | T02.02 | revision Alembic tương ứng, entity của media/ và venue/ | Ba bảng đúng FK; tên sân trùng giữa hai cơ sở được phép, cùng cơ sở bị chặn | TB |
+| T02.04 | TODO | A/C: Đơn và chi tiết khung | T02.03 | revision Alembic tương ứng, B/booking/entity/booking*.py | Hai bảng đúng CHECK, tiền generated; ORM không ghi cột generated | TB |
+| T02.05 | TODO | A/C: Bảo trì và occupancy | T02.04 | revision Alembic tương ứng, entity/key tương ứng | Ba bảng đúng khóa ghép; sai nguồn/sân/ngày/khung bị từ chối | Khó |
+| T02.06 | TODO | C: Indexes và kiểm thử schema | T02.05 | revision Alembic tương ứng, BT/.../schema_integrity_i_t.py | Đủ 14 bảng; FK/UNIQUE/CHECK được kiểm tra âm-dương; không index trùng không cần thiết | TB |
+| T02.07 | TODO | C: Fixture và seed local có kiểm soát | T02.06 | backend/demo/demo_seed.sql, BT/fixtures/, hướng dẫn seed | Có khách/Admin/hai chủ/nhiều cơ sở; không seed prod; hồ sơ nguồn/quyền nhất quán | TB |
 
-Tên các file V002–V006 trong bảng cùng nằm dưới R/db/migration/. Demo seed không nằm trong chuỗi migration schema tự chạy ở mọi môi trường. Các test của từng task dùng fixture tối thiểu của chính task, không phải chờ bộ demo hoàn chỉnh.
+Các revision tiếp theo trong bảng cùng nằm dưới R/alembic/versions/. Demo seed không nằm trong chuỗi migration schema tự chạy ở mọi môi trường. Các test của từng task dùng fixture tối thiểu của chính task, không phải chờ bộ demo hoàn chỉnh.
 
-**Cổng hoàn thành:** DB rỗng chạy hết migration, Hibernate validate thành công. Không dùng ddl-auto=update để chữa mapping.
+**Cổng hoàn thành:** DB rỗng chạy hết migration, kiểm tra mapping và constraint bằng integration test PostgreSQL. Không tự sửa schema khi khởi động.
 
 ### MS03 — Tài khoản và authentication hoàn chỉnh — TODO
 
@@ -171,12 +183,12 @@ Tên các file V002–V006 trong bảng cùng nằm dưới R/db/migration/. Dem
 
 | ID | Trạng thái | Task/chủ trì | Phụ thuộc thêm | File chính dự kiến | Tiêu chí hoàn thành và kiểm thử | Khó |
 |---|---|---|---|---|---|---|
-| T03.01 | TODO | A: API đăng ký | — | B/identity/controller/AuthController.java, RegistrationService.java, DTO | Email chuẩn hóa; chỉ CUSTOMER; mật khẩu và email trùng được kiểm tra | TB |
-| T03.02 | TODO | A: Token và lưu phiên | — | TokenService.java, SessionService.java, repository phiên trong identity/ | JWT đúng hạn; refresh chỉ lưu hash; test Clock cố định | Khó |
-| T03.03 | TODO | A: API login | T03.02 | AuthController, LoginService.java | Đúng trả token; sai email/mật khẩu cùng lỗi; không lộ xác thực | TB |
-| T03.04 | TODO | A: Xác thực request và GET /me | T03.02 | B/config/SecurityConfig.java, kiểm tra phiên, MeController.java | 401/403 đúng; quyền hiện tại; phiên thu hồi bị chặn | Khó |
-| T03.05 | TODO | A: API refresh | T03.03, T03.04 | RefreshService.java, AuthController | Không kéo dài 7 ngày; hết hạn/thu hồi bị từ chối | TB |
-| T03.06 | TODO | A: API logout | T03.04 | LogoutService.java, AuthController | Access hết hạn vẫn logout được; replay 204; access cũ không dùng tiếp | TB |
+| T03.01 | TODO | A: API đăng ký | — | B/identity/controller/auth_controller.py, registration_service.py, DTO | Email chuẩn hóa; chỉ CUSTOMER; mật khẩu và email trùng được kiểm tra | TB |
+| T03.02 | TODO | A: Token và lưu phiên | — | token_service.py, session_service.py, repository phiên trong identity/ | JWT đúng hạn; refresh chỉ lưu hash; test nguồn thời gian cố định | Khó |
+| T03.03 | TODO | A: API login | T03.02 | AuthController, login_service.py | Đúng trả token; sai email/mật khẩu cùng lỗi; không lộ xác thực | TB |
+| T03.04 | TODO | A: Xác thực request và GET /me | T03.02 | B/config/security_config.py, kiểm tra phiên, me_controller.py | 401/403 đúng; quyền hiện tại; phiên thu hồi bị chặn | Khó |
+| T03.05 | TODO | A: API refresh | T03.03, T03.04 | refresh_service.py, AuthController | Không kéo dài 7 ngày; hết hạn/thu hồi bị từ chối | TB |
+| T03.06 | TODO | A: API logout | T03.04 | logout_service.py, AuthController | Access hết hạn vẫn logout được; replay 204; access cũ không dùng tiếp | TB |
 | T03.07 | TODO | B: Form đăng ký | T03.01 | F/features/auth/screens/RegisterScreen.tsx, API/form validation | Lỗi trường/email trùng; đăng ký xong không giả định đã login | TB |
 | T03.08 | TODO | B: Form login và lưu token | T03.03, T03.04 | LoginScreen.tsx, F/features/auth/api/, F/providers/AuthProvider.tsx | Access ở memory, refresh ở SecureStore; lỗi không mất form | TB |
 | T03.09 | TODO | B: Khôi phục phiên khi mở app | T03.05, T03.08 | AuthProvider, sessionStorage.ts | Có trạng thái chờ; lỗi mạng giữ refresh; token hết hạn kết thúc phiên | Khó |
@@ -193,15 +205,15 @@ Tên các file V002–V006 trong bảng cùng nằm dưới R/db/migration/. Dem
 
 | ID | Trạng thái | Task/chủ trì | Phụ thuộc thêm | File chính dự kiến | Tiêu chí hoàn thành và kiểm thử | Khó |
 |---|---|---|---|---|---|---|
-| T04.01 | TODO | A: Quyền sở hữu và khóa cơ sở | — | B/venue/service/VenueAccessService.java, VenueRepository | Chủ A không truy cập chủ B; sai cha–con 404; lấy khóa trong transaction | TB |
-| T04.02 | TODO | A: Danh sách/chi tiết cơ sở của chủ | T04.01 | OwnerVenueController.java, query service/DTO | Phân trang ổn định, gồm cả cơ sở chưa công khai | TB |
-| T04.03 | TODO | A: API thêm cơ sở | T04.01 | VenueService.java, OwnerVenueController | Owner từ phiên; nguồn hồ sơ null; thêm được cơ sở thứ hai | TB |
-| T04.04 | TODO | A: Cập nhật cơ sở, bảo vệ lịch khi đổi giờ | T04.01 | VenueScheduleGuard.java, B/booking/service/BookedScheduleGuard.java, VenueService | PATCH thiếu/null đúng; không vô hiệu hóa đơn; test lịch đã có | Khó |
-| T04.05 | TODO | A: Danh sách/chi tiết sân của chủ | T04.01 | OwnerCourtController.java, query/DTO | Đúng cơ sở, active filter và phân trang | TB |
-| T04.06 | TODO | A: API tạo sân | T04.01 | CourtService.java, OwnerCourtController | Giá dương; tên chuẩn hóa duy nhất trong cơ sở | TB |
+| T04.01 | TODO | A: Quyền sở hữu và khóa cơ sở | — | B/venue/service/venue_access_service.py, VenueRepository | Chủ A không truy cập chủ B; sai cha–con 404; lấy khóa trong transaction | TB |
+| T04.02 | TODO | A: Danh sách/chi tiết cơ sở của chủ | T04.01 | owner_venue_controller.py, query service/DTO | Phân trang ổn định, gồm cả cơ sở chưa công khai | TB |
+| T04.03 | TODO | A: API thêm cơ sở | T04.01 | venue_service.py, OwnerVenueController | Owner từ phiên; nguồn hồ sơ null; thêm được cơ sở thứ hai | TB |
+| T04.04 | TODO | A: Cập nhật cơ sở, bảo vệ lịch khi đổi giờ | T04.01 | venue_schedule_guard.py, B/booking/service/booked_schedule_guard.py, VenueService | PATCH thiếu/null đúng; không vô hiệu hóa đơn; test lịch đã có | Khó |
+| T04.05 | TODO | A: Danh sách/chi tiết sân của chủ | T04.01 | owner_court_controller.py, query/DTO | Đúng cơ sở, active filter và phân trang | TB |
+| T04.06 | TODO | A: API tạo sân | T04.01 | court_service.py, OwnerCourtController | Giá dương; tên chuẩn hóa duy nhất trong cơ sở | TB |
 | T04.07 | TODO | A: Sửa sân, giá và active | T04.06 | CourtService, PATCH DTO | Không chuyển cơ sở; inactive không hủy đơn; giá mới không đổi snapshot | TB |
-| T04.08 | TODO | A: Danh sách/chi tiết cơ sở công khai | T04.02 | PublicVenueController.java, query điều kiện công khai | Thiếu giờ/sân active không hiển thị; DTO không lộ tài khoản chủ | TB |
-| T04.09 | TODO | A: Danh sách/chi tiết sân công khai | T04.05, T04.08 | PublicCourtController.java, public DTO | Chỉ active, đúng cha–con, phân trang đúng | TB |
+| T04.08 | TODO | A: Danh sách/chi tiết cơ sở công khai | T04.02 | public_venue_controller.py, query điều kiện công khai | Thiếu giờ/sân active không hiển thị; DTO không lộ tài khoản chủ | TB |
+| T04.09 | TODO | A: Danh sách/chi tiết sân công khai | T04.05, T04.08 | public_court_controller.py, public DTO | Chỉ active, đúng cha–con, phân trang đúng | TB |
 | T04.10 | TODO | B: Danh sách cơ sở cho khách | T04.08 | F/features/venues/screens/VenueListScreen.tsx, query hook | API thật; tải/rỗng/lỗi/thử lại và tải trang tiếp | TB |
 | T04.11 | TODO | B: Chi tiết cơ sở và sân | T04.09, T04.10 | VenueDetailScreen.tsx, CourtDetailScreen.tsx | Địa chỉ/tiện ích/giá đúng; điều hướng đúng ID | TB |
 | T04.12 | TODO | B: Danh sách/chuyển cơ sở của chủ | T04.02 | OwnerVenueListScreen.tsx, hook chọn cơ sở | Chủ có hai cơ sở; chuyển không lẫn cache | TB |
@@ -221,18 +233,18 @@ VenueScheduleGuard là contract hẹp kiểm tra ảnh hưởng lịch, tránh v
 
 | ID | Trạng thái | Task/chủ trì | Phụ thuộc thêm | File chính dự kiến | Tiêu chí hoàn thành và kiểm thử | Khó |
 |---|---|---|---|---|---|---|
-| T05.01 | TODO | A: Quy tắc ngày/giờ/giá và hạn hủy | — | B/booking/service/BookingPolicy.java, tiện ích giờ/tiền | Test 23–24, bảy ngày, tràn tiền, mốc 24 giờ bằng Clock | TB |
-| T05.02 | TODO | A: Hai API availability public/owner | T05.01 | AvailabilityService.java, controllers/DTO | Thứ tự trạng thái đúng; không lộ khách; hai phạm vi đúng quyền | TB |
+| T05.01 | TODO | A: Quy tắc ngày/giờ/giá và hạn hủy | — | B/booking/service/booking_policy.py, tiện ích giờ/tiền | Test 23–24, bảy ngày, tràn tiền, mốc 24 giờ bằng nguồn thời gian | TB |
+| T05.02 | TODO | A: Hai API availability public/owner | T05.01 | availability_service.py, controllers/DTO | Thứ tự trạng thái đúng; không lộ khách; hai phạm vi đúng quyền | TB |
 | T05.03 | TODO | B: Lịch ngày và chọn khung liên tiếp | T05.02 | F/features/bookings/components/SlotPicker.tsx, AvailabilityScreen.tsx | Chỉ chọn khung hợp lệ/liên tiếp; refresh bỏ lựa chọn đã mất | TB |
-| T05.04 | TODO | A: Transaction tạo đơn và occupancy | T05.01 | BookingCommandService.java, booking/occupancy repositories | Integration test: đủ mọi khung hoặc rollback; giá/khách là snapshot | Khó |
-| T05.05 | TODO | A: Nhận diện ý định đặt và replay | T05.04 | BookingRequestFingerprint.java, xử lý idempotency | Cùng key cùng đơn; khác nội dung bị chặn; replay không so giá mới | Khó |
-| T05.06 | TODO | A: POST /bookings | T05.05 | CustomerBookingController.java, create DTO/mapper | Đúng 201/200, Location, 409/422; không nhận owner/total/status tùy ý | TB |
-| T05.07 | TODO | A: Danh sách/chi tiết đơn cá nhân | T05.04 | BookingQueryService.java, customer controller | View/status/page đúng; không đọc đơn khác; DIRECT không tự liên kết | TB |
-| T05.08 | TODO | A: API khách hủy | T05.01, T05.07 | BookingCancellationService.java, cancel DTO | Mốc 24 giờ đúng; giữ lịch sử, giải phóng khung; replay giữ metadata | Khó |
+| T05.04 | TODO | A: Transaction tạo đơn và occupancy | T05.01 | booking_command_service.py, booking/occupancy repositories | Integration test: đủ mọi khung hoặc rollback; giá/khách là snapshot | Khó |
+| T05.05 | TODO | A: Nhận diện ý định đặt và replay | T05.04 | booking_request_fingerprint.py, xử lý idempotency | Cùng key cùng đơn; khác nội dung bị chặn; replay không so giá mới | Khó |
+| T05.06 | TODO | A: POST /bookings | T05.05 | customer_booking_controller.py, create DTO/mapper | Đúng 201/200, Location, 409/422; không nhận owner/total/status tùy ý | TB |
+| T05.07 | TODO | A: Danh sách/chi tiết đơn cá nhân | T05.04 | booking_query_service.py, customer controller | View/status/page đúng; không đọc đơn khác; DIRECT không tự liên kết | TB |
+| T05.08 | TODO | A: API khách hủy | T05.01, T05.07 | booking_cancellation_service.py, cancel DTO | Mốc 24 giờ đúng; giữ lịch sử, giải phóng khung; replay giữ metadata | Khó |
 | T05.09 | TODO | B: Xác nhận đặt, giá đổi và retry | T05.03, T05.06 | BookingConfirmScreen.tsx, mutation hook | Giữ key qua retry/refresh; giá mới cần xác nhận và key mới | Khó |
 | T05.10 | TODO | B: Lịch cá nhân và chi tiết | T05.07 | MyBookingsScreen.tsx, BookingDetailScreen.tsx | Tabs/lọc/page đúng; không tự đánh dấu hoàn thành | TB |
 | T05.11 | TODO | B: Hủy trên mobile và cập nhật cache | T05.08, T05.10 | CancelBookingDialog.tsx, cancel hook | Xác nhận hủy; đơn/lịch trống cập nhật; lỗi quá hạn rõ ràng | TB |
-| T05.12 | TODO | C: Race và mất response | T05.06, T05.08, T05.09 | BT/.../BookingConcurrencyIT.java, IdempotencyIT.java, component tests | Hai yêu cầu trùng một thành công; retry không tạo thêm; nhiều khung rollback sạch | Khó |
+| T05.12 | TODO | C: Race và mất response | T05.06, T05.08, T05.09 | BT/.../booking_concurrency_i_t.py, idempotency_i_t.py, component tests | Hai yêu cầu trùng một thành công; retry không tạo thêm; nhiều khung rollback sạch | Khó |
 
 **Cổng hoàn thành:** Khách login → chọn sân → đặt → xem đơn → hủy → thấy khung trống trở lại. Có bằng chứng concurrency trên PostgreSQL.
 
@@ -242,11 +254,11 @@ VenueScheduleGuard là contract hẹp kiểm tra ảnh hưởng lịch, tránh v
 
 | ID | Trạng thái | Task/chủ trì | Phụ thuộc thêm | File chính dự kiến | Tiêu chí hoàn thành và kiểm thử | Khó |
 |---|---|---|---|---|---|---|
-| T06.01 | TODO | A: Lịch/chi tiết đơn cơ sở | — | OwnerBookingController.java, owner query/DTO | Filter ngày/sân/status; xem lịch sử; không đọc cơ sở khác | TB |
-| T06.02 | TODO | A: API đặt trực tiếp | — | DirectBookingService.java, DirectBookingRequest | Chung cơ chế tạo/khóa/key; DIRECT không có tài khoản khách | Khó |
+| T06.01 | TODO | A: Lịch/chi tiết đơn cơ sở | — | owner_booking_controller.py, owner query/DTO | Filter ngày/sân/status; xem lịch sử; không đọc cơ sở khác | TB |
+| T06.02 | TODO | A: API đặt trực tiếp | — | direct_booking_service.py, DirectBookingRequest | Chung cơ chế tạo/khóa/key; DIRECT không có tài khoản khách | Khó |
 | T06.03 | TODO | A: API chủ hủy | — | OwnerBookingController, cancellation policy | Trước bắt đầu, lý do bắt buộc; không áp hạn 24 giờ của khách | TB |
-| T06.04 | TODO | A: API hoàn thành | — | BookingCompletionService.java | Chưa hết giờ bị chặn; replay không đổi timestamp | TB |
-| T06.05 | TODO | A: API tạo bảo trì | — | MaintenanceService.java, create controller/DTO | Chung occupancy; tương lai/trong giờ; xung đột đúng quyền | Khó |
+| T06.04 | TODO | A: API hoàn thành | — | booking_completion_service.py | Chưa hết giờ bị chặn; replay không đổi timestamp | TB |
+| T06.05 | TODO | A: API tạo bảo trì | — | maintenance_service.py, create controller/DTO | Chung occupancy; tương lai/trong giờ; xung đột đúng quyền | Khó |
 | T06.06 | TODO | A: Danh sách/chi tiết bảo trì | T06.05 | Maintenance query service/controller | Date/court/isReleased và phân trang đúng | TB |
 | T06.07 | TODO | A: API gỡ bảo trì | T06.05 | Maintenance release service/controller | Ghi metadata, giữ chi tiết, xóa occupancy; gọi lặp an toàn | TB |
 | T06.08 | TODO | B: Lịch quản lý cơ sở/ngày | T06.01 | OwnerBookingsScreen.tsx, filter/query hooks | Đổi cơ sở/ngày/sân không lẫn dữ liệu; page đúng | TB |
@@ -254,7 +266,7 @@ VenueScheduleGuard là contract hẹp kiểm tra ảnh hưởng lịch, tránh v
 | T06.10 | TODO | B: Form đặt trực tiếp | T06.02 | DirectBookingFormScreen.tsx | Đúng sân/liên hệ; giá đổi/retry dùng quy tắc chung | TB |
 | T06.11 | TODO | B: Danh sách/chi tiết bảo trì | T06.06 | MaintenanceListScreen.tsx, MaintenanceDetailScreen.tsx | Xem đã gỡ/còn hiệu lực đúng cơ sở | TB |
 | T06.12 | TODO | B: Tạo/gỡ bảo trì trên mobile | T06.05, T06.07, T06.11 | MaintenanceFormScreen.tsx, release hook | Hiện xung đột; không tự hủy đơn; invalidate lịch | TB |
-| T06.13 | TODO | C: Kiểm thử lịch dùng chung | T06.02–T06.07 | BookingMaintenanceConcurrencyIT.java, lifecycle tests | APP–DIRECT–bảo trì không chồng; hủy/gỡ không mất lịch sử hoặc khôi phục đơn | Khó |
+| T06.13 | TODO | C: Kiểm thử lịch dùng chung | T06.02–T06.07 | booking_maintenance_concurrency_i_t.py, lifecycle tests | APP–DIRECT–bảo trì không chồng; hủy/gỡ không mất lịch sử hoặc khôi phục đơn | Khó |
 
 **Cổng hoàn thành:** Đủ 9 endpoint vận hành/bảo trì; chủ quản lý được lịch trực tuyến lẫn trực tiếp.
 
@@ -264,19 +276,19 @@ VenueScheduleGuard là contract hẹp kiểm tra ảnh hưởng lịch, tránh v
 
 | ID | Trạng thái | Task/chủ trì | Phụ thuộc thêm | File chính dự kiến | Tiêu chí hoàn thành và kiểm thử | Khó |
 |---|---|---|---|---|---|---|
-| T07.01 | TODO | A: Gửi hồ sơ lần đầu | — | OwnerApplicationService.java, customer controller/DTO | Một hồ sơ; chưa cấp OWNER; email từ tài khoản | TB |
+| T07.01 | TODO | A: Gửi hồ sơ lần đầu | — | owner_application_service.py, customer controller/DTO | Một hồ sơ; chưa cấp OWNER; email từ tài khoản | TB |
 | T07.02 | TODO | A: Hồ sơ/lịch sử cá nhân | T07.01 | Application query service/DTO | Chỉ hồ sơ mình; page review; snapshot đúng lần | TB |
 | T07.03 | TODO | A: Sửa hồ sơ bị từ chối | T07.01 | Update service/DTO | PUT đủ; chỉ REJECTED; không tự đổi lần gửi/quyền | TB |
 | T07.04 | TODO | A: API gửi lại | T07.03 | Resubmit service/DTO | submissionNo khớp, tăng đúng một lần, giữ review | TB |
-| T07.05 | TODO | A: Admin danh sách/chi tiết/lịch sử hồ sơ | T07.02 | AdminApplicationController.java, admin query | Chỉ ADMIN; filter/page/order đúng; không lộ hash/token | TB |
-| T07.06 | TODO | A: Chấp thuận và transaction | T07.01, T07.05 | ApplicationApprovalService.java, identity cấp quyền, venue tạo từ hồ sơ | OWNER/cơ sở/review cùng commit; stale/replay đúng | Khó |
+| T07.05 | TODO | A: Admin danh sách/chi tiết/lịch sử hồ sơ | T07.02 | admin_application_controller.py, admin query | Chỉ ADMIN; filter/page/order đúng; không lộ hash/token | TB |
+| T07.06 | TODO | A: Chấp thuận và transaction | T07.01, T07.05 | application_approval_service.py, identity cấp quyền, venue tạo từ hồ sơ | OWNER/cơ sở/review cùng commit; stale/replay đúng | Khó |
 | T07.07 | TODO | A: API từ chối | T07.05 | Rejection service/DTO | Lý do bắt buộc; snapshot bất biến; quyết định khác/replay đúng | TB |
-| T07.08 | TODO | A/C: Ba API tra cứu chủ | T07.06 | AdminOwnerController.java, owner projection/query | venueCount/approvedAt đúng; gồm cơ sở thêm; tránh query lặp thừa | TB |
+| T07.08 | TODO | A/C: Ba API tra cứu chủ | T07.06 | admin_owner_controller.py, owner projection/query | venueCount/approvedAt đúng; gồm cơ sở thêm; tránh query lặp thừa | TB |
 | T07.09 | TODO | B: Form đăng ký/sửa hồ sơ | T07.01, T07.03 | OwnerApplicationFormScreen.tsx | Dùng chung form; pending/approved không sửa được | TB |
 | T07.10 | TODO | B: Trạng thái/lịch sử/gửi lại | T07.02, T07.04 | OwnerApplicationStatusScreen.tsx, review component | Thấy lý do/snapshot cũ; resubmit cập nhật trạng thái/lần gửi | TB |
 | T07.11 | TODO | B/C: UI Admin xét duyệt | T07.05–T07.07 | AdminApplicationsScreen.tsx, detail/action screens | Gửi số lần đang xem; stale yêu cầu tải lại; từ chối có lý do | TB |
 | T07.12 | TODO | B/C: UI tra cứu chủ/cơ sở | T07.08 | AdminOwnersScreen.tsx, owner detail/venues screens | Chỉ đọc; không có thao tác lịch/giá thay chủ | TB |
-| T07.13 | TODO | C: Toàn luồng và rollback | T07.06–T07.12 | ApplicationApprovalIT.java, role-refresh/component tests | Duyệt đồng thời một kết quả; không cấp quyền một phần; /me nhận OWNER không cần tài khoản mới | Khó |
+| T07.13 | TODO | C: Toàn luồng và rollback | T07.06–T07.12 | application_approval_i_t.py, role-refresh/component tests | Duyệt đồng thời một kết quả; không cấp quyền một phần; /me nhận OWNER không cần tài khoản mới | Khó |
 
 **Cổng hoàn thành:** Đủ 13 endpoint hồ sơ/Admin. Bị từ chối → sửa → gửi lại → duyệt → thêm cơ sở thứ hai chạy trên mobile.
 
@@ -286,12 +298,12 @@ VenueScheduleGuard là contract hẹp kiểm tra ảnh hưởng lịch, tránh v
 
 | ID | Trạng thái | Task/chủ trì | Phụ thuộc thêm | File chính dự kiến | Tiêu chí hoàn thành và kiểm thử | Khó |
 |---|---|---|---|---|---|---|
-| T08.01 | TODO | A: Storage và validation file | — | B/media/service/LocalMediaStorage.java, image validator | JPEG/PNG/WebP thật; tối đa 5.242.880 byte; tên server sinh; không nhận đường dẫn tùy ý | TB |
+| T08.01 | TODO | A: Storage và validation file | — | B/media/service/local_media_storage.py, image validator | JPEG/PNG/WebP thật; tối đa 5.242.880 byte; tên server sinh; không nhận đường dẫn tùy ý | TB |
 | T08.02 | TODO | A: Hai API upload/thay ảnh | T08.01 | Owner photo controllers, media metadata service | Đúng sở hữu; gắn ảnh sau lưu; DB lỗi xử lý file mới, không xóa ảnh cũ trước commit | TB |
-| T08.03 | TODO | A: API tải ảnh theo quyền | T08.02 | MediaController.java, media visibility service | Public đúng tài nguyên công khai; ảnh riêng đúng quyền; không lộ storage key | Khó |
+| T08.03 | TODO | A: API tải ảnh theo quyền | T08.02 | media_controller.py, media visibility service | Public đúng tài nguyên công khai; ảnh riêng đúng quyền; không lộ storage key | Khó |
 | T08.04 | TODO | B: Chọn ảnh và upload | T08.02 | F/components/PhotoPicker.tsx, usePhotoUpload.ts | Hủy chọn không lỗi; multipart đúng; lỗi dung lượng/định dạng rõ | TB |
 | T08.05 | TODO | B: Hiển thị ảnh public/private | T08.03, T08.04 | Component ảnh chung, màn hình cơ sở/sân | Tải từ Emulator/điện thoại; ảnh riêng dùng phiên đúng; lỗi có placeholder | TB |
-| T08.06 | TODO | C: Test ảnh và lỗi lưu trữ | T08.01–T08.05 | MediaAccessIT.java, fixture ảnh, component tests | File giả MIME/quá dung lượng, ảnh không tham chiếu, lỗi filesystem/DB được kiểm tra | TB |
+| T08.06 | TODO | C: Test ảnh và lỗi lưu trữ | T08.01–T08.05 | media_access_i_t.py, fixture ảnh, component tests | File giả MIME/quá dung lượng, ảnh không tham chiếu, lỗi filesystem/DB được kiểm tra | TB |
 
 **Cổng hoàn thành:** Đủ 3 endpoint ảnh; upload, thay và quyền đọc được kiểm chứng.
 
@@ -332,7 +344,7 @@ Các số endpoint là phân bổ của API_SPEC, không bổ sung API mới. Ha
 ### 5.2. Chiến lược kiểm thử
 
 - **Schema:** migration trên PostgreSQL test; dữ liệu hợp lệ và dữ liệu vi phạm constraint.
-- **Service:** JUnit/Mockito, Clock điều khiển được cho mốc thời gian.
+- **Service:** pytest/unittest.mock, nguồn thời gian điều khiển được cho mốc thời gian.
 - **Transaction/concurrency:** PostgreSQL thật, kết nối/transaction độc lập; không kết luận chống trùng chỉ bằng mock.
 - **API:** status, DTO, error, phân trang, cha–con và ownership.
 - **Mobile:** Jest, jest-expo, React Native Testing Library; hành vi, form và trạng thái lỗi.
@@ -359,7 +371,7 @@ Backend test không dùng database local của thành viên để reset dữ li�
 | Rủi ro | Hướng xử lý trong roadmap |
 |---|---|
 | Quỹ thời gian thấp | Lịch linh hoạt; đo tốc độ MS01/MS02; không tự cắt Must Have |
-| Mới với Spring/React Native | Task nhỏ, review chéo; môi trường/auth lên đầu |
+| Mới với FastAPI/React Native | Task nhỏ, review chéo; môi trường/auth lên đầu |
 | Bộ version không tương thích | T01.01 và APK khung trước khi làm nhiều màn hình |
 | Windows–WSL/OneDrive | Chốt nơi chạy toolchain, kiểm tra máy khác; không tự di chuyển source |
 | Frontend/backend lệch hợp đồng | API_SPEC, DTO/contract test; tích hợp từng nhóm nhỏ |
@@ -369,7 +381,7 @@ Backend test không dùng database local của thành viên để reset dữ li�
 | Demo làm sai kiểm thử | Tách fixture test, seed local và vận hành |
 | Ảnh/JWT lộ qua log/response | Kiểm tra DTO, log và quyền đọc ở task tương ứng |
 | Cuối kỳ mới phát hiện lỗi build | APK khung MS01; APK độc lập MS09 |
-| Demo hết hạn ngày đặt | Seed theo ngày demo; test nghiệp vụ dùng Clock cố định |
+| Demo hết hạn ngày đặt | Seed theo ngày demo; test nghiệp vụ dùng nguồn thời gian cố định |
 
 ## 8. Điều kiện bàn giao và giới hạn
 
