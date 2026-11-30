@@ -49,4 +49,10 @@ nhan/
 =======
 # Local AI skills
 /.agents/skills/
+<<<<<<< HEAD
 >>>>>>> 612c957 (skilss)
+=======
+
+# Pendev
+/pendev/
+>>>>>>> 8f946f7 (fix: pendex)
