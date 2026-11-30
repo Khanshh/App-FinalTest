@@ -41,5 +41,5 @@ local.properties
 *.p12
 *.p8
 *.mobileprovision
-
-# Keep package-lock.json, .nvmrc, Expo config and Maven wrapper files tracked.
+# Local AI skills
+/.agents/skills/
