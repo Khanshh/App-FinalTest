@@ -1,31 +1,8 @@
 # DATABASE — Thiết kế PostgreSQL cho ứng dụng đặt sân cầu lông
 
-<<<<<<< HEAD
-**Thay đổi schema đang chờ thiết kế:** Xác thực Gmail + OTP thay cho mật khẩu theo quyết định mới. Cần thiết kế lưu trữ/xác minh OTP, phiên và trạng thái hủy phù hợp sau khi chốt vòng đời và bảo mật; schema cũ chưa thể dùng làm migration cuối.
-
-**Lưu ý chuyển đổi nghiệp vụ:** Schema bên dưới là thiết kế cũ, chưa bao phủ đầy đủ phạm vi pen.dev trong [DESIGN.md](DESIGN.md). Cần thiết kế lại và xác nhận các quy tắc chưa rõ trước khi tạo migration cho nghiệp vụ mới.
-
-- **Phiên bản:** 1.0
-- **Ngày cập nhật:** 02/11/2026
-- **Trạng thái:** Thiết kế đã được người dùng phê duyệt và yêu cầu lưu tài liệu.
-- **Tài liệu liên quan:** [PRD.md](PRD.md), [ARCHITECTURE.md](ARCHITECTURE.md), [TECH_STACK.md](TECH_STACK.md).
-- **Phạm vi:** MVP M01–M15; Khách hàng, Chủ sân và Admin; một chủ quản lý nhiều cơ sở.
-- **Quyết định bổ sung đã chốt:** Khung thuê 60 phút bắt đầu tại giờ tròn; giờ mở/đóng cửa cũng theo giờ tròn.
-
-Đây là tài liệu thiết kế để làm cơ sở cho migration và API sau này. Việc lưu tài liệu không tạo database thực tế, không viết migration SQL hoặc ORM model Python, không thay đổi PRD và ARCHITECTURE.
-
-## Trạng thái schema mới
-
-Schema bên dưới là **thiết kế lịch sử**, chưa được phê duyệt cho phạm vi [DESIGN.md](DESIGN.md). Cần thiết kế lưu trữ OTP, thanh toán, tin nhắn, đánh giá, ưu đãi và thông báo, cùng vòng đời và quyền truy cập. Không coi schema mật khẩu cũ hay số lượng bảng cũ là thiết kế cuối; không tạo migration cho các chức năng chưa chốt quy tắc.
-
----
-
-# Phụ lục lịch sử — schema theo phạm vi cũ
-=======
 ## Schema Identity đã triển khai — revision 0002
 
 Phần này mô tả schema hiện hành của năm bảng Identity; các nội dung sau mục **Phụ lục lịch sử** vẫn là thiết kế cũ, không dùng làm schema nghiệp vụ mới. Revision `0002_identity_foundation` kế thừa `0001_foundation`. Không có bảng Media, Booking hay Notifications trong revision này.
->>>>>>> origin/develop
 
 | Bảng | Cột, kiểu và ràng buộc thực tế |
 |---|---|
@@ -35,11 +12,7 @@ Phần này mô tả schema hiện hành của năm bảng Identity; các nội 
 | `auth_sessions` | `id uuid` PK; `user_id uuid` NOT NULL FK users RESTRICT; `refresh_token_hash bytea` NOT NULL UNIQUE; `created_at timestamptz` NOT NULL DEFAULT `now()`; `expires_at timestamptz` NOT NULL, sau `created_at`; `revoked_at timestamptz` NULL, nếu có không trước `created_at`; index `(user_id)`. |
 | `otp_challenges` | `id uuid` PK; `user_id uuid` NULL FK users RESTRICT; `target_email varchar(254)` NOT NULL CHECK chuẩn hóa/không rỗng; `purpose varchar(32)` NOT NULL; `verifier bytea` NOT NULL; `created_at timestamptz` NOT NULL DEFAULT `now()`; `expires_at timestamptz` NOT NULL, sau `created_at`; `consumed_at timestamptz` NULL, nếu có không trước `created_at`; `attempt_count integer` NOT NULL DEFAULT 0 CHECK không âm. Index `(target_email,purpose,created_at DESC)` và `(user_id)`. |
 
-<<<<<<< HEAD
-Ví dụ: start_hour = 18 và end_hour = 20 tương ứng hai khung 18–19 và 19–20. Giá trị kết thúc 24 là cuối ngày được chọn; không cho phép đơn kéo dài sang các khung của ngày tiếp theo. Khi chuyển thành thời điểm để tính hạn hủy hoặc hoàn thành, backend kết hợp ngày, số giờ và timezone; không ép giá trị 24 vào datetime.time của Python.
-=======
 UUIDv4 do SQLAlchemy model sinh ở backend, không có default UUID ở database; raw SQL phải tự cung cấp ID. `updated_at` do service tương lai cập nhật, DB không tự đổi. PostgreSQL lưu `timestamptz` theo thời điểm; ứng dụng cần dùng thời gian UTC. Một user có nhiều role và phiên nhờ các bảng liên kết, không có giới hạn số thiết bị trong schema.
->>>>>>> origin/develop
 
 Tạo tài khoản sau xác minh OTP là yêu cầu đã duyệt; schema cho phép challenge chưa gắn user (`user_id NULL`), nhưng **việc xác minh OTP, tạo tài khoản, token, thu hồi, rate limit, khóa và kiểm tra quyền chưa được triển khai**. Service tương lai phải dùng verifier HMAC với secret ngoài DB, chống dùng lại bằng transaction, không lưu/log OTP rõ; refresh token ngẫu nhiên mạnh chỉ lưu hash. Kiểu `bytea` không ép thuật toán/độ dài hash khi thuật toán chưa chốt. Danh sách OTP purpose, thời gian hết hạn và chính sách retention vẫn cần thống nhất.
 
@@ -558,75 +531,4 @@ Thứ tự ví dụ để phân chia PR sau khi duyệt:
 6. Giới hạn đánh giá/media, sửa/xóa; thông báo/push, lịch nhắc, dữ liệu riêng tư, chính sách chat và xóa dữ liệu.
 7. Đặt trực tiếp, bảo trì, nhiều sân trong một đơn, cơ chế hỗ trợ/ví/điểm thưởng có còn trong phạm vi chính thức không.
 
-<<<<<<< HEAD
-Idempotency key duy nhất theo created_by. request_hash được backend tính từ nội dung nghiệp vụ đã chuẩn hóa; không gồm access token hoặc dữ liệu thay đổi chỉ vì retry. Cùng key/cùng nội dung trả cùng mã đơn; khác nội dung trả xung đột. Ý định mới hoặc xác nhận báo giá mới dùng key mới.
-
-### 9.2. Hủy đơn
-
-1. Khóa cơ sở, kiểm tra người yêu cầu và chính sách hủy.
-2. Đổi status, ghi người/thời điểm/lý do hủy phù hợp.
-3. Xóa occupancy của đơn; giữ bookings và booking_slots.
-4. Commit đồng thời.
-
-### 9.3. Hoàn thành
-
-Sau giờ kết thúc, cập nhật COMPLETED và completed_at, giải phóng occupancy còn lại; giữ lịch sử. Đơn CONFIRMED đã qua giờ chưa được chủ xác nhận không tự chuyển trạng thái. Occupancy cũ không ảnh hưởng khả dụng của ngày khác.
-
-### 9.4. Bảo trì
-
-Tạo maintenance_blocks, maintenance_slots và occupancy trong cùng transaction sau khi khóa cơ sở và kiểm tra xung đột. Gỡ bảo trì ghi released_by/released_at, xóa occupancy, giữ chi tiết. Gỡ khóa không khôi phục đơn đã hủy.
-
-### 9.5. Xét duyệt chủ sân
-
-Khóa hồ sơ, kiểm tra trạng thái/lần gửi, ghi review và snapshot, cập nhật trạng thái hồ sơ, cấp OWNER và tạo cơ sở nguồn trong cùng transaction. Lỗi một bước phải rollback toàn bộ. Khóa hồ sơ kết hợp UNIQUE của review và source_application_id bảo vệ duyệt lặp.
-
-Khóa cơ sở giữ các thao tác ghi trong cùng cơ sở nhất quán; PK occupancy là lớp chống trùng cuối cùng. Các cơ sở khác nhau vẫn xử lý độc lập. Không giữ transaction khi chờ tương tác người dùng hoặc upload mạng.
-
-## 10. Chính sách xóa và lưu lịch sử
-
-- FK mặc định NO ACTION; không cascade xóa tài khoản, cơ sở, sân, đơn hoặc lịch sử.
-- Ngừng nhận đặt bằng courts.is_active, không xóa sân đã có đơn.
-- Hủy/gỡ khóa là đổi trạng thái và giải phóng occupancy, không xóa lịch sử.
-- Không có chức năng xóa tài khoản/cơ sở trong MVP.
-- Không xóa media_assets còn được tham chiếu.
-- Không dùng deleted_at chung cho mọi bảng khi chưa có nghiệp vụ cần thiết.
-- Dữ liệu test/demo phải tách môi trường vận hành; thao tác dựng lại dữ liệu chỉ dành cho môi trường tương ứng.
-
-## 11. Kịch bản kiểm chứng khi triển khai
-
-1. Một chủ có hai cơ sở, cả hai có Sân số 1 mà không vi phạm UNIQUE.
-2. Hai yêu cầu cùng sân/ngày/giờ chỉ một thành công.
-3. Đặt và bảo trì đồng thời chỉ một nghiệp vụ chiếm được khung.
-4. Một khung xung đột khiến cả đơn nhiều giờ rollback, không còn dữ liệu tạo một phần.
-5. Hủy/gỡ bảo trì giải phóng chỗ, lịch sử vẫn còn.
-6. Occupancy sai sân/ngày hoặc không có khung chi tiết bị FK từ chối.
-7. Occupancy có cả hai nguồn hoặc không có nguồn bị CHECK từ chối.
-8. Đơn DIRECT có tên/điện thoại nhưng không cần tài khoản khách và không tự liên kết bằng số điện thoại.
-9. Cùng idempotency key không tạo thêm đơn; nội dung khác bị từ chối.
-10. Đổi giá sân không đổi giá và tổng tiền đơn cũ.
-11. Hồ sơ bị từ chối rồi sửa/gửi lại vẫn giữ nội dung và kết quả cũ.
-12. Duyệt lặp hoặc lỗi giữa chừng không tạo hai cơ sở hoặc cấp quyền một phần.
-13. Refresh token chỉ lưu hash; phiên bị thu hồi hoặc quá bảy ngày không hợp lệ.
-14. Chủ A không truy cập dữ liệu quản lý của chủ B qua API.
-15. Kiểm tra biên giờ, gồm 23–24, ngày cuối được đặt và mốc hủy đúng 24 giờ.
-
-Các kịch bản này là yêu cầu kiểm chứng cho giai đoạn triển khai, chưa phải kết quả test database thực tế. Kiểm tra constraint/transaction/concurrency phải chạy trên PostgreSQL riêng cho test.
-
-## 12. Phạm vi đã chốt và tài liệu tham khảo
-
-Thiết kế chốt 14 bảng, thuộc tính, khóa, quan hệ, quy tắc giờ tròn, cơ chế occupancy dùng chung, lịch sử, indexes và ranh giới giữa constraint với service validation. Không thêm bảng cho tính năng ngoài MVP.
-
-Migration sẽ do Alembic quản lý theo TECH_STACK. ORM model Python và đặc tả API được xây dựng từ thiết kế này ở các bước tiếp theo; không được tự bỏ các FK ghép hoặc ràng buộc nghiệp vụ khi mapping ORM.
-
-Tham khảo chính thức:
-
-- [PostgreSQL: constraints, foreign key và giới hạn CHECK](https://www.postgresql.org/docs/current/ddl-constraints.html).
-- [PostgreSQL: partial indexes](https://www.postgresql.org/docs/current/indexes-partial.html).
-- [PostgreSQL: kiểu ngày giờ](https://www.postgresql.org/docs/current/datatype-datetime.html).
-- [PostgreSQL: row locking](https://www.postgresql.org/docs/current/explicit-locking.html).
-- [PostgreSQL: generated columns](https://www.postgresql.org/docs/current/ddl-generated-columns.html).
-
-Các trang current có thể thay đổi; đối chiếu phiên bản PostgreSQL được khóa khi triển khai.
-=======
 Chỉ thay các lựa chọn dự thảo bằng quyết định chính thức sau review. Nếu luồng hoặc hợp đồng thay đổi, cập nhật PRD, API và kiến trúc cùng lúc.
->>>>>>> origin/develop
