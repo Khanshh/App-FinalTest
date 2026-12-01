@@ -1,5 +1,6 @@
-# ROADMAP — Triển khai ứng dụng đặt sân cầu lông
+# ROADMAP — SHUTTLE
 
+<<<<<<< HEAD
 **Quyết định mới:** Các task đăng ký/đăng nhập bằng mật khẩu và kiểm thử giới hạn hủy 24 giờ bên dưới thuộc kế hoạch cũ. Phải lập lại task cho Gmail + OTP và hủy không có mốc 24 giờ sau khi chốt quy tắc trạng thái đơn.
 
 **Lưu ý chuyển đổi nghiệp vụ:** Roadmap và ước lượng dưới đây dựa trên phạm vi cũ. Thiết kế mới tại [DESIGN.md](DESIGN.md) rộng hơn; cần lập lại task, phụ thuộc và ước lượng sau khi chốt các quy tắc chưa rõ. Trạng thái TODO không xác nhận tiến độ thực tế.
@@ -10,9 +11,13 @@
 - **Trạng thái triển khai:** Chưa bắt đầu; MS01 và toàn bộ milestone/task là TODO.
 - **Nguồn:** [PRD.md](PRD.md), [TECH_STACK.md](TECH_STACK.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md), [API_SPEC.md](API_SPEC.md).
 - **Phạm vi:** 15 Must Have M01–M15, 14 bảng và 48 endpoint; không tự bổ sung hoặc cắt nghiệp vụ.
+=======
+**Trạng thái:** Kế hoạch cũ theo 14 bảng/48 endpoint và ước lượng cũ không áp dụng tự động cho phạm vi pen.dev. Không coi task DONE chỉ vì có file hoặc UI fixture; cần review, kiểm thử và tích hợp thật.
+>>>>>>> origin/develop
 
-Việc lưu roadmap không khởi tạo source ứng dụng, cài package, tạo database hoặc chạy migration. Các file được liệt kê là file dự kiến cho những task triển khai sau này.
+## Hiện trạng workspace
 
+<<<<<<< HEAD
 ## Kế hoạch chuyển đổi phạm vi
 
 Phạm vi mới lấy từ [DESIGN.md](DESIGN.md). Trước khi triển khai nghiệp vụ, cần: (1) chốt thời lượng khung, trạng thái hủy và thanh toán; (2) thiết kế lại PRD chi tiết, API, database, kiến trúc và tích hợp; (3) lập lại task, phụ thuộc, kiểm thử và ước lượng; (4) triển khai theo từng luồng và tích hợp thực tế. Kế hoạch dưới đây là lịch sử, không phải ước lượng hoặc danh sách task đầy đủ cho phạm vi mới.
@@ -22,15 +27,21 @@ Phạm vi mới lấy từ [DESIGN.md](DESIGN.md). Trước khi triển khai ngh
 # Phụ lục lịch sử — roadmap theo phạm vi cũ
 
 ## 1. Mục tiêu, nguồn lực và tiến độ
+=======
+- Mobile có Expo base và home mẫu. Backend có FastAPI base, health/readiness và Alembic.
+- Revision `0002_identity_foundation` và model năm bảng Identity đã được tạo trong workspace; chưa có API/logic OTP, booking hoặc notifications. Tình trạng chia sẻ/merge phụ thuộc Git; không mặc định đã có trên máy thành viên khác.
+- Database test và local tách biệt. Chi tiết schema hiện hành và dự kiến: [DATABASE.md](DATABASE.md).
+>>>>>>> origin/develop
 
-### 1.1. Nguồn lực đã xác nhận
+## Thứ tự đề xuất
 
-- Nhóm từ ba người trực tiếp viết code.
-- Tổng thời gian cả nhóm dưới 15 giờ/tuần.
-- Giữ đầy đủ MVP; chấp nhận lịch linh hoạt.
-- Tuần thứ 8 là mốc đánh giá tiến độ, chưa cam kết hoàn thành toàn bộ.
-- Demo ưu tiên local, giữ kiến trúc modular monolith và bộ công nghệ đã chốt.
+1. Review và tích hợp Identity foundation; chốt OTP/phiên và hợp đồng API Identity. Kiểm tra quyền, thu hồi và bảo mật.
+2. BA và nhóm chốt từng luồng/schema/API theo [PRD](PRD.md) và [DESIGN](DESIGN.md); ưu tiên hồ sơ chủ, cơ sở/sân, lịch/booking. Không chờ toàn bộ tính năng được chốt để làm module độc lập đã được duyệt.
+3. Mỗi feature cập nhật model, migration, schema, API và kiểm thử liên quan; notifications có thể làm sau khi xác nhận Identity và hợp đồng feature. Phối hợp revision/owner trước khi merge.
+4. Tích hợp mobile với API thật theo từng luồng; kiểm tra race, quyền, retry, thay tài khoản, test PostgreSQL riêng và Android development build.
+5. Đánh giá phạm vi còn lại, dữ liệu demo, APK và nghiệm thu trên máy khác; không coi kế hoạch cũ là cam kết thời gian cho phạm vi mới.
 
+<<<<<<< HEAD
 ### 1.2. Ước lượng sơ bộ
 
 Giờ công dưới đây là tổng thời gian cộng dồn của cả nhóm dành cho lập trình, kiểm thử và tích hợp; không phải thời gian chạy công cụ hoặc số tuần lịch. Cập nhật ước lượng sau MS01/MS02 theo tốc độ thực tế.
@@ -392,3 +403,6 @@ Backend test không dùng database local của thành viên để reset dữ li�
 - Không thêm thanh toán, thông báo, QR, bản đồ, chat, đánh giá, microservices hoặc hạ tầng phân tán.
 - Chưa tạo source, cài dependency, tạo database hay chạy migration chỉ bằng việc lưu tài liệu này.
 - Bước thực thi đầu tiên là **MS01 — TODO**, bắt đầu từ **T01.01 — TODO** khi được yêu cầu triển khai ứng dụng.
+=======
+Các điểm còn mở: OTP/phiên; khung thời gian/giữ chỗ/hủy; thanh toán/hoàn tiền; ưu đãi, chat, đánh giá và thông báo/push. Quy trình migration: [DATABASE.md](DATABASE.md); Git: [GIT.md](GIT.md).
+>>>>>>> origin/develop

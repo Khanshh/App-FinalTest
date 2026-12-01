@@ -1,37 +1,24 @@
-# GIT — Quy trình quản lý mã nguồn và phối hợp nhóm
+# GIT — Quy trình nhóm SHUTTLE
 
-- **Phiên bản:** 1.0 — 10/11/2026.
-- **Trạng thái:** Đề xuất quy trình để nhóm thống nhất; không thay thế các tài liệu nghiệp vụ và kỹ thuật đã duyệt.
-- **Đối tượng:** Nhóm bốn thành viên phát triển ứng dụng đặt sân cầu lông.
-- **Phạm vi:** Nhánh Git, commit, review, tích hợp, xử lý tình huống và phân công công việc.
-- **Nguồn đối chiếu:** [PRD.md](PRD.md), [TECH_STACK.md](TECH_STACK.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md), [API_SPEC.md](API_SPEC.md), [DESIGN.md](DESIGN.md), [ROADMAP.md](ROADMAP.md).
+`develop` tích hợp thay đổi của nhóm; `main` dành cho mốc ổn định. Đề xuất một nhánh task `feat/*`, `fix/*` hoặc `docs/*` từ `develop` mới nhất, một PR về `develop`, review và kiểm thử trước khi merge. Nhóm quyết định chính sách bảo vệ/merge thực tế; không tự force push hoặc ghi đè thay đổi người khác.
 
-Các tài liệu nguồn chưa quy định mô hình nhánh Git cụ thể. Tên nhánh, cách merge và phân công bốn người trong tài liệu này là đề xuất quản lý công việc, không phải quyết định nghiệp vụ đã được phê duyệt. Ví dụ task lấy từ roadmap; không xác nhận task đã bắt đầu hoặc hoàn thành.
+## Trước khi làm việc
 
-Không bổ sung nghiệp vụ, API, schema, công nghệ hoặc hạ tầng triển khai ngoài tài liệu nguồn. Khi tài liệu chưa rõ hoặc mâu thuẫn, nhóm phải thống nhất trước khi triển khai lệch hợp đồng.
+1. Kiểm tra `git status`, nhánh, các thay đổi đã stage/chưa stage và phụ thuộc task. Không reset, clean, stash hoặc xóa công việc người khác để xử lý nhánh bẩn.
+2. Chốt owner/reviewer, các file dùng chung, hợp đồng và revision phụ thuộc. Tạo nhánh task khi trạng thái cho phép; không tự mang nội dung chưa review từ nhánh khác.
+3. Commit từng phạm vi rõ ràng, ví dụ `feat:`, `fix:`, `test:`, `docs:`. Stage đường dẫn cụ thể và xem `git diff --cached`; không commit `.env`, secret, cache, `.venv` hoặc dữ liệu local.
 
-## 1. Nguyên tắc và trách nhiệm
+## Đồng bộ và PR
 
-### 1.1. Nguyên tắc chung
+Sau khi lưu công việc và đảm bảo chuyển nhánh an toàn, cập nhật `develop` bằng `git pull --ff-only`, quay lại nhánh task và `git merge develop`. Đọc cả hai phía khi conflict, trao đổi owner khi chưa rõ; không chọn một phía hàng loạt. Nếu lịch sử diverge hoặc không rõ trạng thái, dừng để phối hợp; không force push.
 
-1. Dùng một repository cho `mobile/`, `backend/`, `infra/` và `docs/`, theo ARCHITECTURE.
-2. Chia nhánh theo công việc, không chia nhánh lâu dài theo từng người.
-3. Mỗi task có một người chủ trì và người khác review, theo ROADMAP.
-4. Mỗi người chỉ giữ một task đang làm; tích hợp sớm bằng thay đổi nhỏ.
-5. Quy trình thông thường không push trực tiếp vào `main` hoặc `develop`; dùng Pull Request, viết tắt là PR.
-6. Push hoặc merge không tự động làm task DONE. Phải đạt Definition of Done và tiêu chí riêng trong roadmap.
-7. Không tự đổi API/schema/nghiệp vụ để giải quyết vướng mắc cục bộ.
-8. Không force push, viết lại lịch sử hoặc xóa thay đổi của người khác như cách xử lý lỗi thông thường.
+PR ghi phạm vi, task, phụ thuộc, migration/API ảnh hưởng, kết quả test thật và phần chưa kiểm tra. Review trước merge. Sau merge, thành viên khác cập nhật nhánh của mình và chạy lại test. Không khẳng định feature DONE chỉ vì PR merge hoặc có mock.
 
-### 1.2. Ai chịu trách nhiệm gì?
+## Migration và hợp đồng
 
-| Vai trò | Trách nhiệm |
-|---|---|
-| Người chủ trì task | Chốt phạm vi, triển khai, kiểm tra, cập nhật PR và thông báo ảnh hưởng |
-| Người review | Kiểm tra tính đúng đắn, hợp đồng, kiểm thử và tác động tới phần đang có |
-| Người phụ trách Git/tích hợp | Giữ quy trình nhất quán, điều phối thay đổi dùng chung, kiểm soát đợt đưa code lên `main` |
-| Cả nhóm | Báo phụ thuộc, tránh sửa chồng, cập nhật hướng dẫn và không che giấu phần chưa kiểm tra |
+[DATABASE.md](DATABASE.md) là nguồn schema và quy trình migration; cùng model, revision mới, tài liệu và test PostgreSQL trong PR. Không sửa revision đã chia sẻ/áp dụng, không reset database để đồng bộ; phối hợp Alembic heads và review dữ liệu hiện có. API/nghiệp vụ chưa chốt cần cập nhật [PRD](PRD.md), [API_SPEC](API_SPEC.md) và tài liệu liên quan sau khi thống nhất. OTP email là hướng hiện tại; không lấy hướng mật khẩu cũ làm mặc định.
 
+<<<<<<< HEAD
 Người phụ trách Git có thể là một trong bốn thành viên, không phải một vị trí thứ năm và không nhất thiết tự merge tất cả PR. Vai trò này không liên quan tới quyền ADMIN của ứng dụng.
 
 ## 2. Các loại nhánh
@@ -734,3 +721,6 @@ Merge → kiểm thử tích hợp → cập nhật trạng thái task
 ```
 
 **Công thức ngắn:** chia người theo chuyên môn, chia việc theo đầu ra, chia nhánh theo task; review và tích hợp sớm, không đợi cuối kỳ.
+=======
+Nếu lộ secret: thu hồi/thay ngay và báo nhóm; xóa file ở commit mới không xóa secret khỏi Git history.
+>>>>>>> origin/develop

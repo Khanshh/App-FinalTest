@@ -2,6 +2,7 @@ services:
   postgres:
     image: postgres:17.6
     environment:
+<<<<<<< HEAD
       POSTGRES_USER: shuttle
       POSTGRES_PASSWORD: local_only_change_me
       POSTGRES_DB: shuttle
@@ -11,6 +12,17 @@ services:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U shuttle -d shuttle"]
+=======
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in the root .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in the root .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:?Set POSTGRES_PORT in the root .env}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+>>>>>>> origin/develop
       interval: 5s
       timeout: 3s
       retries: 12
@@ -18,6 +30,7 @@ services:
     image: postgres:17.6
     profiles: ["test"]
     environment:
+<<<<<<< HEAD
       POSTGRES_USER: shuttle_test
       POSTGRES_PASSWORD: test_only_change_me
       POSTGRES_DB: shuttle_test
@@ -33,3 +46,34 @@ services:
 volumes:
   postgres_data:
   postgres_test_data:
+=======
+      POSTGRES_USER: ${POSTGRES_TEST_USER:?Set POSTGRES_TEST_USER in the root .env}
+      POSTGRES_PASSWORD: ${POSTGRES_TEST_PASSWORD:?Set POSTGRES_TEST_PASSWORD in the root .env}
+      POSTGRES_DB: ${POSTGRES_TEST_DB:?Set POSTGRES_TEST_DB in the root .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_TEST_PORT:?Set POSTGRES_TEST_PORT in the root .env}:5432"
+    volumes:
+      - postgres_test_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  pgadmin:
+    image: dpage/pgadmin4:9.10
+    profiles: ["tools"]
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:?Set PGADMIN_EMAIL in the root .env}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?Set PGADMIN_PASSWORD in the root .env}
+    ports:
+      - "127.0.0.1:${PGADMIN_PORT:?Set PGADMIN_PORT in the root .env}:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      postgres:
+        condition: service_healthy
+volumes:
+  postgres_data:
+  postgres_test_data:
+  pgadmin_data:
+>>>>>>> origin/develop

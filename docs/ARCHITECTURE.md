@@ -1,9 +1,5 @@
 # ARCHITECTURE — Ứng dụng Android đặt sân cầu lông
 
-**Quyết định mới:** Xác thực bằng Gmail và OTP qua email; khách có thể hủy bất cứ lúc nào, không áp dụng giới hạn 24 giờ. Cơ chế cấp/kiểm tra OTP, quản lý phiên, trạng thái hủy và hoàn tiền cần thiết kế lại; mô tả mật khẩu và mốc 24 giờ phía dưới là cũ.
-
-**Lưu ý chuyển đổi nghiệp vụ:** Kiến trúc bên dưới dựa trên PRD cũ. Thiết kế mới tại [DESIGN.md](DESIGN.md) bổ sung thanh toán, chat, đánh giá, ưu đãi và thông báo; cần thiết kế lại các cơ chế liên quan trước khi triển khai. Không coi các hợp đồng cũ là đã đáp ứng phạm vi mới.
-
 - **Phiên bản:** 1.0
 - **Ngày cập nhật:** 02/11/2026
 - **Trạng thái:** Thiết kế đã được người dùng phê duyệt và yêu cầu lưu tài liệu.
@@ -13,19 +9,9 @@
 
 Tài liệu chốt kiến trúc tổng thể, trách nhiệm module và các cơ chế quan trọng. Cấu trúc bảng chi tiết và đặc tả request/response đầy đủ sẽ được cụ thể hóa ở bước thiết kế database/API. Các cấu trúc bên dưới là thiết kế dự kiến cho source code, chưa phải những thư mục đã được khởi tạo.
 
-## Kiến trúc mục tiêu theo phạm vi mới — chưa chốt chi tiết
-
-Giữ mobile Expo/React Native, backend Python/FastAPI và PostgreSQL theo lựa chọn công nghệ hiện tại. Nghiệp vụ mới theo [DESIGN.md](DESIGN.md) bao gồm xác thực Gmail/OTP, thanh toán QR, đánh giá, ưu đãi, thông báo và tin nhắn bên cạnh quản lý cơ sở/lịch và duyệt chủ sân. Tổ chức module, giao dịch và tích hợp bổ sung phải được thiết kế trước khi triển khai; không giả định nhà cung cấp thanh toán hay email.
-
-Khách có thể hủy bất cứ lúc nào theo quyết định sản phẩm; điều kiện theo trạng thái đơn và hoàn tiền còn chờ xác nhận. Đăng nhập bằng Gmail và OTP gửi qua email; thời hạn, giới hạn và lưu trữ OTP cũng như vòng đời phiên cần xác định. Quyền sở hữu, an toàn dữ liệu, bảo vệ khỏi đặt trùng và giao dịch nguyên tử vẫn là yêu cầu thiết kế.
-
----
-
-# Phụ lục lịch sử — kiến trúc theo phạm vi cũ
-
 ## 1. Kiến trúc tổng thể
 
-Hệ thống gồm một ứng dụng mobile, một backend FastAPI dạng modular monolith và một PostgreSQL. Module backend cùng nằm trong một dự án, gọi nhau bằng Python service và tham gia cùng transaction khi nghiệp vụ yêu cầu.
+Hệ thống gồm một ứng dụng mobile, một backend Spring Boot dạng modular monolith và một PostgreSQL. Module backend cùng nằm trong một dự án, gọi nhau bằng Java service và tham gia cùng transaction khi nghiệp vụ yêu cầu.
 
 ```mermaid
 flowchart LR
@@ -36,7 +22,7 @@ flowchart LR
         UI --> STATE --> HTTP
     end
 
-    subgraph Backend["FastAPI — Modular Monolith"]
+    subgraph Backend["Spring Boot — Modular Monolith"]
         SECURITY["Xác thực / kiểm tra phiên"]
         API["REST Controllers"]
         SERVICES["Các service nghiệp vụ"]
@@ -165,34 +151,40 @@ project/
 │   ├── assets/
 │   └── .env.example
 ├── backend/
-│   ├── app/
-│   │   ├── identity/, ownerapplication/, venue/, booking/, media/, common/
-│   │   └── main.py
-│   ├── alembic/versions/
-│   ├── tests/
-│   └── pyproject.toml
+│   ├── src/main/java/com/example/badminton/
+│   │   ├── identity/
+│   │   ├── ownerapplication/
+│   │   ├── venue/
+│   │   ├── booking/
+│   │   ├── media/
+│   │   ├── common/
+│   │   └── config/
+│   ├── src/main/resources/
+│   │   ├── db/migration/
+│   │   └── application*.yml
+│   └── src/test/
 └── infra/
     └── compose.yml
 ```
 
 - Feature frontend có screens, components, api, hooks và types khi cần.
 - components dùng chung chứa UI tái sử dụng; providers ghép Auth/Query/Theme; lib chứa HTTP client, query client và tiện ích kỹ thuật; config đọc cấu hình môi trường; theme chứa quy ước giao diện.
-- Module backend có router, service, repository, model và schema khi cần.
-- Test frontend đặt gần feature/component được kiểm tra. Test backend theo module trong backend/tests.
+- Module backend có controller, service, repository, entity và dto khi cần.
+- Test frontend đặt gần feature/component được kiểm tra. Test backend theo module trong src/test.
 - Không tạo sẵn thư mục, abstraction hoặc interface chưa sử dụng.
 
 ## 5. Luồng REST API
 
 ### 5.1. Quy trình xử lý
 
-1. FastAPI dependency xác minh thông tin xác thực nếu API yêu cầu.
+1. Spring Security xác minh thông tin xác thực nếu API yêu cầu.
 2. Controller nhận DTO và chạy validation đầu vào.
 3. Service kiểm tra quyền sở hữu và quy tắc nghiệp vụ.
 4. Repository đọc/ghi PostgreSQL trong transaction thích hợp.
 5. Controller trả response DTO.
 6. Frontend cập nhật cache hoặc tải lại dữ liệu liên quan.
 
-Transaction nằm tại service thực hiện một nghiệp vụ hoàn chỉnh. Không kéo dài transaction để chờ tương tác người dùng hoặc upload mạng. Service điều phối gọi các service tham gia cùng transaction; truyền cùng SQLAlchemy session giữa các service; commit hoặc rollback tại ranh giới nghiệp vụ.
+Transaction nằm tại service thực hiện một nghiệp vụ hoàn chỉnh. Không kéo dài transaction để chờ tương tác người dùng hoặc upload mạng. Service điều phối gọi các service tham gia cùng transaction; cần lưu ý cơ chế proxy của Spring khi dùng @Transactional.
 
 ### 5.2. Nhóm endpoint
 
@@ -284,8 +276,8 @@ Khóa theo cơ sở là lựa chọn đơn giản cho tải nhỏ của MVP, đ�
 
 ### 6.5. Persistence
 
-- Alembic quản lý schema; kiểm tra mapping bằng integration test PostgreSQL, không tự sửa schema khi khởi động.
-- Quản lý vòng đời session rõ ràng; tránh truy vấn ngầm khi chuyển model thành response.
+- Flyway quản lý schema; Hibernate dùng validate, không dùng ddl-auto=update làm nguồn quản lý schema.
+- Tắt Open Session in View để tránh truy vấn ngầm khi chuyển entity thành response.
 - Dùng DTO/projection và truy vấn phù hợp; tránh trả entity trực tiếp hoặc load thừa các quan hệ.
 - PostgreSQL dùng ràng buộc khóa ngoại, unique và check phù hợp; migration giữ lịch sử thay đổi.
 
@@ -302,9 +294,9 @@ Khóa theo cơ sở là lựa chọn đơn giản cho tải nhỏ của MVP, đ�
 | JWT claims | Định danh người dùng và phiên, cùng thông tin kiểm tra hạn/issuer/audience |
 | Quyền hiện tại | Kiểm tra từ backend/database, không chỉ tin claim quyền cũ |
 | Ký token | HS256 với khóa bí mật ngẫu nhiên đủ mạnh, truyền qua cấu hình backend |
-| Mật khẩu | bcrypt; không lưu rõ |
+| Mật khẩu | PasswordEncoder BCrypt; không lưu rõ |
 
-MVP dùng một refresh token cho mỗi phiên đến khi hết hạn hoặc bị thu hồi. Mỗi lần đăng nhập tạo phiên riêng; đăng xuất thu hồi phiên hiện tại. FastAPI dependency xác minh bearer JWT; service ứng dụng phát hành token và quản lý phiên.
+MVP dùng một refresh token cho mỗi phiên đến khi hết hạn hoặc bị thu hồi. Mỗi lần đăng nhập tạo phiên riêng; đăng xuất thu hồi phiên hiện tại. Spring Security xác minh bearer JWT; service ứng dụng phát hành token và quản lý phiên.
 
 ### 7.2. Đăng nhập
 
@@ -341,7 +333,7 @@ Quyền sở hữu được kiểm tra trên tài nguyên sau xác thực. Biế
 
 ## 8. Quản lý lỗi
 
-Dùng Problem Details theo RFC 9457 với exception handler FastAPI tập trung; lỗi xác thực, phân quyền và validation cũng tuân theo API_SPEC.
+Dùng ProblemDetail theo RFC 9457, xử lý tập trung bằng @RestControllerAdvice. Lỗi từ security filter trả cùng định dạng qua cơ chế xử lý xác thực/phân quyền của Spring Security.
 
 Ngoài các trường chuẩn của ProblemDetail, bổ sung code, fieldErrors khi có và requestId. Frontend dựa vào code/status để quyết định hành vi, không phân tích chuỗi message.
 
@@ -376,12 +368,12 @@ Filesystem và database không cùng transaction. Khi cập nhật database th�
 | Nơi | Cấu hình |
 |---|---|
 | Mobile | EXPO_PUBLIC_API_URL; đây là thông tin công khai |
-| Backend | APP_ENV, DATABASE_URL, tài khoản database, khóa JWT và thư mục upload |
+| Backend | SPRING_PROFILES_ACTIVE, JDBC URL, tài khoản database, khóa JWT và thư mục upload |
 | Local | Backend cổng 8080, PostgreSQL qua Docker Compose, thư mục upload ngoài source |
 | Test | Database và thư mục ảnh riêng; dữ liệu được dựng lại có kiểm soát |
 | Triển khai sau này | URL HTTPS, database và ảnh lưu bền; không bật dữ liệu demo |
 
-- Backend có cấu hình local, test và prod.
+- Backend có profile local, test và prod.
 - Commit cấu hình mẫu; không commit mật khẩu thật hoặc khóa JWT. Thiếu cấu hình bắt buộc phải báo lỗi khi khởi động.
 - Docker Compose phục vụ PostgreSQL; backend và Expo/Metro chạy trực tiếp để dễ debug.
 - Máy hạn chế tài nguyên có thể cài PostgreSQL trực tiếp theo TECH_STACK.
@@ -398,13 +390,13 @@ Filesystem và database không cùng transaction. Khi cập nhật database th�
 | Lớp | Công cụ/hướng thực hiện | Kịch bản ưu tiên |
 |---|---|---|
 | Frontend unit/component | Jest, jest-expo, React Native Testing Library | Chọn khung liên tiếp, form lỗi, trạng thái gửi, API lỗi không báo thành công |
-| Backend unit | pytest, unittest.mock, thời gian điều khiển được trong test | Tính tiền, hạn đặt, mốc hủy đúng 24 giờ, chuyển trạng thái |
-| API và security | pytest, HTTPX ASGI client | Khách, chủ A/B, Admin; thay mã tài nguyên để vượt quyền |
+| Backend unit | JUnit, Mockito, thời gian điều khiển được trong test | Tính tiền, hạn đặt, mốc hủy đúng 24 giờ, chuyển trạng thái |
+| API và security | Spring test support | Khách, chủ A/B, Admin; thay mã tài nguyên để vượt quyền |
 | Database integration | PostgreSQL riêng cho test | Constraint, rollback, đặt đồng thời, đặt với bảo trì, idempotency |
 | Authentication | Integration và component test | Refresh đồng thời, hết 7 ngày, logout thu hồi, nhận quyền sau duyệt |
 | Demo hoàn chỉnh | Emulator và APK độc lập | Đăng ký chủ, duyệt, hai cơ sở, đặt trực tuyến/trực tiếp, hủy, bảo trì |
 
-Jest/jest-expo/React Native Testing Library là dependency phục vụ phát triển. Test thời gian dùng nguồn thời gian có thể thay thế để kiểm tra biên, không phụ thuộc thời điểm thực hiện test. Các kiểm tra transaction/concurrency phải dùng PostgreSQL, không chỉ mock hoặc database có hành vi SQL khác.
+Jest/jest-expo/React Native Testing Library là dependency phục vụ phát triển. Test thời gian dùng nguồn thời gian có thể thay thế để kiểm tra biên, không phụ thuộc thời điểm thực hiện test. Các kiểm tra transaction/concurrency phải dùng PostgreSQL, không chỉ Mockito hoặc database có hành vi SQL khác.
 
 ### 11.1. Bắt buộc trước nghiệm thu
 
@@ -423,7 +415,7 @@ Jest/jest-expo/React Native Testing Library là dependency phục vụ phát tri
 
 ### 11.2. Smoke test thiết lập môi trường
 
-Trước triển khai hàng loạt màn hình, kiểm tra database rỗng chạy Alembic, backend mở Swagger, mobile mở trên Emulator và gọi API. Kiểm tra navigation, Paper, form, ảnh và SecureStore trên development build. Dựng lại trên máy thành viên khác và ghi phiên bản đã chạy thành công.
+Trước triển khai hàng loạt màn hình, kiểm tra database rỗng chạy Flyway, backend mở Swagger, mobile mở trên Emulator và gọi API. Kiểm tra navigation, Paper, form, ảnh và SecureStore trên development build. Dựng lại trên máy thành viên khác và ghi phiên bản đã chạy thành công.
 
 ## 12. Rủi ro kỹ thuật
 
@@ -435,7 +427,7 @@ Trước triển khai hàng loạt màn hình, kiểm tra database rỗng chạy
 | Token mang quyền cũ | Kiểm tra phiên/quyền hiện tại, cập nhật /me |
 | Refresh/mutation gửi lặp | Một tác vụ refresh, idempotency cho tạo đơn |
 | Sai timezone hoặc mốc 24 giờ | Giờ backend, timezone thống nhất, test biên |
-| ORM nhiều truy vấn hoặc truy vấn ngầm | DTO/projection, kiểm tra SQL, quản lý vòng đời session |
+| JPA nhiều truy vấn hoặc truy vấn ngầm | DTO/projection, kiểm tra SQL, tắt Open Session in View |
 | File và database lệch nhau | Xử lý thất bại, lưu bền, kiểm tra dữ liệu và backup |
 | Expo/JDK/Gradle không khớp | Kiểm tra build sớm, khóa bộ version |
 | Demo local mất mạng/máy yếu | Kiểm tra LAN/Emulator, tài nguyên và chuẩn bị APK/dữ liệu trước |
@@ -453,11 +445,11 @@ Trước triển khai hàng loạt màn hình, kiểm tra database rỗng chạy
 
 - [Expo Router: authentication và protected routes](https://docs.expo.dev/router/advanced/authentication/).
 - [TanStack Query: React Native và lifecycle](https://tanstack.com/query/latest/docs/framework/react/react-native).
-- [SQLAlchemy: transaction](https://docs.sqlalchemy.org/en/20/orm/session_transaction.html).
+- [Spring: transaction khai báo](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html).
 - [PostgreSQL: explicit/row locking](https://www.postgresql.org/docs/current/explicit-locking.html).
 - [PostgreSQL: constraints](https://www.postgresql.org/docs/current/ddl-constraints.html).
-- [FastAPI: security](https://fastapi.tiangolo.com/tutorial/security/).
-- [FastAPI: xử lý lỗi](https://fastapi.tiangolo.com/tutorial/handling-errors/).
+- [Spring Security: JWT resource server](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html).
+- [Spring MVC: ProblemDetail và xử lý lỗi](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-ann-rest-exceptions.html).
 - [Expo: testing với Jest](https://docs.expo.dev/develop/unit-testing/).
 
 Đối chiếu tài liệu đúng phiên bản khi khởi tạo dự án, theo chính sách version trong TECH_STACK.

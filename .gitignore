@@ -42,6 +42,7 @@ local.properties
 *.p8
 *.mobileprovision
 <<<<<<< HEAD
+<<<<<<< HEAD
 
 # Keep package-lock.json, .nvmrc, Expo config and Maven wrapper files tracked.
 # Personal / per-member working folders
@@ -56,3 +57,10 @@ nhan/
 # Pendev
 /pendev/
 >>>>>>> 8f946f7 (fix: pendex)
+=======
+# Local AI skills
+/.agents/skills/
+
+# Pendev
+/pendev/
+>>>>>>> origin/develop

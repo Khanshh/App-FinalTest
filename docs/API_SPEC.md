@@ -1,5 +1,6 @@
-# API SPEC — REST API ứng dụng đặt sân cầu lông
+# API SPEC — Trạng thái hợp đồng
 
+<<<<<<< HEAD
 **Thay đổi hợp đồng đang chờ thiết kế:** Đăng nhập Gmail + OTP thay cho hợp đồng email/mật khẩu cũ; không áp dụng điều kiện hủy trước 24 giờ. Endpoint, request/response, bảo mật OTP, các trạng thái được hủy và chính sách hoàn tiền chưa chốt; không triển khai các endpoint cũ như hợp đồng mới.
 
 **Lưu ý chuyển đổi nghiệp vụ:** Hợp đồng API bên dưới là phiên bản cũ, chưa đáp ứng đầy đủ thiết kế pen.dev trong [DESIGN.md](DESIGN.md). Không tự triển khai như hợp đồng cuối cho nghiệp vụ mới; cần thống nhất các quy tắc chưa rõ rồi cập nhật endpoint/schema.
@@ -9,9 +10,13 @@
 - **Trạng thái:** Thiết kế đã được người dùng phê duyệt và yêu cầu lưu tài liệu.
 - **Tài liệu liên quan:** [PRD.md](PRD.md), [DATABASE.md](DATABASE.md), [ARCHITECTURE.md](ARCHITECTURE.md), [TECH_STACK.md](TECH_STACK.md).
 - **Phạm vi:** 48 endpoint phục vụ MVP M01–M15; Khách hàng, Chủ sân và Admin; một chủ quản lý nhiều cơ sở.
+=======
+**Chưa có đặc tả nghiệp vụ mới được duyệt** cho luồng pen.dev. Các API mật khẩu, mốc hủy 24 giờ và khung giờ tròn trong đặc tả cũ không còn là hợp đồng hiện hành. Mỗi feature phải thống nhất request/response, quyền và lỗi với frontend/backend trước khi triển khai; không tự suy ra từ giao diện.
+>>>>>>> origin/develop
 
-Các endpoint tham chiếu request DTO, response DTO, validation, authentication và định dạng lỗi dùng chung trong tài liệu. Các tham chiếu này là một phần hợp đồng của từng endpoint, không phải phần để trống cho người triển khai tự quyết định.
+## Quy ước chung của dự án
 
+<<<<<<< HEAD
 Đây là đặc tả thiết kế. Việc lưu tài liệu không tạo controller, service, schema Pydantic, OpenAPI implementation, migration hoặc code frontend.
 
 ## Trạng thái hợp đồng mới
@@ -21,29 +26,22 @@ Các endpoint tham chiếu request DTO, response DTO, validation, authentication
 ---
 
 # Phụ lục lịch sử — API theo phạm vi cũ
+=======
+- Prefix `/api/v1`, JSON UTF-8, tên trường camelCase; thành công trả DTO rõ ràng, không trả ORM model.
+- ID UUID; timestamp ISO 8601 UTC; tiền VND nguyên đồng biểu diễn bằng chuỗi. Ngày và giờ lịch cùng múi giờ/quy tắc cụ thể sẽ được chốt theo nghiệp vụ.
+- Lỗi dự kiến theo RFC 9457 `application/problem+json`, gồm `type`, `title`, `status`, `detail`, `instance`, `code`, `requestId`, `fieldErrors`, `context` khi phù hợp; không lộ token, SQL hay dữ liệu riêng tư. Contract chi tiết và xử lý lỗi hiện chưa triển khai đầy đủ.
+- Danh sách phân trang theo hợp đồng feature; định hướng `items`, `page`, `size`, `totalElements`. Validation và giới hạn cụ thể cần thống nhất.
+- Backend phải xác thực, kiểm tra vai trò và quyền sở hữu; Admin không mặc định có quyền vận hành. Không nhận owner/role/tổng tiền tùy ý từ client.
+- Tạo booking cần idempotency theo ý định và kiểm tra lại lịch/giá trong transaction; chi tiết path, trạng thái và lỗi cần duyệt. Không dùng OTP/password hay hủy 24 giờ từ API cũ.
+>>>>>>> origin/develop
 
-## 1. Quy ước giao tiếp
+## Đã triển khai
 
-| Nội dung | Quy định |
-|---|---|
-| Base path | /api/v1 |
-| Request/response nghiệp vụ | application/json, UTF-8 |
-| Tên trường JSON | camelCase |
-| ID | Chuỗi UUID |
-| Ngày | YYYY-MM-DD |
-| Giờ | HH:mm; phút bắt buộc 00 |
-| Giờ kết thúc ngày | Cho phép 24:00; giờ bắt đầu tối đa 23:00 |
-| Timestamp | ISO 8601 UTC, ví dụ 2026-11-02T03:00:00Z |
-| Múi giờ kinh doanh | Asia/Ho_Chi_Minh |
-| Tiền VND | Chuỗi số nguyên thập phân, ví dụ "120000" |
-| Thành công | DTO trực tiếp, không có envelope success/data |
-| Không có nội dung | HTTP 204, không response body |
-| Lỗi | application/problem+json |
-| Upload ảnh | multipart/form-data |
-| Tải ảnh | Nội dung nhị phân với MIME type đúng |
+Chỉ có `GET /api/v1/health` kiểm tra tiến trình và `GET /api/v1/health/ready` kiểm tra kết nối database; readiness trả 503 khi DB không khả dụng. Đây là endpoint hạ tầng, không có API đăng nhập, booking hoặc notifications. Xem `backend/README.md`.
 
-Tiền truyền bằng chuỗi để giữ nguyên PostgreSQL bigint khi frontend dùng JavaScript. Backend vẫn validation và tính bằng số nguyên; không thay đổi kiểu lưu database. Không nhận dạng số thực, số mũ, dấu phân cách hoặc giá trị JSON number cho các trường tiền.
+## Cần đặc tả
 
+<<<<<<< HEAD
 Tạo tài nguyên thông thường trả 201 và Location tới endpoint chi tiết mà người gọi có quyền đọc. Đăng ký tài khoản trả UserDto và chưa đăng nhập nên không cần Location tới một API riêng tư. Token response và dữ liệu riêng tư dùng Cache-Control: no-store.
 
 Không trả trực tiếp ORM model. Các projection/schema phải được lựa chọn rõ theo phạm vi công khai, cá nhân, chủ sở hữu hoặc Admin.
@@ -639,3 +637,6 @@ Tham khảo chính thức:
 - [RFC 9457: Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457.html).
 - [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110.html).
 - [RFC 8259: JSON và khả năng tương tác giữa hệ thống](https://www.rfc-editor.org/rfc/rfc8259.html).
+=======
+Identity/OTP và vòng đời phiên; hồ sơ/xét duyệt; cơ sở/sân/lịch; booking/hủy/giữ chỗ; thanh toán/ưu đãi; ảnh và giấy tờ; chat, đánh giá, thông báo/push. Mỗi hợp đồng cần xác định status, auth/ownership, validation, privacy, retry, idempotency và dữ liệu lỗi. Theo [PRD](PRD.md), [DESIGN](DESIGN.md) và [DATABASE](DATABASE.md).
+>>>>>>> origin/develop

@@ -16,7 +16,11 @@ SHUTTLE là ứng dụng đặt sân cầu lông. Giao diện sử dụng nền 
 - Khi hoàn tất đặt sân, yêu cầu đăng nhập; thiết kế thể hiện lựa chọn trước đó được giữ lại khi chuyển sang đăng nhập. Lịch chỉ được coi là đặt thành công khi backend xác nhận.
 - Người dùng chọn đăng nhập bằng địa chỉ Gmail và mã OTP gửi qua email; giao diện có mã sáu số, báo lỗi, gửi lại mã và thời gian chờ. Không mặc định triển khai liên kết đăng nhập hoặc Google OAuth; cần xác nhận liệu có giới hạn riêng địa chỉ Gmail hay hỗ trợ mọi email.
 - Có thông báo giới hạn số lần nhập sai và thời gian chờ 15 phút. Cần làm rõ áp dụng cho email, OTP hay cả hai, thời hạn OTP và cơ chế gửi email.
+<<<<<<< HEAD
 - Thiết kế có hồ sơ cá nhân, đổi ảnh, tên, điện thoại, email, ngày sinh, địa chỉ, giới tính; đổi email/điện thoại yêu cầu xác thực lại. Quy trình đăng ký tài khoản mới, phiên và khôi phục tài khoản cần thiết kế thêm.
+=======
+- Thiết kế có hồ sơ cá nhân, đổi ảnh, tên, điện thoại, email, ngày sinh, địa chỉ, giới tính; đổi email/điện thoại yêu cầu xác thực lại. Tài khoản được tạo sau xác minh OTP theo quyết định mới; các bước còn lại của đăng ký, phiên và khôi phục tài khoản cần thiết kế thêm.
+>>>>>>> origin/develop
 
 ## 3. Khách tìm và đặt sân
 
