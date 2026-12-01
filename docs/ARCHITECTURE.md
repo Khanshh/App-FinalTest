@@ -367,89 +367,22 @@ Filesystem và database không cùng transaction. Khi cập nhật database th�
 
 | Nơi | Cấu hình |
 |---|---|
-| Mobile | EXPO_PUBLIC_API_URL; đây là thông tin công khai |
-| Backend | SPRING_PROFILES_ACTIVE, JDBC URL, tài khoản database, khóa JWT và thư mục upload |
-| Local | Backend cổng 8080, PostgreSQL qua Docker Compose, thư mục upload ngoài source |
-| Test | Database và thư mục ảnh riêng; dữ liệu được dựng lại có kiểm soát |
-| Triển khai sau này | URL HTTPS, database và ảnh lưu bền; không bật dữ liệu demo |
+| identity | user, role, phiên, OTP sau khi quy tắc được duyệt |
+| ownerapplication | hồ sơ, lịch sử xét duyệt; API Admin nằm tại module nghiệp vụ |
+| venue | cơ sở, sân, giá, quyền sở hữu |
+| booking | đặt sân, lịch và chiếm dụng; bảo trì nếu được duyệt |
+| media | file, metadata và quyền đọc |
+| notifications, payment, promotions, reviews, chat | chỉ tạo module và hợp đồng khi feature tương ứng được thống nhất |
+| common | cấu hình, lỗi, kỹ thuật dùng chung; không chứa nghiệp vụ |
 
-- Backend có profile local, test và prod.
-- Commit cấu hình mẫu; không commit mật khẩu thật hoặc khóa JWT. Thiếu cấu hình bắt buộc phải báo lỗi khi khởi động.
-- Docker Compose phục vụ PostgreSQL; backend và Expo/Metro chạy trực tiếp để dễ debug.
-- Máy hạn chế tài nguyên có thể cài PostgreSQL trực tiếp theo TECH_STACK.
-- Trình duyệt trên máy backend dùng http://localhost:8080; Emulator truy cập backend Windows host qua http://10.0.2.2:8080; điện thoại dùng địa chỉ LAN.
-- WSL/container cần kiểm tra expose/forwarding cổng. Base URL cấu hình theo môi trường, không rải cứng trong màn hình.
-- Database chỉ cho backend truy cập, không cho mobile kết nối trực tiếp.
-- HTTP chỉ cho môi trường local được cấu hình phù hợp; môi trường triển khai dùng HTTPS.
-- Swagger bật local/test để nhóm thử API; production mặc định tắt. API vẫn kiểm tra quyền khi gọi từ Swagger.
-- Kiểm tra build sớm rồi khóa bộ phiên bản theo TECH_STACK; không thay đổi version chỉ vì có bản mới.
-- Bản nghiệm thu là APK chạy khi Metro đã tắt, vẫn kết nối backend local theo yêu cầu mạng của PRD.
+Router nhận/validate và gọi service; service kiểm tra quyền, sở hữu, quy tắc và điều phối transaction; repository truy cập dữ liệu module. Module khác dùng service công khai, không sửa repository chéo. Transaction ngắn, các service liên quan dùng cùng session; không chờ user hoặc gọi mạng dưới DB lock.
 
-## 11. Chiến lược testing
+Xét duyệt hồ sơ phải ghi quyết định, cấp quyền và tạo/gán cơ sở ban đầu nguyên tử. Đặt/giữ/bảo trì nếu được duyệt phải có cơ chế chống chồng lịch tại PostgreSQL và transaction; retry giữ cùng idempotency key. Không xác nhận thanh toán dựa trên dữ liệu client. Cơ chế chi tiết chờ BA và schema feature; xem [DATABASE.md](DATABASE.md).
 
-| Lớp | Công cụ/hướng thực hiện | Kịch bản ưu tiên |
-|---|---|---|
-| Frontend unit/component | Jest, jest-expo, React Native Testing Library | Chọn khung liên tiếp, form lỗi, trạng thái gửi, API lỗi không báo thành công |
-| Backend unit | JUnit, Mockito, thời gian điều khiển được trong test | Tính tiền, hạn đặt, mốc hủy đúng 24 giờ, chuyển trạng thái |
-| API và security | Spring test support | Khách, chủ A/B, Admin; thay mã tài nguyên để vượt quyền |
-| Database integration | PostgreSQL riêng cho test | Constraint, rollback, đặt đồng thời, đặt với bảo trì, idempotency |
-| Authentication | Integration và component test | Refresh đồng thời, hết 7 ngày, logout thu hồi, nhận quyền sau duyệt |
-| Demo hoàn chỉnh | Emulator và APK độc lập | Đăng ký chủ, duyệt, hai cơ sở, đặt trực tuyến/trực tiếp, hủy, bảo trì |
+## Mobile và phiên
 
-Jest/jest-expo/React Native Testing Library là dependency phục vụ phát triển. Test thời gian dùng nguồn thời gian có thể thay thế để kiểm tra biên, không phụ thuộc thời điểm thực hiện test. Các kiểm tra transaction/concurrency phải dùng PostgreSQL, không chỉ Mockito hoặc database có hành vi SQL khác.
+Expo Router route mỏng → screen → hook/query → Axios → API; TanStack Query giữ server data, Context chỉ giữ trạng thái phiên chung. Xóa cache riêng tư khi đăng xuất/đổi tài khoản. Lối guest chỉ xem nội dung công khai; backend quyết định quyền thực sự. OTP/email, refresh và vòng đời phiên chưa có implementation; không log OTP/token hoặc thông tin nhạy cảm.
 
-### 11.1. Bắt buộc trước nghiệm thu
+## Vận hành và kiểm chứng
 
-- Hai yêu cầu cùng sân/cùng khung chỉ một thành công.
-- Một khung xung đột làm toàn bộ đơn nhiều khung thất bại.
-- Đặt và tạo bảo trì đồng thời không gây chồng lịch.
-- Mất response rồi gửi lại cùng ý định không tạo thêm đơn.
-- Giá thay đổi cần khách xác nhận lại, đơn cũ giữ giá đã chốt.
-- Chủ A không đọc/sửa dữ liệu quản lý của chủ B, kể cả gọi trực tiếp backend.
-- Duyệt thất bại không để lại cơ sở hoặc quyền cấp một phần; duyệt lặp không tạo trùng.
-- Chủ đã duyệt tạo được nhiều cơ sở; chuyển cơ sở không lẫn dữ liệu.
-- Refresh hết hạn, thu hồi hoặc lỗi mạng được phân biệt đúng.
-- Đăng xuất/đổi tài khoản không lộ cache riêng tư.
-- UI có tải/rỗng/lỗi, mất mạng lúc đặt không tạo xác nhận giả.
-- APK chạy độc lập khi Metro đã tắt và gọi được backend demo.
-
-### 11.2. Smoke test thiết lập môi trường
-
-Trước triển khai hàng loạt màn hình, kiểm tra database rỗng chạy Flyway, backend mở Swagger, mobile mở trên Emulator và gọi API. Kiểm tra navigation, Paper, form, ảnh và SecureStore trên development build. Dựng lại trên máy thành viên khác và ghi phiên bản đã chạy thành công.
-
-## 12. Rủi ro kỹ thuật
-
-| Rủi ro | Biện pháp |
-|---|---|
-| Đặt và bảo trì kiểm tra riêng | Cùng booking module và cơ chế chiếm khung |
-| Khóa quá lâu gây chờ | Transaction ngắn; không upload/gọi mạng trong transaction; đo trước khi tối ưu |
-| Cache lịch cũ | Tải lại đúng lúc và kiểm tra lại backend |
-| Token mang quyền cũ | Kiểm tra phiên/quyền hiện tại, cập nhật /me |
-| Refresh/mutation gửi lặp | Một tác vụ refresh, idempotency cho tạo đơn |
-| Sai timezone hoặc mốc 24 giờ | Giờ backend, timezone thống nhất, test biên |
-| JPA nhiều truy vấn hoặc truy vấn ngầm | DTO/projection, kiểm tra SQL, tắt Open Session in View |
-| File và database lệch nhau | Xử lý thất bại, lưu bền, kiểm tra dữ liệu và backup |
-| Expo/JDK/Gradle không khớp | Kiểm tra build sớm, khóa bộ version |
-| Demo local mất mạng/máy yếu | Kiểm tra LAN/Emulator, tài nguyên và chuẩn bị APK/dữ liệu trước |
-| Hai cơ sở cùng tên sân gây nhầm | Tài nguyên, query key và màn hình luôn gắn đúng cơ sở |
-
-## 13. Phạm vi và các bước thiết kế tiếp theo
-
-- Kiến trúc phục vụ M01–M15; không thêm thanh toán, thông báo, QR, bản đồ, chat hoặc nghiệp vụ ngoài PRD.
-- Không bổ sung hạ tầng phân tán.
-- Tài liệu này không thay thế schema đầy đủ, đặc tả DTO/endpoint hoặc thiết kế UI chi tiết.
-- Các bước tiếp theo cụ thể hóa database, API và kế hoạch triển khai trong các ranh giới đã chốt.
-- Việc lưu tài liệu không cài package, tạo source frontend/backend, chạy migration hoặc thay đổi tài liệu nghiệp vụ đã duyệt.
-
-## 14. Tài liệu chính thức tham khảo
-
-- [Expo Router: authentication và protected routes](https://docs.expo.dev/router/advanced/authentication/).
-- [TanStack Query: React Native và lifecycle](https://tanstack.com/query/latest/docs/framework/react/react-native).
-- [Spring: transaction khai báo](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html).
-- [PostgreSQL: explicit/row locking](https://www.postgresql.org/docs/current/explicit-locking.html).
-- [PostgreSQL: constraints](https://www.postgresql.org/docs/current/ddl-constraints.html).
-- [Spring Security: JWT resource server](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html).
-- [Spring MVC: ProblemDetail và xử lý lỗi](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-ann-rest-exceptions.html).
-- [Expo: testing với Jest](https://docs.expo.dev/develop/unit-testing/).
-
-Đối chiếu tài liệu đúng phiên bản khi khởi tạo dự án, theo chính sách version trong TECH_STACK.
+PostgreSQL local/test tách volume; Alembic quản lý schema, không `create_all`. Swagger local/test, production mặc định tắt; HTTPS cho triển khai. Quyền file riêng tư, retention, push và tích hợp QR cần thiết kế trước. Test PostgreSQL thật cho constraint, rollback, concurrency; test session, ownership, account-switch và mobile theo [DATABASE.md](DATABASE.md) và roadmap hiện hành.
