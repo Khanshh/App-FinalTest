@@ -5,10 +5,7 @@ from sqlalchemy import create_engine, pool
 from alembic import context
 from app.core.config import get_settings
 from app.core.database import Base
-<<<<<<< HEAD
-=======
 from app.identity import models  # noqa: F401 — register model metadata
->>>>>>> origin/develop
 
 config = context.config
 if config.config_file_name:
