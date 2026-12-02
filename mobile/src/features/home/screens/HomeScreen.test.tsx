@@ -4,10 +4,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { HomeScreen } from './HomeScreen';
 
-jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock'));
+jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 
-it('shows an honest empty Home without requiring a backend', () => {
-  render(
+it('shows an honest empty Home without requiring a backend', async () => {
+  await render(
     <SafeAreaProvider>
       <PaperProvider><HomeScreen /></PaperProvider>
     </SafeAreaProvider>,

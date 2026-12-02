@@ -5,6 +5,7 @@ import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { queryClient } from '@/lib/queryClient';
+import { SessionProvider } from '@/features/auth/SessionProvider';
 import { theme } from '@/theme/theme';
 
 export function AppProviders({ children }: PropsWithChildren) {
@@ -19,7 +20,7 @@ export function AppProviders({ children }: PropsWithChildren) {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <PaperProvider theme={theme}>{children}</PaperProvider>
+        <PaperProvider theme={theme}><SessionProvider>{children}</SessionProvider></PaperProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
   );

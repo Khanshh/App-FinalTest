@@ -21,6 +21,39 @@ pytestmark = pytest.mark.integration
 PATH = "/api/v1/auth/otp/"
 
 
+def test_refresh_and_logout_only_current_device(login_flow, monkeypatch):
+    send, verify, advance, codes, _, address, client = login_flow
+    monkeypatch.setattr("app.identity.sessions.utc_now", otp.utc_now)
+    assert send().is_success
+    first = verify(codes[-1]).json()
+    advance(60)
+    assert send().is_success
+    second = verify(codes[-1]).json()
+
+    def me(token):
+        return client.get("/api/v1/auth/me", headers={"Authorization": "Bearer " + token})
+
+    refresh = {"refreshToken": first["refreshToken"]}
+    assert me(first["accessToken"]).json()["email"] == address
+    advance(840)
+    assert me(first["accessToken"]).status_code == 401
+    renewed = client.post("/api/v1/auth/refresh", json=refresh).json()
+    assert renewed["refreshTokenExpiresAt"] == first["refreshTokenExpiresAt"]
+    assert me(renewed["accessToken"]).is_success
+    assert client.post("/api/v1/auth/logout", json=refresh).status_code == 204
+    assert client.post("/api/v1/auth/logout", json=refresh).status_code == 204
+    assert me(renewed["accessToken"]).status_code == 401
+    assert client.post("/api/v1/auth/refresh", json=refresh).status_code == 401
+    assert me(second["accessToken"]).is_success
+    advance(7 * 86400)
+    assert (
+        client.post(
+            "/api/v1/auth/refresh", json={"refreshToken": second["refreshToken"]}
+        ).status_code
+        == 401
+    )
+
+
 @pytest.fixture
 def login_flow(test_database_url, monkeypatch):
     address = uuid4().hex + "@gmail.com"
@@ -60,7 +93,7 @@ def login_flow(test_database_url, monkeypatch):
                     PATH + "verify", json={"email": address.replace("@", "+alias@"), "otp": code}
                 )
 
-            yield send, verify, advance, codes, engine, address
+            yield send, verify, advance, codes, engine, address, client
     finally:
         with engine.begin() as conn:
             conn.execute(delete(OtpChallenge).where(OtpChallenge.target_email == address))
@@ -72,7 +105,7 @@ def login_flow(test_database_url, monkeypatch):
 
 
 def test_one_use_and_repeat_login(login_flow):
-    send, verify, advance, codes, engine, address = login_flow
+    send, verify, advance, codes, engine, address, _ = login_flow
     assert send().status_code == 200
     barrier = Barrier(2)
 
@@ -105,7 +138,7 @@ def test_one_use_and_repeat_login(login_flow):
 
 
 def test_lock_across_resend_and_expiry(login_flow):
-    send, verify, advance, codes, engine, address = login_flow
+    send, verify, advance, codes, engine, address, _ = login_flow
     assert verify("000000").status_code == 401
     assert send().status_code == 200
     wrong = "000001" if codes[-1] == "000000" else "000000"
@@ -130,7 +163,7 @@ def test_lock_across_resend_and_expiry(login_flow):
 
 
 def test_session_failure_leaves_code_usable(login_flow, monkeypatch):
-    send, verify, _, codes, engine, address = login_flow
+    send, verify, _, codes, engine, address, _ = login_flow
     assert send().status_code == 200
     original = Session.add
 

@@ -1,10 +1,11 @@
 import { StyleSheet, View } from 'react-native';
 import { Card, Text } from 'react-native-paper';
+import type { PropsWithChildren } from 'react';
 
 import { Screen } from '@/components/Screen';
 import { spacing, theme } from '@/theme/theme';
 
-export function HomeScreen() {
+export function HomeScreen({ children }: PropsWithChildren) {
   return (
     <Screen>
       <View style={styles.intro}>
@@ -35,6 +36,7 @@ export function HomeScreen() {
         </Card.Content>
       </Card>
       <Text variant="labelMedium" style={styles.footer}>Cùng chơi thể thao, cùng kết nối.</Text>
+      {children}
     </Screen>
   );
 }

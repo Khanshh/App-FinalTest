@@ -15,6 +15,7 @@ from app.identity.otp import (
     RESEND_SECONDS,
     TTL_SECONDS,
     InvalidOtp,
+    LoginSession,
     MailboxLocked,
     OtpUnavailable,
     ResendTooSoon,
@@ -54,6 +55,17 @@ class LoginResponse(BaseModel):
     tokenType: str = "Bearer"
     accessTokenExpiresAt: datetime
     refreshTokenExpiresAt: datetime
+
+    @classmethod
+    def from_session(cls, login: LoginSession):
+        return cls(
+            userId=login.user_id,
+            email=login.email,
+            accessToken=login.access_token,
+            refreshToken=login.refresh_token,
+            accessTokenExpiresAt=login.access_expires_at,
+            refreshTokenExpiresAt=login.refresh_expires_at,
+        )
 
 
 def problem(status: int, code: str, detail: str, retry: int | None = None) -> JSONResponse:
@@ -111,11 +123,4 @@ def verify_otp(
     except (OtpUnavailable, SQLAlchemyError):
         return problem(503, "OTP_UNAVAILABLE", "Tạm thời chưa thể xác minh mã đăng nhập.")
     response.headers["Cache-Control"] = "no-store"
-    return LoginResponse(
-        userId=login.user_id,
-        email=login.email,
-        accessToken=login.access_token,
-        refreshToken=login.refresh_token,
-        accessTokenExpiresAt=login.access_expires_at,
-        refreshTokenExpiresAt=login.refresh_expires_at,
-    )
+    return LoginResponse.from_session(login)

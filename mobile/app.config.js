@@ -14,6 +14,7 @@ const config = {
     'expo-router',
     'expo-status-bar',
     'expo-font',
+    'expo-secure-store',
     ['expo-build-properties', {
       android: {
         // Local development uses HTTP; switch to HTTPS for deployment and rebuild.

@@ -9,6 +9,7 @@ export class ApiError extends Error {
     public readonly kind: 'network' | 'timeout' | 'http' | 'unknown',
     public readonly status?: number,
     public readonly problem?: ProblemDetails,
+    public readonly retryAfter?: number,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -34,7 +35,9 @@ export function normalizeApiError(error: unknown): ApiError {
     const message = error.response.status >= 500
       ? 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.'
       : problem?.detail || 'Yêu cầu chưa được thực hiện. Vui lòng thử lại.';
-    return new ApiError(message, 'http', error.response.status, problem);
+    const retry = Number(error.response.headers?.['retry-after']);
+    return new ApiError(message, 'http', error.response.status, problem,
+      Number.isFinite(retry) && retry > 0 ? retry : undefined);
   }
   if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
     return new ApiError('Kết nối quá thời gian chờ. Vui lòng thử lại.', 'timeout');
@@ -53,5 +56,4 @@ http.interceptors.response.use(
   (error: unknown) => Promise.reject(axios.isCancel(error) ? error : normalizeApiError(error)),
 );
 
-// Authentication/refresh and endpoint functions belong to later milestones.
 // No automatic request retry: mutations will need intent-specific idempotency keys.
