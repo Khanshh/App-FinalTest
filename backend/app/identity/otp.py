@@ -1,8 +1,10 @@
+import hashlib
 import hmac
 import math
 import secrets
 import smtplib
 import ssl
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from uuid import UUID, uuid4
@@ -11,7 +13,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.identity.models import OtpChallenge
+from app.identity.models import AuthSession, OtpChallenge, User, UserRole
 
 TTL_SECONDS = 300
 RESEND_SECONDS = 60
@@ -26,12 +28,49 @@ class ResendTooSoon(Exception):
         self.seconds = seconds
 
 
+class MailboxLocked(ResendTooSoon):
+    pass
+
+
+class InvalidOtp(Exception):
+    pass
+
+
+@dataclass
+class LoginSession:
+    user_id: UUID
+    email: str
+    access_token: str
+    refresh_token: str
+    access_expires_at: datetime
+    refresh_expires_at: datetime
+
+
 def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
 def otp_verifier(key: bytes, challenge_id: UUID, code: str) -> bytes:
     return hmac.digest(key, challenge_id.bytes + code.encode("ascii"), "sha256")
+
+
+def gmail_mailbox(address: str) -> str:
+    return address.partition("@")[0].partition("+")[0].replace(".", "") + "@gmail.com"
+
+
+def latest_challenge(db: Session, mailbox: str) -> OtpChallenge | None:
+    challenge = db.scalar(
+        select(OtpChallenge)
+        .where(OtpChallenge.target_email == mailbox, OtpChallenge.purpose == "login")
+        .order_by(OtpChallenge.created_at.desc())
+        .limit(1)
+        .with_for_update()
+    )
+    if challenge and challenge.locked_until:
+        remaining = (challenge.locked_until - utc_now()).total_seconds()
+        if remaining > 0:
+            raise MailboxLocked(math.ceil(remaining))
+    return challenge
 
 
 def send_email(settings: Settings, address: str, code: str) -> None:
@@ -60,7 +99,7 @@ def request_login_code(db: Session, settings: Settings, address: str) -> None:
         raise OtpUnavailable
 
     # Gmail aliases share the same inbox, cooldown and attempt counter.
-    mailbox = address.partition("@")[0].partition("+")[0].replace(".", "") + "@gmail.com"
+    mailbox = gmail_mailbox(address)
     with db.begin():
         # Also serialize simultaneous first requests, when there is no row to lock.
         locked = db.scalar(
@@ -69,13 +108,7 @@ def request_login_code(db: Session, settings: Settings, address: str) -> None:
         )
         if not locked:
             raise ResendTooSoon(1)
-        previous = db.scalar(
-            select(OtpChallenge)
-            .where(OtpChallenge.target_email == mailbox, OtpChallenge.purpose == "login")
-            .order_by(OtpChallenge.created_at.desc())
-            .limit(1)
-            .with_for_update()
-        )
+        previous = latest_challenge(db, mailbox)
         if previous:
             elapsed = (utc_now() - previous.created_at).total_seconds()
             if elapsed < RESEND_SECONDS:
@@ -107,3 +140,58 @@ def request_login_code(db: Session, settings: Settings, address: str) -> None:
         challenge.expires_at = sent_at + timedelta(seconds=TTL_SECONDS)
         if previous and previous.consumed_at is None:
             previous.consumed_at = sent_at
+
+
+def verify_login_code(db: Session, settings: Settings, address: str, code: str) -> LoginSession:
+    key = settings.otp_hmac_key.get_secret_value().encode()
+    if len(key) < 32:
+        raise OtpUnavailable
+    mailbox = gmail_mailbox(address)
+    with db.begin():
+        db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:mailbox, 0))"),
+            {"mailbox": mailbox},
+        )
+        challenge = latest_challenge(db, mailbox)
+        now = utc_now()
+        if not challenge or challenge.consumed_at is not None or challenge.expires_at <= now:
+            raise InvalidOtp
+        if hmac.compare_digest(otp_verifier(key, challenge.id, code), challenge.verifier):
+            user = db.scalar(select(User).where(User.email == mailbox))
+            if user is None:
+                user = User(id=uuid4(), email=mailbox)
+                db.add(user)
+                db.flush()
+                db.add(UserRole(user_id=user.id, role_code="CUSTOMER"))
+            challenge.consumed_at = now
+            challenge.user_id = user.id
+            login = LoginSession(
+                user.id,
+                user.email,
+                secrets.token_urlsafe(32),
+                secrets.token_urlsafe(48),
+                now + timedelta(minutes=15),
+                now + timedelta(days=7),
+            )
+            db.add(
+                AuthSession(
+                    user_id=user.id,
+                    created_at=now,
+                    access_token_hash=hashlib.sha256(login.access_token.encode()).digest(),
+                    refresh_token_hash=hashlib.sha256(login.refresh_token.encode()).digest(),
+                    access_expires_at=login.access_expires_at,
+                    expires_at=login.refresh_expires_at,
+                )
+            )
+            return login
+
+        challenge.attempt_count += 1
+        locked = challenge.attempt_count >= 5
+        if locked:
+            challenge.locked_until = now + timedelta(minutes=15)
+            challenge.consumed_at = now
+
+    # Persist failed attempts before reporting the authentication failure.
+    if locked:
+        raise MailboxLocked(900)
+    raise InvalidOtp

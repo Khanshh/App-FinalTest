@@ -73,6 +73,8 @@ class AuthSession(Base):
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
     refresh_token_hash: Mapped[bytes] = mapped_column(LargeBinary, unique=True, nullable=False)
+    access_token_hash: Mapped[bytes | None] = mapped_column(LargeBinary, unique=True)
+    access_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("now()")
     )
@@ -111,3 +113,4 @@ class OtpChallenge(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     attempt_count: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
