@@ -18,9 +18,9 @@ const login: LoginSession = {
   refreshTokenExpiresAt: new Date(Date.now() + 604800000).toISOString(),
 };
 
-function Account() {
+function Account({ nextLogin = login }: { nextLogin?: LoginSession }) {
   const { session, signIn, signOut } = useSession();
-  return <Pressable onPress={() => session ? signOut() : signIn(login)}>
+  return <Pressable onPress={() => session ? signOut() : signIn(nextLogin)}>
     <Text>{session?.email ?? 'Đăng nhập'}</Text>
   </Pressable>;
 }
@@ -32,8 +32,8 @@ beforeEach(() => {
   queryClient.clear();
 });
 
-it('stores only the refresh credential and drops account data on logout', async () => {
-  await render(<SessionProvider><Account /></SessionProvider>);
+it('stores only the refresh credential and isolates accounts across logout and sign-in', async () => {
+  const view = await render(<SessionProvider><Account /></SessionProvider>);
   await fireEvent.press(await screen.findByText('Đăng nhập'));
   expect(SecureStore.setItemAsync).toHaveBeenCalledWith('shuttle.refreshToken', 'refresh');
   queryClient.setQueryData(['private'], 'old account');
@@ -42,6 +42,13 @@ it('stores only the refresh credential and drops account data on logout', async 
   expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('shuttle.refreshToken');
   expect(queryClient.getQueryData(['private'])).toBeUndefined();
   expect(await screen.findByText('Đăng nhập')).toBeTruthy();
+  const other = { ...login, userId: 'id2', email: 'second@gmail.com', accessToken: 'access2', refreshToken: 'refresh2' };
+  await view.rerender(<SessionProvider><Account nextLogin={other} /></SessionProvider>);
+  await fireEvent.press(screen.getByText('Đăng nhập'));
+  expect(await screen.findByText(other.email)).toBeTruthy();
+  expect(screen.queryByText(login.email)).toBeNull();
+  expect(queryClient.getQueryData(['private'])).toBeUndefined();
+  expect(SecureStore.setItemAsync).toHaveBeenLastCalledWith('shuttle.refreshToken', 'refresh2');
 });
 
 it('restores a saved session after a temporary connection failure', async () => {
