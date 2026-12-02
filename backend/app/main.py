@@ -1,7 +1,9 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 from app.api.router import api_router
 from app.core.config import get_settings
@@ -28,6 +30,29 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     application.include_router(api_router)
+
+    @application.exception_handler(RequestValidationError)
+    async def invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            media_type="application/problem+json",
+            content={
+                "type": "about:blank",
+                "title": "Unprocessable Content",
+                "status": 422,
+                "code": "VALIDATION_ERROR",
+                "detail": "Dữ liệu gửi lên không hợp lệ.",
+                "fieldErrors": [
+                    {
+                        "field": ".".join(map(str, error["loc"][1:])),
+                        "code": error["type"],
+                        "message": error["msg"],
+                    }
+                    for error in exc.errors()
+                ],
+            },
+        )
+
     return application
 
 
