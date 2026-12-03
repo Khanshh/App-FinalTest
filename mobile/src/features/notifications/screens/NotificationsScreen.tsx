@@ -1,0 +1,156 @@
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { Pressable, SectionList, StyleSheet, View } from 'react-native';
+import { Button, Icon, IconButton, Text } from 'react-native-paper';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { FeedbackState } from '@/components/FeedbackState';
+import { ApiError } from '@/lib/http';
+import { spacing, theme } from '@/theme/theme';
+import { inboxKey, notificationsApi, unreadQuery, type InboxNotification } from '../api';
+
+const { colors } = theme;
+const icons: Record<string, string> = {
+  booking: 'calendar-check-outline', payment: 'check-circle-outline', promotion: 'ticket-percent-outline',
+  favorite: 'bell-outline', review: 'star-outline', system: 'creation-outline',
+};
+
+function errorText(error: Error) {
+  if (error instanceof ApiError && error.status === 401) return 'Vui lòng đăng nhập để xem thông báo.';
+  return error.message;
+}
+
+function timeLabel(value: string, today: Date) {
+  const date = new Date(value);
+  if (date.toDateString() === today.toDateString()) {
+    return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  }
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return 'Hôm qua';
+  return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+}
+
+export function NotificationsScreen() {
+  const client = useQueryClient();
+  const count = useQuery(unreadQuery);
+  const inbox = useInfiniteQuery({
+    queryKey: [...inboxKey, 'list'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) => notificationsApi.list(pageParam, 20, signal),
+    getNextPageParam: last => (last.page + 1) * last.size < last.totalElements ? last.page + 1 : undefined,
+  });
+  const mark = useMutation({
+    mutationFn: async (id: string | null) => {
+      if (id === null) await notificationsApi.readAll();
+      else await notificationsApi.read(id);
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: inboxKey }),
+  });
+
+  const today = new Date();
+  const recent: InboxNotification[] = [];
+  const earlier: InboxNotification[] = [];
+  const seen = new Set<string>();
+  for (const page of inbox.data?.pages ?? []) {
+    for (const item of page.items) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      const group = new Date(item.createdAt).toDateString() === today.toDateString() ? recent : earlier;
+      group.push(item);
+    }
+  }
+  const sections = [
+    { title: 'HÔM NAY', data: recent }, { title: 'TRƯỚC ĐÓ', data: earlier },
+  ].filter(section => section.data.length > 0);
+
+  function loadMore() {
+    if (inbox.hasNextPage && !inbox.isFetching) void inbox.fetchNextPage();
+  }
+
+  function footer() {
+    if (inbox.isFetchNextPageError) {
+      return <FeedbackState kind="error" message={errorText(inbox.error)} onRetry={loadMore} />;
+    }
+    if (inbox.isFetchingNextPage) return <FeedbackState kind="loading" />;
+    if (inbox.hasNextPage) return <Button onPress={loadMore}>Tải thêm</Button>;
+    return sections.length > 0 ? <Text style={styles.end}>Bạn đã xem hết thông báo</Text> : undefined;
+  }
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.header}>
+        <IconButton icon="arrow-left" size={18} containerColor={colors.surface} iconColor={colors.onSurface}
+          accessibilityLabel="Quay lại" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
+        <Text variant="titleMedium" accessibilityRole="header" style={styles.title}>Thông báo</Text>
+        <Button compact onPress={() => mark.mutate(null)} disabled={mark.isPending || !count.data?.unreadCount}>
+          Đọc tất cả
+        </Button>
+      </View>
+      {mark.isError && <FeedbackState kind="error" message={errorText(mark.error)}
+        onRetry={() => mark.mutate(mark.variables)} />}
+      {count.isError && inbox.isSuccess && <FeedbackState kind="error" message={errorText(count.error)}
+        onRetry={() => void count.refetch()} />}
+      {inbox.isPending ? <FeedbackState kind="loading" /> :
+        inbox.isError && !inbox.isFetchNextPageError ? (
+          <FeedbackState kind="error" message={errorText(inbox.error)}
+            onRetry={() => { void inbox.refetch(); void count.refetch(); }} />
+        ) : (
+          <SectionList
+            sections={sections} keyExtractor={item => item.id} stickySectionHeadersEnabled={false}
+            contentContainerStyle={styles.content}
+            renderSectionHeader={({ section }) => <Text style={styles.group}>{section.title}</Text>}
+            renderItem={({ item }) => {
+              const unread = item.readAt === null;
+              const time = timeLabel(item.createdAt, today);
+              return (
+                <Pressable accessibilityRole="button" disabled={!unread || mark.isPending}
+                  accessibilityLabel={`${item.title}, ${unread ? 'chưa đọc' : 'đã đọc'}, ${item.body}, ${time}`}
+                  onPress={() => mark.mutate(item.id)} style={[styles.row, unread && styles.unreadRow]}>
+                  <View style={[styles.tile, unread && styles.unreadTile]}>
+                    <Icon source={icons[item.type] ?? 'bell-outline'} size={17}
+                      color={unread ? colors.primary : colors.onSurfaceVariant} />
+                  </View>
+                  <View style={styles.copy}>
+                    <Text variant="labelLarge" style={styles.itemTitle}>{item.title}</Text>
+                    <Text variant="bodySmall" style={styles.muted}>{item.body}</Text>
+                    <View style={styles.meta}>
+                      <Text variant="labelSmall" style={styles.muted}>{time}</Text>
+                      {unread && <View style={styles.dot} />}
+                    </View>
+                  </View>
+                </Pressable>
+              );
+            }}
+            onEndReached={() => { if (!inbox.isFetchNextPageError) loadMore(); }}
+            onEndReachedThreshold={0.2}
+            ListEmptyComponent={<FeedbackState kind="empty" message="Chưa có thông báo" />}
+            ListFooterComponent={footer()}
+            ListFooterComponentStyle={styles.footer}
+          />
+        )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#FFFFFF' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, gap: 6, paddingBottom: 4 },
+  title: { flex: 1, color: colors.onSurface, fontSize: 18, fontWeight: '600' },
+  content: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: spacing.lg },
+  group: { color: '#9BA9A4', fontSize: 11, fontWeight: '600', letterSpacing: 1,
+    marginVertical: 10 },
+  row: { flexDirection: 'row', gap: 10, padding: 12, marginBottom: 10, borderWidth: 1,
+    borderRadius: 14, borderColor: colors.outlineVariant },
+  unreadRow: { backgroundColor: '#F3F5F4', borderColor: '#F3F5F4' },
+  tile: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#F3F5F4' },
+  unreadTile: { backgroundColor: '#E7F4EF' },
+  copy: { flex: 1, gap: 3 },
+  itemTitle: { fontWeight: '600', color: colors.onSurface },
+  muted: { color: colors.onSurfaceVariant },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.primary },
+  footer: { flexGrow: 1, justifyContent: 'flex-end' },
+  end: { textAlign: 'center', color: colors.onSurfaceVariant, fontSize: 12, paddingVertical: spacing.md },
+});

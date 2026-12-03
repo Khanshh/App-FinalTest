@@ -27,12 +27,7 @@ function Navigation() {
         headerShadowVisible: false,
         contentStyle: { backgroundColor: theme.colors.background },
       }}>
-        <Stack.Protected guard={!session}>
-          <Stack.Screen name="(public)/index" options={{ title: 'Sân Cầu' }} />
-        </Stack.Protected>
-        <Stack.Protected guard={!!session}>
-          <Stack.Screen name="home" options={{ title: 'Trang chủ' }} />
-        </Stack.Protected>
+        <Stack.Screen name="(public)/index" options={{ title: 'Sân Cầu' }} />
         <Stack.Screen name="+not-found" options={{ title: 'Không tìm thấy' }} />
       </Stack>
     </>

@@ -22,14 +22,35 @@ Tạo tài khoản sau xác minh OTP là yêu cầu đã duyệt; schema cho ph�
 
 Backend và Alembic đọc `.env` ở gốc; Compose phải được gọi với `--env-file .env -f infra/compose.yml` từ gốc. Port team mẫu là `55432`; mỗi máy có thể chọn port trống khác trong `.env`. `POSTGRES_HOST`/port là địa chỉ từ host; pgAdmin cùng Compose dùng `postgres:5432`. Không commit `.env` thật và không giả định cùng tên DB là cùng cluster.
 
-Trong `backend/`, kiểm tra `uv run alembic heads`, `uv run alembic current`, sau khi xác nhận đúng DB đích chạy `uv run alembic upgrade head`, rồi `uv run alembic check`. Hai file `0001_foundation` và `0002_identity_foundation` đều phải có trong repository: `0002` phụ thuộc `0001`; chỉ `0002` xuất hiện là head khi DB đã upgrade. Migration không thay thế backup/test hay đồng bộ dữ liệu giữa hai database.
+Trong `backend/`, kiểm tra `uv run alembic heads` và `uv run alembic current`. Sau khi xác nhận đúng DB đích, chạy `uv run alembic upgrade head` rồi `uv run alembic check`. Chuỗi hiện tại là `0001_foundation` → `0002_identity_foundation` → `0003_notifications` (head).
 
 Thay `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` trong `.env` không thay tài khoản/database trong volume đã khởi tạo. Backup và xác minh trước, dùng quyền quản trị hiện có để đổi cấu hình PostgreSQL phù hợp, rồi cập nhật `.env`; không reset volume. Xem [backend/README.md](../backend/README.md) cho lệnh và giới hạn mật khẩu đặc biệt.
 
 
+## Schema Notifications trong app — revision 0003
+
+Revision `0003_notifications` kế thừa `0002_identity_foundation`, tạo một bảng thuộc module Notifications. Mỗi dòng là một thông báo cho một người nhận. Migration chỉ thêm bảng và index, không cần backfill. Downgrade bị chặn để bảo toàn hộp thư.
+
+| Bảng.cột | Kiểu | NULL / default | Ràng buộc hoặc ý nghĩa |
+|---|---|---|---|
+| notifications.id | uuid | NN, backend sinh UUIDv4 | PK |
+| notifications.recipient_id | uuid | NN | FK users(id) `ON DELETE RESTRICT`; quan hệ nhiều thông báo tới một user |
+| notifications.type | varchar(64) | NN | Danh mục type/phiên bản payload phải được chốt |
+| notifications.title | varchar(200) | NN | CHECK có ít nhất một ký tự ngoài khoảng trắng |
+| notifications.body | text | NN | CHECK có ít nhất một ký tự ngoài khoảng trắng |
+| notifications.target_kind | varchar(64) | NULL | Cùng NULL hoặc cùng có giá trị với target_id |
+| notifications.target_id | uuid | NULL | Tham chiếu đa hình không có FK; không tiết lộ tài nguyên khác quyền |
+| notifications.read_at | timestamptz | NULL | NULL = chưa đọc; CHECK `read_at IS NULL OR read_at >= created_at` |
+| notifications.created_at | timestamptz | NN, default `now()` | |
+| notifications.source_event_key | varchar(200) | NULL | Key ổn định, không chứa PII/secret; namespace nguồn do các module thống nhất |
+
+- Index `(recipient_id, created_at DESC, id DESC)` phục vụ danh sách mới nhất trước. Index cùng cột với `WHERE read_at IS NULL` phục vụ danh sách và số lượng chưa đọc.
+- Unique index `(recipient_id, source_event_key) WHERE source_event_key IS NOT NULL` chặn trùng khi nguồn phát dùng lại cùng key cho một người nhận. Các thông báo thiếu key hoặc dành cho người nhận khác có thể cùng tồn tại.
+- Service lọc theo người nhận và chỉ ghi `read_at` khi còn NULL. Trạng thái tích hợp Identity xem [API_SPEC.md](API_SPEC.md). Module đích cần kiểm tra quyền khi mở tài nguyên. Danh mục loại thông báo, đích điều hướng, namespace của key, retention và push vẫn chờ thống nhất.
+
 ## Phạm vi và trạng thái
 
-Năm bảng Identity ở trên đã có model/migration trong workspace; các nhóm dưới đây là **ứng viên chưa duyệt, chưa có migration**. Dữ liệu trên pen.dev là minh họa; tham khảo [PRD](PRD.md), [DESIGN](DESIGN.md) và [API_SPEC](API_SPEC.md). Không dùng schema 14 bảng cũ làm nguồn hợp đồng.
+Năm bảng Identity và bảng `notifications` đã có model và migration. Các bảng còn lại là ứng viên. Dữ liệu trên pen.dev là minh họa; tham khảo [PRD](PRD.md), [DESIGN](DESIGN.md) và [API_SPEC](API_SPEC.md).
 
 ## Kiến trúc và ownership
 
@@ -95,11 +116,11 @@ Các nhóm dưới đây là **đề xuất kỹ thuật theo dependency**, khô
 | `conversations` | Feature-specific | Giữ ứng viên chat sau khi chốt loại và quyền thành viên. |
 | `conversation_members` | Feature-specific | Giữ nếu mô hình nhiều thành viên/đọc cần thiết. |
 | `messages` | Feature-specific | Giữ theo hợp đồng chat và retention. |
-| `notifications` | Feature-specific | Giữ ứng viên sớm sau identity; chốt loại thông báo, API và retention trước migration. |
+| `notifications` | Đã triển khai | Revision `0003_notifications` tạo hộp thư trong app. |
 | `device_tokens` | Feature-specific | Chỉ khi duyệt push; không đánh đồng lưu thông báo trong app với push. |
 | `notification_deliveries` | Optional | Chỉ khi cần theo dõi từng lần gửi push; có thể trì hoãn. |
 
-Không đề xuất tạo đủ 43 bảng ngay. Năm bảng Identity đã có migration `0002_identity_foundation`; `media_assets` và `notifications` vẫn chờ duyệt.
+Trong danh mục 43 bảng, sáu bảng đã có migration. `media_assets` vẫn chờ duyệt.
 
 ## Từ điển dữ liệu ứng viên — chưa duyệt
 
@@ -169,11 +190,10 @@ Không xác nhận thanh toán bằng ảnh QR hoặc nội dung client tự g�
 
 | Bảng | Cột chính dự kiến | Ràng buộc/trách nhiệm |
 |---|---|---|
-| `notifications` | `id` PK, `recipient_id` FK users, `type`, `title`, `body`, `target_kind?`, `target_id?`, `read_at?`, `created_at`, `source_event_key?` | Mỗi bản ghi một người nhận. Backend lọc người nhận theo phiên. `read_at` NULL là chưa đọc; mark-read và mark-all idempotent. `target_kind/id` chỉ điều hướng an toàn theo danh sách được duyệt, không cho URL tùy ý; vì liên kết đa loại không có FK trực tiếp nên phải xử lý tài nguyên mất quyền/không tồn tại. Unique `(recipient_id, source_event_key)` khi key có giá trị để chống trùng, phạm vi event cần chốt. |
 | `device_tokens` | `id` PK, `user_id` FK users, `provider`, `token_ciphertext`, `token_fingerprint`, `platform`, `created_at`, `revoked_at?` | **Chỉ nếu triển khai push.** Mã hóa token để gửi được, dùng fingerprint có khóa cho tra cứu/chống trùng; quản lý quyền thiết bị, gắn/ngắt tài khoản và không log token. Mô hình nhiều tài khoản/thiết bị và nhà cung cấp cần chốt. |
 | `notification_deliveries` | `id` PK, `notification_id` FK, `device_token_id` FK, `status`, `attempt_count`, `next_attempt_at?`, `provider_message_id?`, `last_error_code?` | **Chỉ nếu dùng push và cần theo dõi gửi.** `UNIQUE(notification_id, device_token_id)`; retry có giới hạn, không lưu lỗi chứa token hoặc dữ liệu nhạy cảm. Cần chốt semantics của provider, xử lý at-least-once và thu hồi token. |
 
-Index đề xuất `notifications(recipient_id, created_at DESC, id DESC)` và index hỗ trợ truy vấn chưa đọc theo người nhận. Sự kiện từ module khác phải tạo đúng người nhận và idempotent; nếu cần đảm bảo giao dịch nguồn và công việc gửi cùng tồn tại, thiết kế transactional outbox trong cùng DB transaction rồi worker xử lý sau commit. Không gọi mạng gửi push trong transaction dài. Nhắc lịch cần cơ chế scheduling và khóa/chống trùng riêng sau khi BA chốt chính sách.
+Nguồn phát cần dùng key ổn định khi retry và tránh đưa secret vào nội dung. Nếu cần đồng bộ việc gửi với sự kiện nguồn, có thể ghi outbox trong cùng transaction và giao cho worker gửi sau commit. Lịch nhắc và cơ chế chống gửi trùng cần đặc tả riêng.
 
 ## Rà soát FK, vòng phụ thuộc và ranh giới
 
@@ -190,7 +210,7 @@ Index đề xuất `notifications(recipient_id, created_at DESC, id DESC)` và i
 
 **ON DELETE tổng quát đề xuất:** `RESTRICT`/`NO ACTION` cho dữ liệu người dùng, lịch sử đặt, thanh toán, xét duyệt, tin nhắn và thông báo; không xóa dây chuyền lịch sử. Những bảng liên kết thuần có thể `CASCADE` nếu nhóm duyệt xóa cha và xác nhận không xóa audit. `SET NULL` chỉ dùng khi nullable và sau khi thống nhất retention; xóa tài khoản/thông tin cá nhân phải theo quy trình pháp lý riêng, không được suy ra từ các giá trị trên.
 
-### Đề xuất chi tiết Media và notifications trong app
+### Đề xuất chi tiết Media
 
 | Bảng.cột | Kiểu | NULL / default | Constraint/FK |
 |---|---|---|---|
@@ -200,18 +220,6 @@ Index đề xuất `notifications(recipient_id, created_at DESC, id DESC)` và i
 | media_assets.mime_type | varchar(100) | NN | Xác minh nội dung; danh mục/giới hạn riêng ảnh, video, giấy tờ cần duyệt |
 | media_assets.size_bytes | bigint | NN | CHECK `size_bytes > 0`; giới hạn tối đa theo chính sách từng loại |
 | media_assets.created_at | timestamptz | NN, default `now()` | |
-| notifications.id | uuid | NN, backend sinh | PK |
-| notifications.recipient_id | uuid | NN | FK users(id) `ON DELETE RESTRICT`; lấy quyền từ phiên |
-| notifications.type | varchar(64) | NN | Danh mục type/phiên bản payload phải được chốt |
-| notifications.title | varchar(200) | NN | CHECK không toàn khoảng trắng; không chứa secret |
-| notifications.body | text | NN | CHECK không toàn khoảng trắng; giới hạn nội dung và privacy cần duyệt |
-| notifications.target_kind | varchar(64) | NULL | Cùng NULL hoặc cùng có giá trị với target_id; allowlist theo API |
-| notifications.target_id | uuid | NULL | Tham chiếu đa hình không có FK; không tiết lộ tài nguyên khác quyền |
-| notifications.read_at | timestamptz | NULL | NULL = chưa đọc; CHECK `read_at IS NULL OR read_at >= created_at` |
-| notifications.created_at | timestamptz | NN, default `now()` | |
-| notifications.source_event_key | varchar(200) | NULL | Key ổn định, không chứa PII/secret; namespace nguồn do các module thống nhất |
-
-Đề xuất index `notifications(recipient_id, created_at DESC, id DESC)` cho thứ tự ổn định; partial `(recipient_id, created_at DESC, id DESC) WHERE read_at IS NULL` cho chưa đọc. Unique partial `(recipient_id,source_event_key) WHERE source_event_key IS NOT NULL` chỉ có tác dụng nếu tất cả retry của cùng sự kiện dùng **cùng key**, có namespace và cùng recipient; phân biệt các loại sự kiện liên tiếp. Với bulk mark-read và một mark-read đồng thời, conditional UPDATE `read_at IS NULL` giữ mốc lần đầu; không tin recipient từ client. `read_at >= created_at` phải dùng cùng nguồn thời gian server để tránh lệch clock. Chính sách xóa/retention và thông báo đến tài nguyên bị xóa chưa được quyết định.
 
 ### Phác thảo push — chưa thuộc bảng nền bắt buộc
 
@@ -464,7 +472,7 @@ flowchart TD
  F[0001_foundation] --> I[0002_identity_foundation: users, roles, user_roles, sessions, OTP]
  I --> M[Media: media_assets]
  M --> AV[Thêm FK avatar vào users]
- I --> N[Notifications trong app]
+ I --> N[0003_notifications: notifications]
  I --> A[Owner applications, submissions, reviews]
  M --> AD[Application documents]
  A --> AD
@@ -493,8 +501,8 @@ Thứ tự ví dụ để phân chia PR sau khi duyệt:
 |---|---|---|
 | 0 | `0001_foundation` | Đã tồn tại; không sửa hay đánh số lại. |
 | 1 | `0002_identity_foundation`: `users`, `roles`, `user_roles`, `auth_sessions`, `otp_challenges` | Đã có migration và model; `user_preferences` chưa triển khai. |
-| 2 | `media_assets`, sau đó thêm `users.avatar_media_id` FK | Tránh circular dependency; dùng revision tách nếu cần. |
-| 3 | `notifications` | Chỉ khi schema/API cùng identity đã duyệt; không cần booking FK cho target đa hình. |
+| 2 | `0003_notifications` | Đã có model và migration; chỉ phụ thuộc `users`. |
+| 3 | `media_assets`, sau đó thêm `users.avatar_media_id` FK | Tránh circular dependency; dùng revision tách nếu cần. |
 | 4 | Hồ sơ, submissions, reviews, documents; venues/courts/hours/media | Tách revision theo phụ thuộc; duyệt transaction và media privacy. |
 | 5 | Booking, price lines, requests; occupancy; maintenance nếu duyệt | Nếu không có maintenance, không tạo FK đến bảng chưa tồn tại: tách FK/CHECK conditional và sửa bằng revision bổ sung nếu được duyệt sau. Kiểm thử exclusion/extension. |
 | 6 | Price rules/amenities/favorites; promotions/payment/refunds | Phụ thuộc chính sách và provider. Tạo bảng cha trước bảng liên kết. |
