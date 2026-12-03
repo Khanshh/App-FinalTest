@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import '@/config/env';
+import { NotificationBell } from '@/features/notifications/NotificationBell';
 import { AppProviders } from '@/providers/AppProviders';
 import { theme } from '@/theme/theme';
 
@@ -17,7 +18,8 @@ export default function RootLayout() {
         headerShadowVisible: false,
         contentStyle: { backgroundColor: theme.colors.background },
       }}>
-        <Stack.Screen name="(public)/index" options={{ title: 'Sân Cầu' }} />
+        <Stack.Screen name="(public)/index" options={{ title: 'Sân Cầu', headerRight: () => <NotificationBell /> }} />
+        <Stack.Screen name="notifications" options={{ headerShown: false }} />
         <Stack.Screen name="+not-found" options={{ title: 'Không tìm thấy' }} />
       </Stack>
     </AppProviders>
