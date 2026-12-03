@@ -4,13 +4,16 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { HomeScreen } from './HomeScreen';
 
-it('shows an honest empty Home without requiring a backend', async () => {
+jest.mock('@/features/notifications/NotificationBell', () => ({ NotificationBell: () => null }));
+
+it('shows the reference home with clearly labeled demo data', async () => {
   await render(
     <SafeAreaProvider>
       <PaperProvider><HomeScreen /></PaperProvider>
     </SafeAreaProvider>,
   );
-  expect(screen.getByText('Chưa có dữ liệu sân')).toBeTruthy();
-  expect(screen.getByText('Đây là giao diện mẫu đầu tiên của ứng dụng.')).toBeTruthy();
-  expect(screen.queryByText('Đặt sân')).toBeNull();
+  expect(screen.getByText('Dữ liệu minh họa')).toBeTruthy();
+  expect(screen.getByText('Tân Bình Arena')).toBeTruthy();
+  expect(screen.getByText('Giờ sáng giảm 20%')).toBeTruthy();
+  expect(screen.getByLabelText('Tìm sân, chưa khả dụng')).toBeTruthy();
 });

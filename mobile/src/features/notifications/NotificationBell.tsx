@@ -11,7 +11,7 @@ export function NotificationBell() {
   const count = data?.unreadCount ?? 0;
   return (
     <View>
-      <IconButton icon="bell-outline" size={20} containerColor={theme.colors.surface}
+      <IconButton icon="bell-outline" size={20} containerColor="#F3F5F4"
         iconColor={theme.colors.onSurface}
         accessibilityLabel={count > 0 ? `Thông báo, ${count} chưa đọc` : 'Thông báo'}
         onPress={() => router.push('/notifications')} />
