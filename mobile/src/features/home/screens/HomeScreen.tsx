@@ -1,8 +1,21 @@
-import { StyleSheet, View } from 'react-native';
-import { Card, Text } from 'react-native-paper';
+import type { PropsWithChildren } from 'react';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Icon } from 'react-native-paper';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Screen } from '@/components/Screen';
-import { spacing, theme } from '@/theme/theme';
+import { NotificationBell } from '@/features/notifications/NotificationBell';
+
+const green = '#07805F';
+const ink = '#0E1613';
+const muted = '#6D7C77';
+const demoVenues = [
+  { name: 'Tân Bình Arena', details: '1.2 km · 6 sân', image: require('../../../../assets/home-demo/tan-binh.jpg') },
+  { name: 'Phú Nhuận Sport', details: '2.4 km · 4 sân', image: require('../../../../assets/home-demo/phu-nhuan.jpg') },
+];
+const tabs = [
+  ['home-outline', 'Trang chủ'], ['magnify', 'Tìm sân'], ['calendar-check-outline', 'Lịch đặt'],
+  ['chat-outline', 'Tin nhắn'], ['account-outline', 'Tài khoản'],
+];
 
 export function HomeScreen({ children }: PropsWithChildren) {
   return (
@@ -60,6 +73,7 @@ export function HomeScreen({ children }: PropsWithChildren) {
             <View style={styles.promoButton}><Text style={styles.promoButtonText}>Dùng ngay  →</Text></View>
           </View>
         </> : <Text style={styles.empty}>Chưa có dữ liệu sân</Text>}
+        {children}
       </ScrollView>
       <View style={styles.nav}>
         {tabs.map(([icon, label], index) => <View key={label} style={styles.navItem} accessibilityLabel={`${label}${index ? ', chưa khả dụng' : ''}`}>
@@ -67,16 +81,7 @@ export function HomeScreen({ children }: PropsWithChildren) {
           <Text style={[styles.navText, index === 0 && styles.navActive]}>{label}</Text>
         </View>)}
       </View>
-      <Card mode="outlined" style={styles.card}>
-        <Card.Content style={styles.cardContent}>
-          <Text variant="titleMedium">Chưa có dữ liệu sân</Text>
-          <Text variant="bodyMedium" style={styles.secondary}>
-            Danh sách cơ sở và lịch đặt sẽ xuất hiện khi ứng dụng được kết nối với hệ thống.
-          </Text>
-        </Card.Content>
-      </Card>
-      <Text variant="labelMedium" style={styles.footer}>Cùng chơi thể thao, cùng kết nối.</Text>
-    </Screen>
+    </SafeAreaView>
   );
 }
 

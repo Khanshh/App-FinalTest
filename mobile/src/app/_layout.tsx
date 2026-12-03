@@ -4,7 +4,6 @@ import { StatusBar } from 'expo-status-bar';
 import '@/config/env';
 import { AppProviders } from '@/providers/AppProviders';
 import { theme } from '@/theme/theme';
-import { useSession } from '@/features/auth/SessionProvider';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -17,7 +16,6 @@ export default function RootLayout() {
 }
 
 function Navigation() {
-  const { session } = useSession();
   return (
     <>
       <StatusBar style="dark" />
@@ -27,7 +25,9 @@ function Navigation() {
         headerShadowVisible: false,
         contentStyle: { backgroundColor: theme.colors.background },
       }}>
-        <Stack.Screen name="(public)/index" options={{ title: 'Sân Cầu' }} />
+        <Stack.Screen name="(public)/index" options={{ headerShown: false }} />
+        <Stack.Screen name="home" options={{ headerShown: false }} />
+        <Stack.Screen name="notifications" options={{ headerShown: false }} />
         <Stack.Screen name="+not-found" options={{ title: 'Không tìm thấy' }} />
       </Stack>
     </>

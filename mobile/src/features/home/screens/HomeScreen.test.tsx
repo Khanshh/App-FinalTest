@@ -4,10 +4,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { HomeScreen } from './HomeScreen';
 
-jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock'));
+jest.mock('@/features/notifications/NotificationBell', () => ({ NotificationBell: () => null }));
 
-it('shows an honest empty Home without requiring a backend', () => {
-  render(
+it('shows the demo Home without requiring a backend', async () => {
+  await render(
     <SafeAreaProvider>
       <PaperProvider><HomeScreen /></PaperProvider>
     </SafeAreaProvider>,
