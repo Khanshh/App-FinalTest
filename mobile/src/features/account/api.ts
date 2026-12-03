@@ -1,0 +1,137 @@
+import { http } from '@/lib/http';
+import type {
+  OwnerPaymentQr,
+  OwnerPromotion,
+  PromotionStatus,
+  SupportCategory,
+  SupportTicket,
+  UserProfile,
+} from './types';
+
+function authHeader(accessToken?: string) {
+  return accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
+}
+
+export async function fetchAccountProfile(accessToken: string): Promise<UserProfile> {
+  const { data } = await http.get('/api/v1/account/profile', {
+    headers: authHeader(accessToken),
+  });
+  return {
+    userId: data.userId,
+    email: data.email,
+    fullName: data.fullName ?? '',
+    phone: data.phone ?? '',
+    phoneVerified: Boolean(data.phone),
+    avatarUrl: data.avatarUrl ?? null,
+    dateOfBirth: data.dateOfBirth ?? '',
+    area: data.area ?? '',
+    gender: data.gender ?? 'MALE',
+    roles: data.roles ?? ['CUSTOMER'],
+    isOwner: Boolean(data.isOwner),
+  };
+}
+
+export async function updateAccountProfile(
+  accessToken: string,
+  payload: Partial<{
+    fullName: string;
+    phone: string;
+    avatarUrl: string | null;
+    dateOfBirth: string;
+    area: string;
+    gender: 'MALE' | 'FEMALE' | 'OTHER';
+  }>,
+): Promise<UserProfile> {
+  const { data } = await http.patch('/api/v1/account/profile', payload, {
+    headers: authHeader(accessToken),
+  });
+  return {
+    userId: data.userId,
+    email: data.email,
+    fullName: data.fullName ?? '',
+    phone: data.phone ?? '',
+    phoneVerified: Boolean(data.phone),
+    avatarUrl: data.avatarUrl ?? null,
+    dateOfBirth: data.dateOfBirth ?? '',
+    area: data.area ?? '',
+    gender: data.gender ?? 'MALE',
+    roles: data.roles ?? ['CUSTOMER'],
+    isOwner: Boolean(data.isOwner),
+  };
+}
+
+export async function fetchOwnerPaymentQrs(accessToken: string): Promise<OwnerPaymentQr[]> {
+  const { data } = await http.get<OwnerPaymentQr[]>('/api/v1/owner/payment-qrs', {
+    headers: authHeader(accessToken),
+  });
+  return data;
+}
+
+export async function saveOwnerPaymentQr(
+  accessToken: string,
+  payload: {
+    id?: string;
+    bankName: string;
+    accountNumber: string;
+    accountHolder: string;
+    qrImageUrl: string | null;
+    isDefault: boolean;
+  },
+): Promise<OwnerPaymentQr> {
+  const { data } = await http.put<OwnerPaymentQr>('/api/v1/owner/payment-qrs', payload, {
+    headers: authHeader(accessToken),
+  });
+  return data;
+}
+
+export async function fetchOwnerPromotions(
+  accessToken: string,
+  status?: PromotionStatus,
+): Promise<{
+  items: OwnerPromotion[];
+  totalUsed: number;
+  activeCount: number;
+  totalDiscountVnd: string;
+}> {
+  const { data } = await http.get('/api/v1/owner/promotions', {
+    params: status ? { status } : undefined,
+    headers: authHeader(accessToken),
+  });
+  return data;
+}
+
+export async function createOwnerPromotion(
+  accessToken: string,
+  payload: Omit<OwnerPromotion, 'id' | 'usedCount' | 'updatedAt'>,
+): Promise<OwnerPromotion> {
+  const { data } = await http.post<OwnerPromotion>('/api/v1/owner/promotions', payload, {
+    headers: authHeader(accessToken),
+  });
+  return data;
+}
+
+export async function updateOwnerPromotion(
+  accessToken: string,
+  id: string,
+  payload: Partial<Omit<OwnerPromotion, 'id' | 'usedCount' | 'updatedAt'>>,
+): Promise<OwnerPromotion> {
+  const { data } = await http.patch<OwnerPromotion>(`/api/v1/owner/promotions/${id}`, payload, {
+    headers: authHeader(accessToken),
+  });
+  return data;
+}
+
+export async function submitSupportTicket(
+  payload: {
+    category: SupportCategory;
+    subject: string;
+    message: string;
+    contactPhone?: string;
+  },
+  accessToken?: string,
+): Promise<SupportTicket> {
+  const { data } = await http.post<SupportTicket>('/api/v1/support/tickets', payload, {
+    headers: authHeader(accessToken),
+  });
+  return data;
+}

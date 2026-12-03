@@ -4,9 +4,15 @@ import { focusManager, QueryClientProvider } from '@tanstack/react-query';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { queryClient } from '@/lib/queryClient';
+import { AccountProvider, useAccount } from '@/features/account/AccountProvider';
 import { SessionProvider } from '@/features/auth/SessionProvider';
-import { theme } from '@/theme/theme';
+import { queryClient } from '@/lib/queryClient';
+import { getAppTheme, lightTheme } from '@/theme/theme';
+
+function ThemedShell({ children }: PropsWithChildren) {
+  const { preferences } = useAccount();
+  return <PaperProvider theme={getAppTheme(preferences.themeMode)}>{children}</PaperProvider>;
+}
 
 export function AppProviders({ children }: PropsWithChildren) {
   useEffect(() => {
@@ -20,7 +26,13 @@ export function AppProviders({ children }: PropsWithChildren) {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <PaperProvider theme={theme}><SessionProvider>{children}</SessionProvider></PaperProvider>
+        <PaperProvider theme={lightTheme}>
+          <SessionProvider>
+            <AccountProvider>
+              <ThemedShell>{children}</ThemedShell>
+            </AccountProvider>
+          </SessionProvider>
+        </PaperProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
   );
