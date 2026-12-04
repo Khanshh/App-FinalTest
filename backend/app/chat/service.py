@@ -12,10 +12,12 @@ from app.chat.schemas import (
     AttachmentResponse,
     ConversationResponse,
     LastMessageResponse,
+    MarkReadRequest,
     MessageCreateRequest,
     MessageResponse,
     MessageSenderResponse,
     ParticipantResponse,
+    ReadCursorResponse,
     VenueResponse,
 )
 from app.core.problems import ApiProblem
@@ -190,6 +192,71 @@ def send_message(
     except SQLAlchemyError:
         db.rollback()
         raise ApiProblem(503, "CHAT_UNAVAILABLE", "Tạm thời chưa thể gửi tin nhắn.") from None
+
+
+def mark_conversation_read(
+    db: Session,
+    user: User,
+    conversation_id: UUID,
+    body: MarkReadRequest,
+) -> ReadCursorResponse:
+    try:
+        db.commit()
+        with db.begin():
+            member = db.scalar(
+                select(ConversationMember)
+                .where(
+                    ConversationMember.conversation_id == conversation_id,
+                    ConversationMember.user_id == user.id,
+                )
+                .with_for_update()
+            )
+            if member is None:
+                raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy hội thoại.")
+
+            latest_sequence = db.scalar(
+                select(Conversation.last_message_seq).where(Conversation.id == conversation_id)
+            )
+            requested_sequence = body.last_read_sequence
+            if requested_sequence > latest_sequence:
+                raise ApiProblem(
+                    422,
+                    "VALIDATION_ERROR",
+                    "lastReadSequence không thể vượt qua tin nhắn mới nhất.",
+                )
+            if requested_sequence > 0:
+                target_exists = db.scalar(
+                    select(Message.id).where(
+                        Message.conversation_id == conversation_id,
+                        Message.sequence == requested_sequence,
+                    )
+                )
+                if target_exists is None:
+                    raise ApiProblem(
+                        422,
+                        "VALIDATION_ERROR",
+                        "lastReadSequence phải thuộc hội thoại này.",
+                    )
+
+            if requested_sequence > member.last_read_seq:
+                member.last_read_seq = requested_sequence
+            current_cursor = member.last_read_seq
+            unread_count = db.scalar(
+                select(func.count())
+                .select_from(Message)
+                .where(
+                    Message.conversation_id == conversation_id,
+                    Message.sequence > current_cursor,
+                    Message.sender_id != user.id,
+                )
+            ) or 0
+        return ReadCursorResponse(
+            last_read_sequence=current_cursor,
+            unread_count=unread_count,
+        )
+    except SQLAlchemyError:
+        db.rollback()
+        raise ApiProblem(503, "CHAT_UNAVAILABLE", "Tạm thời chưa thể cập nhật trạng thái đọc.") from None
 
 
 def list_conversations(

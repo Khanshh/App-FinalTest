@@ -5,11 +5,18 @@ from fastapi import APIRouter, Query, Response
 
 from app.chat.schemas import (
     ConversationListResponse,
+    MarkReadRequest,
     MessageCreateRequest,
     MessageHistoryResponse,
     MessageResponse,
+    ReadCursorResponse,
 )
-from app.chat.service import get_message_history, list_conversations, send_message as send_chat_message
+from app.chat.service import (
+    get_message_history,
+    list_conversations,
+    mark_conversation_read,
+    send_message as send_chat_message,
+)
 from app.core.problems import ApiProblem
 from app.identity.dependencies import CurrentUser, Database
 
@@ -72,3 +79,13 @@ def send_message(
     if not created:
         response.status_code = 200
     return message
+
+
+@router.patch("/{conversation_id}/read", response_model=ReadCursorResponse)
+def mark_read(
+    conversation_id: UUID,
+    body: MarkReadRequest,
+    user: CurrentUser,
+    db: Database,
+) -> ReadCursorResponse:
+    return mark_conversation_read(db, user, conversation_id, body)

@@ -112,3 +112,12 @@ class MessageCreateRequest(ApiSchema):
             if len(set(self.media_asset_ids)) != len(self.media_asset_ids):
                 raise ValueError("mediaAssetIds must be unique")
         return self
+
+
+class MarkReadRequest(ApiSchema):
+    last_read_sequence: int = Field(ge=0)
+
+
+class ReadCursorResponse(ApiSchema):
+    last_read_sequence: int
+    unread_count: int
