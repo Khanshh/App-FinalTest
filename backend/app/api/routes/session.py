@@ -2,14 +2,14 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, SecretStr
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.routes.otp import LoginResponse, problem
 from app.core.database import get_db
-from app.identity.sessions import InvalidSession, current_user, refresh_session, revoke_session
+from app.identity.dependencies import CurrentUser
+from app.identity.sessions import InvalidSession, refresh_session, revoke_session
 
 router = APIRouter(prefix="/auth")
 Database = Annotated[Session, Depends(get_db)]
@@ -51,16 +51,7 @@ def logout(body: RefreshRequest, db: Database):
 @router.get("/me", response_model=UserResponse)
 def me(
     response: Response,
-    db: Database,
-    bearer: Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))],
-):
-    if bearer is None:
-        return expired()
-    try:
-        user = current_user(db, bearer.credentials)
-    except InvalidSession:
-        return expired()
-    except SQLAlchemyError:
-        return problem(503, "SESSION_UNAVAILABLE", "Tạm thời chưa thể tải tài khoản.")
+    user: CurrentUser,
+) -> UserResponse:
     response.headers["Cache-Control"] = "no-store"
     return UserResponse(userId=user.id, email=user.email)
