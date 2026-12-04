@@ -1,8 +1,14 @@
 # DATABASE — Thiết kế PostgreSQL cho ứng dụng đặt sân cầu lông
 
-## Schema Identity đã triển khai — revision 0002
+## Identity hiện hành — revision 0005
 
-Phần này mô tả schema hiện hành của năm bảng Identity; các nội dung sau mục **Phụ lục lịch sử** vẫn là thiết kế cũ, không dùng làm schema nghiệp vụ mới. Revision `0002_identity_foundation` kế thừa `0001_foundation`. Không có bảng Media, Booking hay Notifications trong revision này.
+Migration `0005_password_auth` tiếp nối revision merge `0004_merge_otp_notifications`, giữ nguyên tài khoản, phiên và thông báo hiện có. `users.password_hash varchar(256) NULL` lưu hash scrypt; `NULL` nhận diện tài khoản từ luồng OTP cũ cần đặt mật khẩu qua quên mật khẩu. `otp_challenges.pending_password_hash varchar(256) NULL` chỉ giữ hash chờ xác minh đăng ký; `reset_token_hash bytea UNIQUE NULL` và `reset_expires_at timestamptz NULL` giữ quyền đặt lại mật khẩu sau khi OTP hợp lệ. Không lưu mật khẩu, OTP hay reset token rõ trong DB. Có bảng `notifications` từ nhánh migration `0003_notifications`; `0004` merge với `0003_otp_sessions`.
+
+Migration chưa được tự động áp dụng vào database local hoặc test của mỗi thành viên. Kiểm tra đúng database trước khi chạy `alembic upgrade head`; giữ nguyên dữ liệu cũ. Phần mô tả `0002` bên dưới chỉ phản ánh revision ban đầu, không phải toàn bộ schema hiện hành.
+
+## Schema Identity ban đầu — revision 0002
+
+Phần này mô tả năm bảng Identity tại revision `0002`; các nội dung sau mục **Phụ lục lịch sử** vẫn là thiết kế cũ, không dùng làm schema nghiệp vụ mới. Revision `0002_identity_foundation` kế thừa `0001_foundation`. Không có bảng Media, Booking hay Notifications trong revision này.
 
 | Bảng | Cột, kiểu và ràng buộc thực tế |
 |---|---|
@@ -14,7 +20,7 @@ Phần này mô tả schema hiện hành của năm bảng Identity; các nội 
 
 UUIDv4 do SQLAlchemy model sinh ở backend, không có default UUID ở database; raw SQL phải tự cung cấp ID. `updated_at` do service tương lai cập nhật, DB không tự đổi. PostgreSQL lưu `timestamptz` theo thời điểm; ứng dụng cần dùng thời gian UTC. Một user có nhiều role và phiên nhờ các bảng liên kết, không có giới hạn số thiết bị trong schema.
 
-Tạo tài khoản sau xác minh OTP là yêu cầu đã duyệt; schema cho phép challenge chưa gắn user (`user_id NULL`), nhưng **việc xác minh OTP, tạo tài khoản, token, thu hồi, rate limit, khóa và kiểm tra quyền chưa được triển khai**. Service tương lai cần bảo vệ verifier, chống dùng lại bằng transaction, không lưu/log OTP rõ; refresh token ngẫu nhiên mạnh chỉ lưu hash. HMAC với secret ngoài DB là phương án cần security review, chưa phải thuật toán đã chốt; kiểu `bytea` không ép thuật toán/độ dài. Danh sách OTP purpose, thời gian hết hạn và chính sách retention vẫn cần thống nhất.
+Tại revision `0002`, schema cho phép challenge chưa gắn user (`user_id NULL`) nhưng chưa có logic xác minh. Source hiện hành đã có logic đăng ký, đăng nhập, khôi phục và phiên, mô tả ở đầu file; kiểm tra role cho nghiệp vụ khác vẫn chưa triển khai. Verifier được bảo vệ bằng HMAC, refresh token chỉ lưu hash. Chính sách retention vẫn cần thống nhất.
 
 Đã kiểm tra migration trên PostgreSQL test tách biệt và áp dụng vào local tại thời điểm triển khai; không có nghĩa tất cả máy thành viên đã chạy migration. Alembic quản lý schema; không dùng `create_all`, không sửa revision đã chia sẻ, không reset database để đồng bộ.
 
@@ -22,7 +28,7 @@ Tạo tài khoản sau xác minh OTP là yêu cầu đã duyệt; schema cho ph�
 
 Backend và Alembic đọc `.env` ở gốc; Compose phải được gọi với `--env-file .env -f infra/compose.yml` từ gốc. Port team mẫu là `55432`; mỗi máy có thể chọn port trống khác trong `.env`. `POSTGRES_HOST`/port là địa chỉ từ host; pgAdmin cùng Compose dùng `postgres:5432`. Không commit `.env` thật và không giả định cùng tên DB là cùng cluster.
 
-Trong `backend/`, kiểm tra `uv run alembic heads` và `uv run alembic current`. Sau khi xác nhận đúng DB đích, chạy `uv run alembic upgrade head` rồi `uv run alembic check`. Chuỗi hiện tại là `0001_foundation` → `0002_identity_foundation` → `0003_notifications` (head).
+Trong `backend/`, kiểm tra `uv run alembic heads` và `uv run alembic current`. Sau khi xác nhận đúng DB đích, chạy `uv run alembic upgrade head` rồi `uv run alembic check`. Head hiện tại là `0005_password_auth` sau revision merge `0004_merge_otp_notifications`.
 
 Thay `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` trong `.env` không thay tài khoản/database trong volume đã khởi tạo. Backup và xác minh trước, dùng quyền quản trị hiện có để đổi cấu hình PostgreSQL phù hợp, rồi cập nhật `.env`; không reset volume. Xem [backend/README.md](../backend/README.md) cho lệnh và giới hạn mật khẩu đặc biệt.
 

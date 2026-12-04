@@ -26,6 +26,13 @@ def test_identity_integrity_and_mapping(test_database_url):
         inspector = inspect(engine)
         for table in ("users", "roles", "user_roles", "auth_sessions", "otp_challenges"):
             assert inspector.has_table(table)
+        assert "password_hash" in {column["name"] for column in inspector.get_columns("users")}
+        assert {"pending_password_hash", "reset_token_hash", "reset_expires_at"} <= {
+            column["name"] for column in inspector.get_columns("otp_challenges")
+        }
+        assert "uq_otp_challenges_reset_token_hash" in {
+            constraint["name"] for constraint in inspector.get_unique_constraints("otp_challenges")
+        }
         assert {i["name"] for i in inspector.get_indexes("user_roles")} >= {
             "ix_user_roles_role_code_user_id"
         }

@@ -1,6 +1,6 @@
 # Shuttle backend
 
-Nhánh `feat/Login` hỗ trợ đăng nhập Gmail bằng OTP, tạo tài khoản lần đầu, khôi phục phiên và đăng xuất. Sau khi clone repository, chạy `git fetch origin` rồi `git switch feat/Login`. Làm theo mục 1 và 2 để chạy thử.
+Nhánh `login-noti` hỗ trợ đăng ký Gmail/mật khẩu với OTP qua email, đăng nhập Gmail/mật khẩu, quên mật khẩu bằng OTP, khôi phục phiên và đăng xuất. Tài khoản cũ chưa có mật khẩu dùng luồng quên mật khẩu để đặt mật khẩu lần đầu. Sau khi clone, chuyển sang nhánh `login-noti` và làm theo mục 1 và 2 để chạy thử.
 
 ## Yêu cầu
 
@@ -78,7 +78,7 @@ npx expo run:android --port 8082
 
 Các lần sau, khi development build đã cài trên máy ảo, chạy `npx expo start --dev-client --localhost --android --port 8082`. Khi thay đổi thư viện native, chạy lại lệnh build.
 
-**Kiểm tra nhanh:** chọn **Bắt đầu ngay**, nhập địa chỉ `@gmail.com` bạn có thể mở hộp thư, nhận mã 6 số và bấm **Xác nhận**. App mở trang chủ đúng tài khoản, giữ phiên khi mở lại và trở về màn chào sau khi đăng xuất.
+**Kiểm tra nhanh:** chọn **Tạo tài khoản**, nhập Gmail và mật khẩu tối thiểu 8 ký tự, nhận OTP 6 số rồi xác minh. Đăng xuất và đăng nhập lại bằng Gmail/mật khẩu. Chọn **Quên mật khẩu?** để nhận OTP, xác minh rồi đặt mật khẩu mới; tài khoản từ luồng cũ cũng đi qua bước này. Cần chạy migration `0005` trước khi thử.
 
 ### Thay tên hoặc mật khẩu PostgreSQL an toàn
 

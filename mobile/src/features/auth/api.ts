@@ -9,13 +9,29 @@ export interface LoginSession {
   refreshTokenExpiresAt: string;
 }
 
-export async function requestCode(email: string) {
-  const response = await http.post<{ resendAfterSeconds: number }>('/auth/otp/request', { email });
+export async function requestRegistration(email: string, password: string) {
+  const response = await http.post<{ resendAfterSeconds: number }>('/auth/register/request', { email, password });
   return response.data;
 }
 
-export async function verifyCode(email: string, otp: string) {
-  return (await http.post<LoginSession>('/auth/otp/verify', { email, otp })).data;
+export async function verifyRegistration(email: string, otp: string) {
+  return (await http.post<LoginSession>('/auth/register/verify', { email, otp })).data;
+}
+
+export async function login(email: string, password: string) {
+  return (await http.post<LoginSession>('/auth/login', { email, password })).data;
+}
+
+export async function requestPasswordReset(email: string) {
+  return (await http.post<{ resendAfterSeconds: number }>('/auth/password/forgot/request', { email })).data;
+}
+
+export async function verifyPasswordReset(email: string, otp: string) {
+  return (await http.post<{ resetToken: string }>('/auth/password/forgot/verify', { email, otp })).data;
+}
+
+export async function completePasswordReset(resetToken: string, newPassword: string) {
+  await http.post('/auth/password/forgot/complete', { resetToken, newPassword });
 }
 
 export async function renewSession(refreshToken: string) {

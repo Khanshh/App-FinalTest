@@ -1,6 +1,6 @@
 # Repository Guidelines
 
-> Confirmed product changes: Gmail + email OTP authentication and no 24-hour cancellation cutoff. Old password-authentication and cancellation-cutoff requirements in historical documents are superseded; OTP implementation, eligible cancellation states, refunds and slot duration remain unresolved.
+> Confirmed product changes: register with Gmail, password (minimum eight characters), and a six-digit email OTP; log in with Gmail and password; recover a forgotten password by verifying an email OTP before setting a new password. Keep the existing five-minute OTP expiry, 60-second resend wait and five-failure/15-minute lock. Existing OTP-only accounts set their first password through recovery. Passwords are stored only as hashes. There is no 24-hour cancellation cutoff; eligible cancellation states, refunds and slot duration remain unresolved.
 
 > Product scope is being revised to follow `pendev/untitled.pen`; see `docs/DESIGN.md` for the new direction and unresolved decisions. Existing PRD, API, database, architecture, and roadmap details below reflect the previous scope and must be reconciled before implementing changed business contracts. Do not invent missing decisions.
 
