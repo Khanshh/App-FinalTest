@@ -34,6 +34,7 @@ function Navigation() {
           <Stack.Screen name="home" options={{ title: 'Trang chủ' }} />
           <Stack.Screen name="messages/index" options={{ headerShown: false }} />
           <Stack.Screen name="messages/owner" options={{ headerShown: false }} />
+          <Stack.Screen name="messages/[conversationId]" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Screen name="+not-found" options={{ title: 'Không tìm thấy' }} />
       </Stack>

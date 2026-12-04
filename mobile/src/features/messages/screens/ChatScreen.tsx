@@ -1,0 +1,306 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
+import { useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { Icon, IconButton, Text, TextInput } from 'react-native-paper';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { FeedbackState } from '@/components/FeedbackState';
+import { useSession } from '@/features/auth/SessionProvider';
+import { ApiError, http } from '@/lib/http';
+import type { Page } from '@/lib/apiTypes';
+import { messageInboxKey, messagesApi, type ChatMessage, type Conversation } from '../api';
+
+const colors = {
+  ink: '#0E1613', accent: '#0E7A5A', accentSoft: '#E9F5F0', muted: '#6D7C77',
+  faint: '#9BA9A4', surface: '#FFFFFF', background: '#F5F7F6', line: '#E7EBE9',
+};
+
+function makeMessageId() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
+    const value = Math.floor(Math.random() * 16);
+    return (char === 'x' ? value : (value & 0x3) | 0x8).toString(16);
+  });
+}
+
+function mergeMessages(...groups: ChatMessage[][]) {
+  const unique = new Map<string, ChatMessage>();
+  for (const message of groups.flat()) unique.set(message.id, message);
+  return [...unique.values()].sort((a, b) => a.sequence - b.sequence);
+}
+
+function errorText(error: Error) {
+  if (error instanceof ApiError && error.status === 401) return 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.';
+  if (error instanceof ApiError && error.status === 404) return 'Không tìm thấy hội thoại hoặc bạn không có quyền truy cập.';
+  return error.message;
+}
+
+function formatTime(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+}
+
+export function ChatScreen() {
+  const { conversationId } = useLocalSearchParams<{ conversationId: string }>();
+  const id = Array.isArray(conversationId) ? conversationId[0] : conversationId;
+  const { session } = useSession();
+  const client = useQueryClient();
+  const [text, setText] = useState('');
+  const [pendingImage, setPendingImage] = useState<{ uri: string; mediaAssetId: string } | null>(null);
+  const [olderMessages, setOlderMessages] = useState<ChatMessage[]>([]);
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const readThrough = useRef(0);
+  const listRef = useRef<FlatList<ChatMessage>>(null);
+  const historyKey = ['messages', 'history', session?.userId, id] as const;
+
+  const history = useQuery({
+    queryKey: historyKey,
+    enabled: Boolean(id && session?.accessToken),
+    queryFn: ({ signal }) => messagesApi.history(session!.accessToken, id!, { limit: 50 }, signal),
+    refetchInterval: 5_000,
+    refetchIntervalInBackground: false,
+  });
+
+  useEffect(() => {
+    setOlderMessages([]);
+    setHasOlderMessages(false);
+    readThrough.current = 0;
+  }, [id]);
+
+  useEffect(() => {
+    if (history.data && olderMessages.length === 0) setHasOlderMessages(history.data.hasMoreBefore);
+  }, [history.data, olderMessages.length]);
+
+  const inboxConversation = useMemo(() => {
+    if (!id || !session) return undefined;
+    for (const box of ['owner', 'customer'] as const) {
+      const cached = client.getQueryData<InfiniteData<Page<Conversation>>>(messageInboxKey(session.userId, box));
+      const match = cached?.pages.flatMap(page => page.items).find(item => item.id === id);
+      if (match) return match;
+    }
+    return undefined;
+  }, [client, id, session]);
+
+  const loadedMessages = history.data?.items ?? [];
+  const messages = useMemo(() => mergeMessages(olderMessages, loadedMessages), [olderMessages, loadedMessages]);
+  const counterpart = messages.find(message => message.sender.id !== session?.userId)?.sender.displayName;
+  const title = inboxConversation?.otherParticipant?.displayName || counterpart || 'Hội thoại';
+  const subtitle = inboxConversation?.venue?.name || (inboxConversation?.kind === 'SUPPORT' ? 'Hỗ trợ Sân Cầu' : 'Trao đổi đặt sân');
+  const imageBase = http.defaults.baseURL ?? '';
+
+  const send = useMutation({
+    mutationFn: (body: { clientMessageId: string; type: 'TEXT' | 'IMAGE'; text?: string; mediaAssetIds?: string[] }) =>
+      messagesApi.send(session!.accessToken, id!, body),
+    onSuccess: async message => {
+      client.setQueryData(historyKey, (previous: typeof history.data) => previous
+        ? { ...previous, items: mergeMessages(previous.items, [message]) }
+        : previous);
+      setText('');
+      if (message.type === 'IMAGE') setPendingImage(null);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: messageInboxKey(session!.userId, 'customer') }),
+        client.invalidateQueries({ queryKey: messageInboxKey(session!.userId, 'owner') }),
+      ]);
+    },
+  });
+
+  const markRead = useMutation({
+    mutationFn: (sequence: number) => messagesApi.markRead(session!.accessToken, id!, sequence),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: messageInboxKey(session!.userId, 'customer') }),
+        client.invalidateQueries({ queryKey: messageInboxKey(session!.userId, 'owner') }),
+      ]);
+    },
+  });
+
+  const loadOlder = useMutation({
+    mutationFn: () => messagesApi.history(session!.accessToken, id!, {
+      beforeSequence: messages[0]?.sequence,
+      limit: 50,
+    }),
+    onSuccess: result => {
+      setOlderMessages(current => mergeMessages(result.items, current));
+      setHasOlderMessages(result.hasMoreBefore);
+    },
+  });
+
+  const upload = useMutation({
+    mutationFn: (image: { uri: string; name: string; type: string }) => messagesApi.uploadImage(session!.accessToken, image),
+    onSuccess: (media, image) => setPendingImage({ uri: image.uri, mediaAssetId: media.id }),
+  });
+
+  useEffect(() => {
+    const latest = history.data?.latestSequence;
+    if (!latest || latest <= readThrough.current || !session?.accessToken || !id) return;
+    readThrough.current = latest;
+    markRead.mutate(latest);
+  }, [history.data?.latestSequence, id, markRead, session?.accessToken]);
+
+  useEffect(() => {
+    if (history.data) requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
+  }, [history.data?.latestSequence]);
+
+  function sendText() {
+    const value = text.trim();
+    if (!value || !session?.accessToken || !id || send.isPending) return;
+    send.mutate({ type: 'TEXT', text: value, clientMessageId: makeMessageId() });
+  }
+
+  async function chooseImage() {
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
+    if (result.canceled || !result.assets[0] || !session?.accessToken || upload.isPending) return;
+    const asset = result.assets[0];
+    const type = asset.mimeType ?? 'image/jpeg';
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(type)) {
+      Alert.alert('Định dạng chưa hỗ trợ', 'Hãy chọn ảnh JPEG, PNG hoặc WebP.');
+      return;
+    }
+    upload.mutate({ uri: asset.uri, name: asset.fileName || `message.${type.split('/')[1]}`, type });
+  }
+
+  function sendImage() {
+    if (!pendingImage || !id || !session?.accessToken || send.isPending) return;
+    send.mutate({ type: 'IMAGE', mediaAssetIds: [pendingImage.mediaAssetId], clientMessageId: makeMessageId() });
+  }
+
+  function useQuickReply(value: string) {
+    setText(value);
+  }
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
+      <View style={styles.header}>
+        <IconButton icon="arrow-left" size={19} iconColor={colors.ink} accessibilityLabel="Quay lại hộp thư"
+          onPress={() => router.canGoBack() ? router.back() : router.replace('/messages')} />
+        <View style={styles.avatar}><Text style={styles.avatarText}>{title.slice(0, 1).toUpperCase()}</Text></View>
+        <View style={styles.headerCopy}>
+          <Text numberOfLines={1} style={styles.headerTitle}>{title}</Text>
+          <Text numberOfLines={1} style={styles.headerSubtitle}>{subtitle}</Text>
+        </View>
+        <IconButton icon="dots-horizontal" size={19} iconColor={colors.ink} accessibilityLabel="Tùy chọn hội thoại" />
+      </View>
+
+      <View style={styles.context}>
+        <Icon source="calendar-blank-outline" size={16} color={colors.accent} />
+        <Text style={styles.contextText}>{inboxConversation?.venue?.name || 'Trao đổi về đặt sân'}</Text>
+      </View>
+
+      {history.isPending ? <FeedbackState kind="loading" /> : history.isError && !history.data ? (
+        <FeedbackState kind="error" message={errorText(history.error)} onRetry={() => void history.refetch()} />
+      ) : (
+        <FlatList
+          ref={listRef}
+          data={messages}
+          keyExtractor={item => item.id}
+          contentContainerStyle={styles.messageList}
+          inverted={false}
+          ListHeaderComponent={hasOlderMessages ? (
+            <Pressable accessibilityRole="button" disabled={loadOlder.isPending}
+              onPress={() => loadOlder.mutate()} style={styles.loadOlder}>
+              <Text style={styles.loadOlderText}>{loadOlder.isPending ? 'Đang tải…' : 'Tải tin nhắn trước'}</Text>
+            </Pressable>
+          ) : null}
+          ListEmptyComponent={<FeedbackState kind="empty" message="Bắt đầu cuộc trò chuyện bằng một tin nhắn." />}
+          renderItem={({ item }) => {
+            const own = item.sender.id === session?.userId;
+            const mediaUrl = (url: string) => new URL(url, imageBase).toString();
+            return (
+              <View style={[styles.messageLine, own && styles.messageLineOwn]}>
+                <View style={[styles.bubble, own ? styles.bubbleOwn : styles.bubbleOther]}>
+                  {item.type === 'IMAGE' && item.attachments.map(attachment => (
+                    <Image key={attachment.mediaAssetId}
+                      source={{ uri: mediaUrl(attachment.url), headers: { Authorization: `Bearer ${session?.accessToken ?? ''}` } }}
+                      style={styles.messageImage} resizeMode="cover" />
+                  ))}
+                  {item.type === 'ACTION' ? <Text style={styles.messageText}>Nội dung cuộc trò chuyện được chia sẻ.</Text> : null}
+                  {item.text ? <Text style={[styles.messageText, own && styles.messageTextOwn]}>{item.text}</Text> : null}
+                  <Text style={[styles.messageTime, own && styles.messageTimeOwn]}>{formatTime(item.createdAt)}</Text>
+                </View>
+              </View>
+            );
+          }}
+        />
+      )}
+
+      {send.isError && <FeedbackState kind="error" message={errorText(send.error)}
+        onRetry={() => { if (send.variables) send.mutate(send.variables); }} />}
+      {upload.isError && <FeedbackState kind="error" message={errorText(upload.error)}
+        onRetry={() => { if (upload.variables) upload.mutate(upload.variables); }} />}
+
+      <View style={styles.quickReplies}>
+        {['Mình gửi bảng giá sân nhé.', 'Hôm nay bạn muốn đặt khung giờ nào?'].map(reply => (
+          <Pressable key={reply} onPress={() => useQuickReply(reply)} style={styles.quickReply}>
+            <Text style={styles.quickReplyText}>{reply}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={styles.composer}>
+          <IconButton icon="image-outline" size={20} iconColor={colors.accent}
+            accessibilityLabel="Chọn ảnh để gửi" disabled={!session || upload.isPending || !!pendingImage}
+            onPress={() => void chooseImage()} />
+          {pendingImage ? <View style={styles.pendingImageWrap}>
+            <Image source={{ uri: pendingImage.uri }} style={styles.pendingImage} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Bỏ ảnh đã chọn" onPress={() => setPendingImage(null)} style={styles.removeImage}>
+              <Icon source="close" size={13} color="#FFFFFF" />
+            </Pressable>
+          </View> : null}
+          {pendingImage ? null : <TextInput
+            accessibilityLabel="Nhập tin nhắn"
+            placeholder="Nhập tin nhắn…"
+            value={text}
+            onChangeText={setText}
+            multiline
+            maxLength={4000}
+            mode="flat"
+            underlineColor="transparent"
+            activeUnderlineColor="transparent"
+            style={styles.input}
+            contentStyle={styles.inputContent}
+          />}
+          <IconButton icon="send" size={19} iconColor="#FFFFFF" containerColor={colors.accent}
+            accessibilityLabel={pendingImage ? 'Gửi ảnh' : 'Gửi tin nhắn'}
+            disabled={(!pendingImage && !text.trim()) || send.isPending || !session}
+            onPress={pendingImage ? sendImage : sendText} />
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  header: { minHeight: 58, paddingHorizontal: 9, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.surface },
+  avatar: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
+  avatarText: { color: colors.accent, fontSize: 14, fontWeight: '700' },
+  headerCopy: { flex: 1, gap: 3, paddingLeft: 5 },
+  headerTitle: { color: colors.ink, fontSize: 13, fontWeight: '600' },
+  headerSubtitle: { color: colors.muted, fontSize: 10 },
+  context: { minHeight: 36, marginHorizontal: 16, marginTop: 11, marginBottom: 5, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.accentSoft, borderRadius: 10 },
+  contextText: { color: colors.accent, fontSize: 10.5, fontWeight: '500' },
+  messageList: { flexGrow: 1, paddingHorizontal: 16, paddingVertical: 10, justifyContent: 'flex-end', gap: 8 },
+  loadOlder: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 12 },
+  loadOlderText: { color: colors.accent, fontSize: 11, fontWeight: '600' },
+  messageLine: { width: '100%', flexDirection: 'row', justifyContent: 'flex-start', marginVertical: 4 },
+  messageLineOwn: { justifyContent: 'flex-end' },
+  bubble: { maxWidth: '82%', minWidth: 70, paddingHorizontal: 12, paddingTop: 9, paddingBottom: 6, borderRadius: 15, gap: 5 },
+  bubbleOther: { backgroundColor: colors.surface, borderBottomLeftRadius: 5 },
+  bubbleOwn: { backgroundColor: colors.accent, borderBottomRightRadius: 5 },
+  messageText: { color: colors.ink, fontSize: 12.5, lineHeight: 18 },
+  messageTextOwn: { color: '#FFFFFF' },
+  messageImage: { width: 220, height: 170, borderRadius: 10, backgroundColor: colors.line },
+  messageTime: { alignSelf: 'flex-end', color: colors.faint, fontSize: 9 },
+  messageTimeOwn: { color: '#D7ECE4' },
+  quickReplies: { flexDirection: 'row', paddingHorizontal: 13, paddingBottom: 8, gap: 7 },
+  quickReply: { flex: 1, paddingHorizontal: 9, paddingVertical: 8, borderRadius: 11, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  quickReplyText: { color: colors.muted, fontSize: 9.5, textAlign: 'center' },
+  composer: { minHeight: 58, paddingHorizontal: 7, paddingVertical: 5, flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  input: { flex: 1, maxHeight: 100, paddingHorizontal: 0, backgroundColor: 'transparent' },
+  inputContent: { minHeight: 40, paddingVertical: 9, fontSize: 12 },
+  pendingImageWrap: { position: 'relative', width: 43, height: 43, marginHorizontal: 5 },
+  pendingImage: { width: 43, height: 43, borderRadius: 8 },
+  removeImage: { position: 'absolute', top: -5, right: -5, width: 19, height: 19, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.ink },
+});
