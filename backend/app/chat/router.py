@@ -1,9 +1,15 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Query
-from app.chat.schemas import ConversationListResponse, MessageHistoryResponse
-from app.chat.service import get_message_history, list_conversations
+from fastapi import APIRouter, Query, Response
+
+from app.chat.schemas import (
+    ConversationListResponse,
+    MessageCreateRequest,
+    MessageHistoryResponse,
+    MessageResponse,
+)
+from app.chat.service import get_message_history, list_conversations, send_message as send_chat_message
 from app.core.problems import ApiProblem
 from app.identity.dependencies import CurrentUser, Database
 
@@ -52,3 +58,17 @@ def message_history(
         oldest_sequence=result.oldest_sequence,
         latest_sequence=result.latest_sequence,
     )
+
+
+@router.post("/{conversation_id}/messages", response_model=MessageResponse, status_code=201)
+def send_message(
+    conversation_id: UUID,
+    body: MessageCreateRequest,
+    response: Response,
+    user: CurrentUser,
+    db: Database,
+) -> MessageResponse:
+    message, created = send_chat_message(db, user, conversation_id, body)
+    if not created:
+        response.status_code = 200
+    return message

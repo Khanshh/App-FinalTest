@@ -175,14 +175,17 @@ class MessageAttachment(Base):
     __tablename__ = "message_attachments"
     __table_args__ = (
         CheckConstraint("position >= 0", name="ck_message_attachments_position"),
+        UniqueConstraint("media_asset_id", name="uq_message_attachments_media_asset"),
     )
 
     message_id: Mapped[UUID] = mapped_column(
         ForeignKey("messages.id", ondelete="RESTRICT"), primary_key=True
     )
     position: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
-    # This reference gains an FK when the Media schema is available.
-    media_asset_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    # Media metadata owns the asset; the file bytes stay outside PostgreSQL.
+    media_asset_id: Mapped[UUID] = mapped_column(
+        ForeignKey("media_assets.id", ondelete="RESTRICT"), nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )

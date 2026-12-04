@@ -3,7 +3,7 @@ import re
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 def to_camel(value: str) -> str:
@@ -61,6 +61,7 @@ class MessageSenderResponse(ApiSchema):
 class AttachmentResponse(ApiSchema):
     media_asset_id: UUID
     position: int
+    url: str
 
 
 class ActionResponse(ApiSchema):
@@ -86,3 +87,28 @@ class MessageHistoryResponse(ApiSchema):
     has_more_after: bool
     oldest_sequence: int | None
     latest_sequence: int | None
+
+
+class MessageCreateRequest(ApiSchema):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+
+    client_message_id: UUID
+    type: Literal["TEXT", "IMAGE"]
+    text: str | None = Field(default=None, min_length=1, max_length=4000)
+    media_asset_ids: list[UUID] = Field(default_factory=list, max_length=10)
+
+    @model_validator(mode="after")
+    def validate_payload_for_type(self) -> "MessageCreateRequest":
+        if self.type == "TEXT":
+            if self.text is None or not self.text.strip():
+                raise ValueError("text messages require non-empty text")
+            if self.media_asset_ids:
+                raise ValueError("text messages cannot contain mediaAssetIds")
+        else:
+            if self.text is not None:
+                raise ValueError("image messages cannot contain text")
+            if not 1 <= len(self.media_asset_ids) <= 10:
+                raise ValueError("image messages require between 1 and 10 mediaAssetIds")
+            if len(set(self.media_asset_ids)) != len(self.media_asset_ids):
+                raise ValueError("mediaAssetIds must be unique")
+        return self

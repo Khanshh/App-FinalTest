@@ -12,6 +12,7 @@ from app.chat.schemas import (
     AttachmentResponse,
     ConversationResponse,
     LastMessageResponse,
+    MessageCreateRequest,
     MessageResponse,
     MessageSenderResponse,
     ParticipantResponse,
@@ -19,6 +20,41 @@ from app.chat.schemas import (
 )
 from app.core.problems import ApiProblem
 from app.identity.models import User
+from app.media.models import MediaAsset
+
+
+def _message_response(
+    db: Session,
+    message: Message,
+    user: User,
+    member_kind: str,
+) -> MessageResponse:
+    attachments = [
+        AttachmentResponse(
+            media_asset_id=attachment.media_asset_id,
+            position=attachment.position,
+            url=f"/api/v1/media/{attachment.media_asset_id}",
+        )
+        for attachment in db.scalars(
+            select(MessageAttachment)
+            .where(MessageAttachment.message_id == message.id)
+            .order_by(MessageAttachment.position)
+        )
+    ]
+    return MessageResponse(
+        id=message.id,
+        sequence=message.sequence,
+        type=message.message_type,
+        sender=MessageSenderResponse(
+            id=user.id,
+            display_name=user.full_name or user.email,
+            member_kind=member_kind,
+        ),
+        text=message.body,
+        attachments=attachments,
+        action=None,
+        created_at=message.created_at,
+    )
 
 
 @dataclass
@@ -28,6 +64,132 @@ class MessageHistoryResponseData:
     has_more_after: bool
     oldest_sequence: int | None
     latest_sequence: int | None
+
+
+def send_message(
+    db: Session,
+    user: User,
+    conversation_id: UUID,
+    body: MessageCreateRequest,
+) -> tuple[MessageResponse, bool]:
+    text_body = body.text.strip() if body.text is not None else None
+    if body.type == "TEXT" and not text_body:
+        raise ApiProblem(422, "VALIDATION_ERROR", "Nội dung tin nhắn không được để trống.")
+
+    try:
+        # Authentication has already queried through this Session, so close its read transaction
+        # before opening the write transaction for sequence allocation and insertion.
+        db.commit()
+        with db.begin():
+            conversation = db.scalar(
+                select(Conversation)
+                .where(Conversation.id == conversation_id)
+                .with_for_update()
+            )
+            if conversation is None:
+                raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy hội thoại.")
+
+            member = db.get(ConversationMember, (conversation_id, user.id))
+            if member is None:
+                raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy hội thoại.")
+            if (
+                conversation.kind == "SUPPORT"
+                and member.member_kind == "ADMIN"
+                and conversation.assigned_admin_id != user.id
+            ):
+                raise ApiProblem(403, "FORBIDDEN", "Bạn chưa được nhận xử lý hội thoại này.")
+
+            existing = db.scalar(
+                select(Message).where(
+                    Message.conversation_id == conversation_id,
+                    Message.sender_id == user.id,
+                    Message.client_message_id == body.client_message_id,
+                )
+            )
+            if existing is not None:
+                existing_asset_ids = [
+                    attachment.media_asset_id
+                    for attachment in db.scalars(
+                        select(MessageAttachment)
+                        .where(MessageAttachment.message_id == existing.id)
+                        .order_by(MessageAttachment.position)
+                    )
+                ]
+                if (
+                    existing.message_type != body.type
+                    or existing.body != text_body
+                    or existing_asset_ids != body.media_asset_ids
+                ):
+                    raise ApiProblem(
+                        409,
+                        "IDEMPOTENCY_KEY_REUSED",
+                        "clientMessageId đã được dùng cho nội dung khác.",
+                    )
+                result_message = existing
+                created = False
+            else:
+                if body.type == "IMAGE":
+                    media_assets = list(
+                        db.scalars(
+                            select(MediaAsset)
+                            .where(
+                                MediaAsset.id.in_(body.media_asset_ids),
+                                MediaAsset.uploaded_by == user.id,
+                            )
+                            .order_by(MediaAsset.id)
+                            .with_for_update()
+                        )
+                    )
+                    if {asset.id for asset in media_assets} != set(body.media_asset_ids):
+                        raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy một số ảnh.")
+                    already_attached = db.scalar(
+                        select(MessageAttachment.media_asset_id)
+                        .where(MessageAttachment.media_asset_id.in_(body.media_asset_ids))
+                        .limit(1)
+                    )
+                    if already_attached is not None:
+                        raise ApiProblem(
+                            409,
+                            "MEDIA_ASSET_ALREADY_ATTACHED",
+                            "Một hoặc nhiều ảnh đã được gửi trong hội thoại khác.",
+                        )
+
+                conversation.last_message_seq += 1
+                message = Message(
+                    conversation_id=conversation_id,
+                    sequence=conversation.last_message_seq,
+                    sender_id=user.id,
+                    message_type=body.type,
+                    body=text_body if body.type == "TEXT" else None,
+                    client_message_id=body.client_message_id,
+                )
+                db.add(message)
+                db.flush()
+                if body.type == "IMAGE":
+                    db.add_all(
+                        MessageAttachment(
+                            message_id=message.id,
+                            media_asset_id=asset_id,
+                            position=position,
+                        )
+                        for position, asset_id in enumerate(body.media_asset_ids)
+                    )
+                    db.flush()
+                db.refresh(message)
+                conversation.last_message_at = message.created_at
+                result_message = message
+                created = True
+
+            response_message = _message_response(
+                db,
+                result_message,
+                user,
+                member.member_kind,
+            )
+        return response_message, created
+    except SQLAlchemyError:
+        db.rollback()
+        raise ApiProblem(503, "CHAT_UNAVAILABLE", "Tạm thời chưa thể gửi tin nhắn.") from None
 
 
 def list_conversations(
@@ -293,6 +455,7 @@ def get_message_history(
                 AttachmentResponse(
                     media_asset_id=attachment.media_asset_id,
                     position=attachment.position,
+                    url=f"/api/v1/media/{attachment.media_asset_id}",
                 )
             )
 

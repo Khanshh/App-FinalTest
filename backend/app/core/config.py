@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     otp_smtp_user: str = ""
     otp_smtp_password: SecretStr = SecretStr("")
     otp_hmac_key: SecretStr = SecretStr("")
+    media_storage_dir: Path = Path.home() / ".local" / "share" / "shuttle" / "media"
     postgres_host: str = Field(min_length=1)
     postgres_port: int = Field(ge=1, le=65535)
     postgres_db: str = Field(min_length=1)
