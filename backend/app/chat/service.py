@@ -1,8 +1,9 @@
 from collections import defaultdict
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -10,6 +11,8 @@ from app.chat.models import Conversation, ConversationMember, Message, MessageAc
 from app.chat.schemas import (
     ActionResponse,
     AttachmentResponse,
+    ConversationClaimResponse,
+    ConversationCreateResponse,
     ConversationResponse,
     LastMessageResponse,
     MarkReadRequest,
@@ -21,7 +24,7 @@ from app.chat.schemas import (
     VenueResponse,
 )
 from app.core.problems import ApiProblem
-from app.identity.models import User
+from app.identity.models import User, UserRole
 from app.media.models import MediaAsset
 
 
@@ -66,6 +69,108 @@ class MessageHistoryResponseData:
     has_more_after: bool
     oldest_sequence: int | None
     latest_sequence: int | None
+
+
+def create_support_conversation(
+    db: Session,
+    user: User,
+) -> tuple[ConversationCreateResponse, bool]:
+    try:
+        db.commit()
+        with db.begin():
+            requester_roles = set(
+                db.scalars(
+                    select(UserRole.role_code).where(
+                        UserRole.user_id == user.id,
+                        UserRole.role_code.in_(("CUSTOMER", "OWNER")),
+                    )
+                )
+            )
+            if not requester_roles:
+                raise ApiProblem(403, "FORBIDDEN", "Chỉ khách hàng hoặc chủ sân được mở hỗ trợ.")
+
+            db.scalar(select(User).where(User.id == user.id).with_for_update())
+            existing = db.scalar(
+                select(Conversation).where(
+                    Conversation.kind == "SUPPORT",
+                    Conversation.support_requester_id == user.id,
+                )
+            )
+            if existing is not None:
+                return ConversationCreateResponse(id=existing.id, kind="SUPPORT"), False
+
+            conversation = Conversation(
+                kind="SUPPORT",
+                support_requester_id=user.id,
+                created_by=user.id,
+            )
+            db.add(conversation)
+            db.flush()
+            db.add(
+                ConversationMember(
+                    conversation_id=conversation.id,
+                    user_id=user.id,
+                    member_kind="SUPPORT_REQUESTER",
+                )
+            )
+            db.flush()
+            return ConversationCreateResponse(id=conversation.id, kind="SUPPORT"), True
+    except SQLAlchemyError:
+        db.rollback()
+        raise ApiProblem(503, "CHAT_UNAVAILABLE", "Tạm thời chưa thể mở hội thoại hỗ trợ.") from None
+
+
+def claim_support_conversation(
+    db: Session,
+    user: User,
+    conversation_id: UUID,
+) -> ConversationClaimResponse:
+    try:
+        db.commit()
+        with db.begin():
+            is_admin = db.scalar(
+                select(UserRole.user_id).where(
+                    UserRole.user_id == user.id,
+                    UserRole.role_code == "ADMIN",
+                )
+            )
+            if is_admin is None:
+                raise ApiProblem(403, "FORBIDDEN", "Chỉ admin được nhận hội thoại hỗ trợ.")
+
+            conversation = db.scalar(
+                select(Conversation)
+                .where(Conversation.id == conversation_id)
+                .with_for_update()
+            )
+            if conversation is None or conversation.kind != "SUPPORT":
+                raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy hội thoại hỗ trợ.")
+            if conversation.support_requester_id == user.id:
+                raise ApiProblem(403, "FORBIDDEN", "Admin không thể nhận yêu cầu hỗ trợ của mình.")
+            if conversation.assigned_admin_id not in (None, user.id):
+                raise ApiProblem(
+                    409,
+                    "CONVERSATION_ALREADY_CLAIMED",
+                    "Hội thoại đã được admin khác nhận xử lý.",
+                )
+
+            if conversation.assigned_admin_id is None:
+                conversation.assigned_admin_id = user.id
+                conversation.assigned_at = datetime.now(timezone.utc)
+            member = db.get(ConversationMember, (conversation_id, user.id))
+            if member is None:
+                db.add(
+                    ConversationMember(
+                        conversation_id=conversation_id,
+                        user_id=user.id,
+                        member_kind="ADMIN",
+                    )
+                )
+            elif member.member_kind != "ADMIN":
+                raise ApiProblem(409, "CONVERSATION_ALREADY_CLAIMED", "Không thể nhận hội thoại này.")
+            return ConversationClaimResponse(id=conversation_id, support_assignment="ASSIGNED_TO_ME")
+    except SQLAlchemyError:
+        db.rollback()
+        raise ApiProblem(503, "CHAT_UNAVAILABLE", "Tạm thời chưa thể nhận hội thoại.") from None
 
 
 def send_message(
@@ -266,7 +371,13 @@ def list_conversations(
     page: int,
     size: int,
     kind: str | None,
+    box: str | None = None,
 ) -> tuple[list[ConversationResponse], int]:
+    if box == "support":
+        if kind not in (None, "SUPPORT"):
+            raise ApiProblem(422, "VALIDATION_ERROR", "Hộp thư hỗ trợ chỉ chứa hội thoại SUPPORT.")
+        return list_support_queue(db, user, page=page, size=size)
+
     try:
         query = (
             select(Conversation)
@@ -285,6 +396,16 @@ def list_conversations(
             )
             .where(ConversationMember.user_id == user.id)
         )
+        if box == "customer":
+            query = query.where(
+                ConversationMember.member_kind.in_(("CUSTOMER", "SUPPORT_REQUESTER"))
+            )
+            count_query = count_query.where(
+                ConversationMember.member_kind.in_(("CUSTOMER", "SUPPORT_REQUESTER"))
+            )
+        elif box == "owner":
+            query = query.where(ConversationMember.member_kind == "OWNER")
+            count_query = count_query.where(ConversationMember.member_kind == "OWNER")
         if kind is not None:
             query = query.where(Conversation.kind == kind)
             count_query = count_query.where(Conversation.kind == kind)
@@ -424,6 +545,158 @@ def list_conversations(
         raise ApiProblem(503, "CHAT_UNAVAILABLE", "Tạm thời chưa thể tải hộp thư.") from None
 
 
+def list_support_queue(
+    db: Session,
+    user: User,
+    *,
+    page: int,
+    size: int,
+) -> tuple[list[ConversationResponse], int]:
+    try:
+        is_admin = db.scalar(
+            select(UserRole.user_id).where(
+                UserRole.user_id == user.id,
+                UserRole.role_code == "ADMIN",
+            )
+        )
+        if is_admin is None:
+            raise ApiProblem(403, "FORBIDDEN", "Chỉ admin được xem hàng đợi hỗ trợ.")
+
+        queue_filter = and_(
+            Conversation.kind == "SUPPORT",
+            Conversation.support_requester_id != user.id,
+            or_(Conversation.assigned_admin_id.is_(None), Conversation.assigned_admin_id == user.id),
+        )
+        total = db.scalar(
+            select(func.count()).select_from(Conversation).where(queue_filter)
+        ) or 0
+        conversations = list(
+            db.scalars(
+                select(Conversation)
+                .where(queue_filter)
+                .order_by(
+                    Conversation.last_message_at.desc().nulls_last(),
+                    Conversation.id.desc(),
+                )
+                .offset(page * size)
+                .limit(size)
+            )
+        )
+        if not conversations:
+            return [], total
+
+        conversation_ids = [conversation.id for conversation in conversations]
+        members = db.execute(
+            select(ConversationMember, User)
+            .join(User, User.id == ConversationMember.user_id)
+            .where(
+                ConversationMember.conversation_id.in_(conversation_ids),
+                ConversationMember.user_id != user.id,
+            )
+        ).all()
+        requester_by_conversation = {
+            member.conversation_id: (member, requester)
+            for member, requester in members
+        }
+        latest_sequences = (
+            select(Message.conversation_id, func.max(Message.sequence).label("sequence"))
+            .where(Message.conversation_id.in_(conversation_ids))
+            .group_by(Message.conversation_id)
+            .subquery()
+        )
+        latest_messages = {
+            message.conversation_id: message
+            for message in db.scalars(
+                select(Message).join(
+                    latest_sequences,
+                    (Message.conversation_id == latest_sequences.c.conversation_id)
+                    & (Message.sequence == latest_sequences.c.sequence),
+                )
+            )
+        }
+        admin_cursors = (
+            select(
+                ConversationMember.conversation_id,
+                ConversationMember.last_read_seq,
+            )
+            .where(
+                ConversationMember.conversation_id.in_(conversation_ids),
+                ConversationMember.user_id == user.id,
+            )
+            .subquery()
+        )
+        unread_rows = db.execute(
+            select(Message.conversation_id, func.count(Message.id))
+            .outerjoin(
+                admin_cursors,
+                admin_cursors.c.conversation_id == Message.conversation_id,
+            )
+            .where(
+                Message.conversation_id.in_(conversation_ids),
+                Message.sender_id != user.id,
+                Message.sequence > func.coalesce(admin_cursors.c.last_read_seq, 0),
+            )
+            .group_by(Message.conversation_id)
+        ).all()
+        unread_counts = {conversation_id: count for conversation_id, count in unread_rows}
+
+        items = []
+        for conversation in conversations:
+            latest = latest_messages.get(conversation.id)
+            requester = requester_by_conversation.get(conversation.id)
+            preview = (
+                latest.body
+                if latest and latest.message_type == "TEXT"
+                else "Ảnh"
+                if latest and latest.message_type == "IMAGE"
+                else "Nội dung được chia sẻ"
+                if latest
+                else None
+            )
+            items.append(
+                ConversationResponse(
+                    id=conversation.id,
+                    kind="SUPPORT",
+                    venue=None,
+                    other_participant=(
+                        ParticipantResponse(
+                            id=requester[1].id,
+                            display_name=requester[1].full_name or requester[1].email,
+                            member_kind=requester[0].member_kind,
+                        )
+                        if requester
+                        else None
+                    ),
+                    last_message=(
+                        LastMessageResponse(
+                            id=latest.id,
+                            sequence=latest.sequence,
+                            type=(
+                                latest.message_type
+                                if latest.message_type in ("TEXT", "IMAGE")
+                                else "ACTION"
+                            ),
+                            preview=preview or "",
+                            created_at=latest.created_at,
+                        )
+                        if latest and preview is not None
+                        else None
+                    ),
+                    unread_count=unread_counts.get(conversation.id, 0),
+                    needs_reply=latest is not None and latest.sender_id != user.id,
+                    updated_at=conversation.last_message_at or conversation.created_at,
+                    support_assignment=(
+                        "ASSIGNED_TO_ME"
+                        if conversation.assigned_admin_id == user.id
+                        else "UNASSIGNED"
+                    ),
+                )
+            )
+        return items, total
+    except SQLAlchemyError:
+        raise ApiProblem(503, "CHAT_UNAVAILABLE", "Tạm thời chưa thể tải hàng đợi hỗ trợ.") from None
+
+
 def get_message_history(
     db: Session,
     user: User,
@@ -441,7 +714,24 @@ def get_message_history(
             )
         )
         if is_member is None:
-            raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy hội thoại.")
+            is_admin = db.scalar(
+                select(UserRole.user_id).where(
+                    UserRole.user_id == user.id,
+                    UserRole.role_code == "ADMIN",
+                )
+            )
+            shared_support_access = db.scalar(
+                select(Conversation.id).where(
+                    Conversation.id == conversation_id,
+                    Conversation.kind == "SUPPORT",
+                    or_(
+                        Conversation.assigned_admin_id.is_(None),
+                        Conversation.assigned_admin_id == user.id,
+                    ),
+                )
+            )
+            if is_admin is None or shared_support_access is None:
+                raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy hội thoại.")
 
         query = select(Message).where(Message.conversation_id == conversation_id)
         if after_sequence is not None:

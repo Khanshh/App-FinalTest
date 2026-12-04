@@ -52,6 +52,22 @@ class ConversationListResponse(ApiSchema):
     total_elements: int
 
 
+class ConversationCreateRequest(ApiSchema):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+
+    kind: Literal["SUPPORT"]
+
+
+class ConversationCreateResponse(ApiSchema):
+    id: UUID
+    kind: Literal["SUPPORT"]
+
+
+class ConversationClaimResponse(ApiSchema):
+    id: UUID
+    support_assignment: Literal["ASSIGNED_TO_ME"]
+
+
 class MessageSenderResponse(ApiSchema):
     id: UUID
     display_name: str

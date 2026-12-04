@@ -4,6 +4,9 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Response
 
 from app.chat.schemas import (
+    ConversationClaimResponse,
+    ConversationCreateRequest,
+    ConversationCreateResponse,
     ConversationListResponse,
     MarkReadRequest,
     MessageCreateRequest,
@@ -12,6 +15,8 @@ from app.chat.schemas import (
     ReadCursorResponse,
 )
 from app.chat.service import (
+    claim_support_conversation,
+    create_support_conversation,
     get_message_history,
     list_conversations,
     mark_conversation_read,
@@ -30,9 +35,23 @@ def conversations(
     page: Annotated[int, Query(ge=0)] = 0,
     size: Annotated[int, Query(ge=1, le=100)] = 20,
     kind: Annotated[Literal["VENUE", "SUPPORT"] | None, Query()] = None,
+    box: Annotated[Literal["customer", "owner", "support"] | None, Query()] = None,
 ) -> ConversationListResponse:
-    items, total = list_conversations(db, user, page=page, size=size, kind=kind)
+    items, total = list_conversations(db, user, page=page, size=size, kind=kind, box=box)
     return ConversationListResponse(items=items, page=page, size=size, total_elements=total)
+
+
+@router.post("", response_model=ConversationCreateResponse, status_code=201)
+def create_conversation(
+    body: ConversationCreateRequest,
+    response: Response,
+    user: CurrentUser,
+    db: Database,
+) -> ConversationCreateResponse:
+    conversation, created = create_support_conversation(db, user)
+    if not created:
+        response.status_code = 200
+    return conversation
 
 
 @router.get("/{conversation_id}/messages", response_model=MessageHistoryResponse)
@@ -89,3 +108,12 @@ def mark_read(
     db: Database,
 ) -> ReadCursorResponse:
     return mark_conversation_read(db, user, conversation_id, body)
+
+
+@router.post("/{conversation_id}/claim", response_model=ConversationClaimResponse)
+def claim_conversation(
+    conversation_id: UUID,
+    user: CurrentUser,
+    db: Database,
+) -> ConversationClaimResponse:
+    return claim_support_conversation(db, user, conversation_id)

@@ -5,9 +5,9 @@ from sqlalchemy import or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.chat.models import ConversationMember, Message, MessageAttachment
+from app.chat.models import Conversation, ConversationMember, Message, MessageAttachment
 from app.core.problems import ApiProblem
-from app.identity.models import User
+from app.identity.models import User, UserRole
 from app.media.models import MediaAsset
 from app.media.storage import asset_path, persist_image
 
@@ -53,11 +53,25 @@ def get_image_asset(db: Session, user: User, asset_id: UUID) -> tuple[MediaAsset
         .where(MessageAttachment.media_asset_id == MediaAsset.id)
         .exists()
     )
+    support_queue_access = (
+        select(MessageAttachment.message_id)
+        .join(Message, Message.id == MessageAttachment.message_id)
+        .join(Conversation, Conversation.id == Message.conversation_id)
+        .where(
+            MessageAttachment.media_asset_id == MediaAsset.id,
+            Conversation.kind == "SUPPORT",
+            or_(Conversation.assigned_admin_id.is_(None), Conversation.assigned_admin_id == user.id),
+            select(UserRole.user_id)
+            .where(UserRole.user_id == user.id, UserRole.role_code == "ADMIN")
+            .exists(),
+        )
+        .exists()
+    )
     try:
         asset = db.scalar(
             select(MediaAsset).where(
                 MediaAsset.id == asset_id,
-                or_(MediaAsset.uploaded_by == user.id, conversation_access),
+                or_(MediaAsset.uploaded_by == user.id, conversation_access, support_queue_access),
             )
         )
     except SQLAlchemyError:
