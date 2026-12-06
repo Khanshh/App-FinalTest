@@ -28,7 +28,7 @@ Tại revision `0002`, schema cho phép challenge chưa gắn user (`user_id NUL
 
 Backend và Alembic đọc `.env` ở gốc; Compose phải được gọi với `--env-file .env -f infra/compose.yml` từ gốc. Port team mẫu là `55432`; mỗi máy có thể chọn port trống khác trong `.env`. `POSTGRES_HOST`/port là địa chỉ từ host; pgAdmin cùng Compose dùng `postgres:5432`. Không commit `.env` thật và không giả định cùng tên DB là cùng cluster.
 
-Trong `backend/`, kiểm tra `uv run alembic heads` và `uv run alembic current`. Sau khi xác nhận đúng DB đích, chạy `uv run alembic upgrade head` rồi `uv run alembic check`. Head hiện tại là `0005_password_auth` sau revision merge `0004_merge_otp_notifications`.
+Trong `backend/`, kiểm tra `uv run alembic heads` và `uv run alembic current`. Sau khi xác nhận đúng DB đích, chạy `uv run alembic upgrade head` rồi `uv run alembic check`. Head hiện tại là `0006_notification_deletion` sau `0005_password_auth`.
 
 Thay `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` trong `.env` không thay tài khoản/database trong volume đã khởi tạo. Backup và xác minh trước, dùng quyền quản trị hiện có để đổi cấu hình PostgreSQL phù hợp, rồi cập nhật `.env`; không reset volume. Xem [backend/README.md](../backend/README.md) cho lệnh và giới hạn mật khẩu đặc biệt.
 
@@ -47,6 +47,7 @@ Revision `0003_notifications` kế thừa `0002_identity_foundation`, tạo mộ
 | notifications.target_kind | varchar(64) | NULL | Cùng NULL hoặc cùng có giá trị với target_id |
 | notifications.target_id | uuid | NULL | Tham chiếu đa hình không có FK; không tiết lộ tài nguyên khác quyền |
 | notifications.read_at | timestamptz | NULL | NULL = chưa đọc; CHECK `read_at IS NULL OR read_at >= created_at` |
+| notifications.deleted_at | timestamptz | NULL | Xóa mềm khỏi hộp thư; giữ bản ghi và khóa sự kiện để không tạo lại khi retry |
 | notifications.created_at | timestamptz | NN, default `now()` | |
 | notifications.source_event_key | varchar(200) | NULL | Key ổn định, không chứa PII/secret; namespace nguồn do các module thống nhất |
 

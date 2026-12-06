@@ -63,7 +63,7 @@ def get_notifications(
     if page < 0 or not 1 <= size <= 100:
         raise ValueError("page must be nonnegative and size must be between 1 and 100")
 
-    recipient = Notification.recipient_id == recipient_id
+    recipient = (Notification.recipient_id == recipient_id) & Notification.deleted_at.is_(None)
     total = (
         select(func.count().label("total")).select_from(Notification).where(recipient).subquery()
     )
@@ -92,7 +92,11 @@ def get_unread_count(session: Session, recipient_id: UUID) -> int:
     statement = (
         select(func.count())
         .select_from(Notification)
-        .where(Notification.recipient_id == recipient_id, Notification.read_at.is_(None))
+        .where(
+            Notification.recipient_id == recipient_id,
+            Notification.read_at.is_(None),
+            Notification.deleted_at.is_(None),
+        )
     )
     return session.execute(statement).scalar_one()
 
@@ -100,7 +104,11 @@ def get_unread_count(session: Session, recipient_id: UUID) -> int:
 def _mark_unread_as_read(recipient_id: UUID) -> Update:
     return (
         update(Notification)
-        .where(Notification.recipient_id == recipient_id, Notification.read_at.is_(None))
+        .where(
+            Notification.recipient_id == recipient_id,
+            Notification.read_at.is_(None),
+            Notification.deleted_at.is_(None),
+        )
         .values(read_at=func.statement_timestamp())
     )
 
@@ -114,6 +122,7 @@ def mark_as_read(
         Notification.recipient_id == recipient_id,
         Notification.id == notification_id,
         Notification.read_at.is_not(None),
+        Notification.deleted_at.is_(None),
     )
     return session.scalar(statement.execution_options(populate_existing=True))
 
@@ -121,3 +130,18 @@ def mark_as_read(
 def mark_all_as_read(session: Session, recipient_id: UUID) -> int:
     """Return the number of previously unread notifications marked by this call."""
     return session.execute(_mark_unread_as_read(recipient_id)).rowcount
+
+
+def delete_notification(session: Session, recipient_id: UUID, notification_id: UUID) -> bool:
+    """Hide an owned notification, retaining its source-event deduplication key."""
+    statement = (
+        update(Notification)
+        .where(
+            Notification.recipient_id == recipient_id,
+            Notification.id == notification_id,
+            Notification.deleted_at.is_(None),
+        )
+        .values(deleted_at=func.statement_timestamp())
+        .returning(Notification.id)
+    )
+    return session.scalar(statement) is not None

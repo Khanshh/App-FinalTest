@@ -13,7 +13,7 @@
 
 ## Đã triển khai
 
-`GET /api/v1/health` kiểm tra tiến trình. `GET /api/v1/health/ready` kiểm tra kết nối database và trả 503 khi DB không khả dụng. Bốn endpoint hộp thư dưới đây đã được đăng ký và đang chờ tích hợp xác thực Identity.
+`GET /api/v1/health` kiểm tra tiến trình. `GET /api/v1/health/ready` kiểm tra kết nối database và trả 503 khi DB không khả dụng. Các endpoint hộp thư yêu cầu access token Identity hợp lệ.
 
 ### Identity: đăng ký, đăng nhập và quên mật khẩu
 
@@ -37,7 +37,7 @@ Lỗi chính: `409 ACCOUNT_EXISTS`, `401 OTP_INVALID`, `401 INVALID_CREDENTIALS`
 
 ### Notifications trong app
 
-Swagger tại `/docs` liệt kê bốn thao tác dưới tag `notifications`. Trên nhánh này, cả bốn trả `401` cho đến khi Identity cung cấp người dùng đã xác thực. Phản hồi hộp thư dùng `Cache-Control: no-store` để tránh lưu dữ liệu riêng tư vào HTTP cache.
+Swagger tại `/docs` liệt kê các thao tác dưới tag `notifications`. Mọi thao tác yêu cầu Bearer access token còn hiệu lực, kiểm tra phiên chưa bị thu hồi và chỉ truy cập hộp thư của người gọi. Phản hồi dùng `Cache-Control: no-store`.
 
 | Method và path | Phản hồi 200 | Hành vi |
 |---|---|---|
@@ -45,8 +45,11 @@ Swagger tại `/docs` liệt kê bốn thao tác dưới tag `notifications`. Tr
 | `GET /api/v1/notifications/unread-count` | `{"unreadCount": 3}` | Đếm thông báo có `readAt` bằng `null` trong hộp thư. |
 | `PATCH /api/v1/notifications/{notificationId}/read` | Một đối tượng thông báo | Ghi nhận lần đọc đầu tiên. Gọi lại trả cùng `readAt`. UUID không tồn tại và UUID thuộc hộp thư khác đều trả cùng lỗi 404. |
 | `PATCH /api/v1/notifications/read-all` | `{"updatedCount": 2}` | Trả số thông báo vừa chuyển sang đã đọc. Kết quả là 0 nếu toàn bộ đã đọc. |
+| `DELETE /api/v1/notifications/{notificationId}` | `204`, không body | Ẩn thông báo khỏi hộp thư, giữ bản ghi và khóa sự kiện để tránh tạo lại khi retry. Không tồn tại, đã xóa hoặc thuộc người khác đều trả 404. |
 
 Mỗi thông báo trả về các trường `id`, `type`, `title`, `body`, `targetKind`, `targetId`, `readAt` và `createdAt`. ID dùng UUID, thời gian dùng ISO 8601 UTC. Cặp trường đích có thể cùng bằng `null`. Hai thao tác PATCH không yêu cầu body và ghi thay đổi trong transaction của request trước khi trả thành công.
+
+Thông báo được tạo bởi service backend trong transaction của nghiệp vụ; không có API cho client tùy ý tạo thông báo. Chưa có sự kiện booking/thanh toán thật nên hộp thư có thể rỗng. Migration `0006_notification_deletion` thêm `deleted_at`; cần nâng cấp database sau khi kiểm tra đúng môi trường.
 
 Lỗi hộp thư dùng `application/problem+json` với `type`, `title`, `status`, `detail`, `instance`, `code` và `requestId`. Mã lỗi gồm `401 AUTHENTICATION_REQUIRED` (kèm `WWW-Authenticate: Bearer`), `404 RESOURCE_NOT_FOUND` và `422 VALIDATION_ERROR` cho tham số phân trang hoặc UUID sai định dạng.
 

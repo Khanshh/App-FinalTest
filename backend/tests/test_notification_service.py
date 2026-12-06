@@ -11,6 +11,7 @@ from app.identity.models import User
 from app.notifications.models import Notification
 from app.notifications.service import (
     create_notification,
+    delete_notification,
     get_notifications,
     get_unread_count,
     mark_all_as_read,
@@ -101,6 +102,21 @@ def test_mark_read_is_idempotent_and_private(inboxes):
     assert mark_as_read(session, alice, second.id).read_at is not None
     assert get_unread_count(session, bob) == 1
     assert get_notifications(session, bob).items[0].read_at is None
+
+
+def test_deleted_event_is_not_recreated_on_retry(inboxes):
+    session, alice, bob = inboxes
+    notification = create_notification(session, alice, source_event_key="event:1", **CONTENT)
+    assert not delete_notification(session, bob, notification.id)
+    assert delete_notification(session, alice, notification.id)
+    assert not delete_notification(session, alice, notification.id)
+    assert get_notifications(session, alice).total_elements == 0
+    assert get_unread_count(session, alice) == 0
+    assert mark_all_as_read(session, alice) == 0
+    assert mark_as_read(session, alice, notification.id) is None
+    retry = create_notification(session, alice, source_event_key="event:1", **CONTENT)
+    assert retry.id == notification.id
+    assert get_notifications(session, alice).total_elements == 0
 
 
 @pytest.fixture

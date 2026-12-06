@@ -1,4 +1,5 @@
-from datetime import timedelta
+import hashlib
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -7,7 +8,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.identity.models import User
+from app.identity.models import AuthSession, User
+from app.identity.sessions import InvalidSession
 from app.main import create_app
 from app.notifications.router import authenticated_recipient_id
 from app.notifications.service import create_notification
@@ -15,13 +17,20 @@ from app.notifications.service import create_notification
 INBOX = "/api/v1/notifications"
 
 
-def test_inbox_requires_authentication():
-    with TestClient(create_app()) as client:
+def test_inbox_requires_authentication(monkeypatch):
+    def invalid(*_):
+        raise InvalidSession
+
+    monkeypatch.setattr("app.notifications.router.current_user", invalid)
+    app = create_app()
+    app.dependency_overrides[get_db] = lambda: None
+    with TestClient(app) as client:
         for method, path in [
             ("GET", INBOX),
             ("GET", f"{INBOX}/unread-count"),
             ("PATCH", f"{INBOX}/{uuid4()}/read"),
             ("PATCH", f"{INBOX}/read-all"),
+            ("DELETE", f"{INBOX}/{uuid4()}"),
         ]:
             for headers in [{}, {"Authorization": "Bearer unverified"}]:
                 response = client.request(
@@ -34,7 +43,7 @@ def test_inbox_requires_authentication():
                 assert response.json()["code"] == "AUTHENTICATION_REQUIRED"
 
 
-def test_swagger_exposes_four_protected_inbox_operations():
+def test_swagger_exposes_protected_inbox_operations():
     with TestClient(create_app()) as client:
         docs = client.get("/docs")
         assert docs.status_code == 200 and "/openapi.json" in docs.text
@@ -45,13 +54,17 @@ def test_swagger_exposes_four_protected_inbox_operations():
         f"{INBOX}/unread-count": {"get"},
         f"{INBOX}/{{notificationId}}/read": {"patch"},
         f"{INBOX}/read-all": {"patch"},
+        f"{INBOX}/{{notificationId}}": {"delete"},
     }
     for path, methods in routes.items():
         operation = spec["paths"][path][next(iter(methods))]
         (bearer,) = operation["security"][0]
         assert spec["components"]["securitySchemes"][bearer]["scheme"] == "bearer"
         assert "application/problem+json" in operation["responses"]["401"]["content"]
-        assert "application/json" in operation["responses"]["200"]["content"]
+        if "get" in methods or "patch" in methods:
+            assert "application/json" in operation["responses"]["200"]["content"]
+        else:
+            assert "204" in operation["responses"]
 
 
 @pytest.fixture
@@ -153,3 +166,96 @@ def test_reads_persist_and_are_private(inbox_api):
     assert client.get(count).json() == {"unreadCount": 1}
     (only,) = client.get(INBOX).json()["items"]
     assert only["id"] == foreign and only["readAt"] is None
+
+
+@pytest.mark.integration
+def test_delete_is_scoped_and_keeps_other_inboxes(inbox_api):
+    client, bob, _, latest, foreign = inbox_api
+    assert client.delete(f"{INBOX}/{foreign}").status_code == 404
+    assert client.delete(f"{INBOX}/{uuid4()}").status_code == 404
+    response = client.delete(f"{INBOX}/{latest}")
+    assert response.status_code == 204 and response.content == b""
+    assert response.headers["cache-control"] == "no-store"
+    assert client.delete(f"{INBOX}/{latest}").status_code == 404
+    assert client.patch(f"{INBOX}/{latest}/read").status_code == 404
+    assert client.get(f"{INBOX}/unread-count").json() == {"unreadCount": 1}
+    assert client.get(INBOX).json()["totalElements"] == 1
+    client.app.dependency_overrides[authenticated_recipient_id] = lambda: bob
+    assert client.get(INBOX).json()["items"][0]["id"] == foreign
+
+
+@pytest.mark.integration
+def test_real_access_token_authentication_and_revocation(test_database_url):
+    engine = create_engine(test_database_url)
+    try:
+        with engine.connect() as connection:
+            connection.begin()
+
+            def request_db():
+                with Session(connection, join_transaction_mode="create_savepoint") as session:
+                    yield session
+
+            user_id, other_id = uuid4(), uuid4()
+            now = datetime.now(UTC)
+            token = "test-access-token"
+            other_token = "another-access-token"
+            with (
+                Session(connection, join_transaction_mode="create_savepoint") as seed,
+                seed.begin(),
+            ):
+                seed.add_all(
+                    [
+                        User(id=user_id, email=f"{user_id.hex}@example.test"),
+                        User(id=other_id, email=f"{other_id.hex}@example.test"),
+                    ]
+                )
+                seed.flush()
+                seed.add(
+                    AuthSession(
+                        user_id=user_id,
+                        refresh_token_hash=hashlib.sha256(b"test-refresh-token").digest(),
+                        access_token_hash=hashlib.sha256(token.encode()).digest(),
+                        access_expires_at=now + timedelta(minutes=5),
+                        expires_at=now + timedelta(hours=1),
+                    )
+                )
+                seed.add(
+                    AuthSession(
+                        user_id=other_id,
+                        refresh_token_hash=hashlib.sha256(b"other-refresh-token").digest(),
+                        access_token_hash=hashlib.sha256(other_token.encode()).digest(),
+                        access_expires_at=now + timedelta(minutes=5),
+                        expires_at=now + timedelta(hours=1),
+                    )
+                )
+                notification = create_notification(
+                    seed, user_id, notification_type="test", title="Title", body="Body"
+                )
+                notification_id = notification.id
+            app = create_app()
+            app.dependency_overrides[get_db] = request_db
+            with TestClient(app) as client:
+                headers = {"Authorization": f"Bearer {token}"}
+                assert client.get(INBOX, headers=headers).json()["totalElements"] == 1
+                other_headers = {"Authorization": f"Bearer {other_token}"}
+                assert client.get(INBOX, headers=other_headers).json()["items"] == []
+                assert (
+                    client.delete(f"{INBOX}/{notification_id}", headers=other_headers).status_code
+                    == 404
+                )
+                assert (
+                    client.patch(
+                        f"{INBOX}/{notification_id}/read", headers=other_headers
+                    ).status_code
+                    == 404
+                )
+                with (
+                    Session(connection, join_transaction_mode="create_savepoint") as db,
+                    db.begin(),
+                ):
+                    db.query(AuthSession).filter_by(
+                        user_id=user_id
+                    ).one().revoked_at = datetime.now(UTC)
+                assert client.get(INBOX, headers=headers).status_code == 401
+    finally:
+        engine.dispose()

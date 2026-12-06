@@ -2,7 +2,7 @@ from http import HTTPStatus
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
@@ -10,6 +10,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.identity.sessions import InvalidSession, current_user
 from app.notifications import service
 from app.notifications.schemas import (
     MarkAllReadResponse,
@@ -21,11 +22,16 @@ from app.notifications.schemas import (
 
 
 def authenticated_recipient_id(
-    _credentials: Annotated[
+    credentials: Annotated[
         HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
     ],
+    db: Annotated[Session, Depends(get_db)],
 ) -> UUID:
-    """Replace with the Identity dependency once verified sessions are available."""
+    if credentials is not None:
+        try:
+            return current_user(db, credentials.credentials).id
+        except InvalidSession:
+            pass
     raise HTTPException(401, "Authentication required.", headers={"WWW-Authenticate": "Bearer"})
 
 
@@ -122,3 +128,22 @@ def read_notification(
     response = NotificationResponse.model_validate(item)
     db.commit()
     return response
+
+
+@router.delete(
+    "/{notificationId}",
+    status_code=204,
+    responses={
+        404: {"description": "Notification not found in this inbox", "content": problem_content},
+        422: invalid_parameters,
+    },
+)
+def delete_notification(
+    notification_id: Annotated[UUID, Path(alias="notificationId")],
+    recipient: Recipient,
+    db: Database,
+) -> Response:
+    if not service.delete_notification(db, recipient, notification_id):
+        raise HTTPException(404, "Notification not found.")
+    db.commit()
+    return Response(status_code=204)
