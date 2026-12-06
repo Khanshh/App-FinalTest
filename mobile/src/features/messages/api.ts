@@ -71,6 +71,14 @@ export const messagesApi = {
     )).data;
   },
 
+  async openVenue(accessToken: string, venueId: string): Promise<{ id: string; kind: 'VENUE' }> {
+    return (await http.post<{ id: string; kind: 'VENUE' }>(
+      '/conversations',
+      { kind: 'VENUE', venueId },
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    )).data;
+  },
+
   async history(
     accessToken: string,
     conversationId: string,

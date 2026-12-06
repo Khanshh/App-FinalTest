@@ -26,6 +26,7 @@ from app.chat.schemas import (
 from app.core.problems import ApiProblem
 from app.identity.models import User, UserRole
 from app.media.models import MediaAsset
+from app.venue.service import get_chat_target, get_chat_targets
 
 
 def _message_response(
@@ -69,6 +70,69 @@ class MessageHistoryResponseData:
     has_more_after: bool
     oldest_sequence: int | None
     latest_sequence: int | None
+
+
+def create_venue_conversation(
+    db: Session,
+    user: User,
+    venue_id: UUID | None,
+) -> tuple[ConversationCreateResponse, bool]:
+    if venue_id is None:
+        raise ApiProblem(422, "VALIDATION_ERROR", "venueId is required for venue conversations.")
+    try:
+        db.commit()
+        with db.begin():
+            target = get_chat_target(db, venue_id, lock=True)
+            if target is None:
+                raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy cơ sở.")
+            if target.owner_id == user.id:
+                raise ApiProblem(403, "FORBIDDEN", "Chủ cơ sở không thể nhắn tin với chính cơ sở của mình.")
+            is_customer = db.scalar(
+                select(UserRole.user_id).where(
+                    UserRole.user_id == user.id,
+                    UserRole.role_code == "CUSTOMER",
+                )
+            )
+            if is_customer is None:
+                raise ApiProblem(403, "FORBIDDEN", "Chỉ khách hàng được mở hội thoại với cơ sở.")
+
+            existing = db.scalar(
+                select(Conversation).where(
+                    Conversation.kind == "VENUE",
+                    Conversation.venue_id == venue_id,
+                    Conversation.customer_id == user.id,
+                )
+            )
+            if existing is not None:
+                return ConversationCreateResponse(id=existing.id, kind="VENUE"), False
+
+            conversation = Conversation(
+                kind="VENUE",
+                venue_id=venue_id,
+                customer_id=user.id,
+                created_by=user.id,
+            )
+            db.add(conversation)
+            db.flush()
+            db.add_all(
+                [
+                    ConversationMember(
+                        conversation_id=conversation.id,
+                        user_id=user.id,
+                        member_kind="CUSTOMER",
+                    ),
+                    ConversationMember(
+                        conversation_id=conversation.id,
+                        user_id=target.owner_id,
+                        member_kind="OWNER",
+                    ),
+                ]
+            )
+            db.flush()
+            return ConversationCreateResponse(id=conversation.id, kind="VENUE"), True
+    except SQLAlchemyError:
+        db.rollback()
+        raise ApiProblem(503, "CHAT_UNAVAILABLE", "Tạm thời chưa thể mở hội thoại với cơ sở.") from None
 
 
 def create_support_conversation(
@@ -477,6 +541,10 @@ def list_conversations(
             .group_by(ConversationMember.conversation_id)
         ).all()
         unread_counts = {conversation_id: count for conversation_id, count in unread_rows}
+        venue_targets = get_chat_targets(
+            db,
+            {conversation.venue_id for conversation in conversations if conversation.venue_id is not None},
+        )
 
         items = []
         for conversation in conversations:
@@ -496,7 +564,14 @@ def list_conversations(
                 ConversationResponse(
                     id=conversation.id,
                     kind=conversation.kind,
-                    venue=(VenueResponse(id=conversation.venue_id) if conversation.venue_id else None),
+                    venue=(
+                        VenueResponse(
+                            id=conversation.venue_id,
+                            name=(venue_targets[conversation.venue_id].name
+                                  if conversation.venue_id in venue_targets else None),
+                        )
+                        if conversation.venue_id else None
+                    ),
                     other_participant=(
                         ParticipantResponse(
                             id=other[1].id,

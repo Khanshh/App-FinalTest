@@ -54,8 +54,10 @@ class Conversation(Base):
 
     id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
-    # Venue, Media, and Booking schemas are not present on this branch yet.
-    venue_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    # Booking schema remains separate; venue ownership is supplied by the Venue module.
+    venue_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("venues.id", name="fk_conversations_venue_id", ondelete="RESTRICT")
+    )
     customer_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT")
     )

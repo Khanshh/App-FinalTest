@@ -55,12 +55,21 @@ class ConversationListResponse(ApiSchema):
 class ConversationCreateRequest(ApiSchema):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
 
-    kind: Literal["SUPPORT"]
+    kind: Literal["VENUE", "SUPPORT"]
+    venue_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def validate_context(self) -> "ConversationCreateRequest":
+        if self.kind == "VENUE" and self.venue_id is None:
+            raise ValueError("venue conversations require venueId")
+        if self.kind == "SUPPORT" and self.venue_id is not None:
+            raise ValueError("support conversations cannot contain venueId")
+        return self
 
 
 class ConversationCreateResponse(ApiSchema):
     id: UUID
-    kind: Literal["SUPPORT"]
+    kind: Literal["VENUE", "SUPPORT"]
 
 
 class ConversationClaimResponse(ApiSchema):

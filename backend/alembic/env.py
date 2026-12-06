@@ -8,6 +8,7 @@ from app.core.database import Base
 from app.identity import models  # noqa: F401 — register model metadata
 from app.chat import models as chat_models  # noqa: F401 — register model metadata
 from app.media import models as media_models  # noqa: F401 — register model metadata
+from app.venue import models as venue_models  # noqa: F401 — register model metadata
 
 config = context.config
 if config.config_file_name:

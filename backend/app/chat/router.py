@@ -16,6 +16,7 @@ from app.chat.schemas import (
 )
 from app.chat.service import (
     claim_support_conversation,
+    create_venue_conversation,
     create_support_conversation,
     get_message_history,
     list_conversations,
@@ -48,7 +49,10 @@ def create_conversation(
     user: CurrentUser,
     db: Database,
 ) -> ConversationCreateResponse:
-    conversation, created = create_support_conversation(db, user)
+    if body.kind == "VENUE":
+        conversation, created = create_venue_conversation(db, user, body.venue_id)
+    else:
+        conversation, created = create_support_conversation(db, user)
     if not created:
         response.status_code = 200
     return conversation
