@@ -42,6 +42,10 @@ function formatTime(value: string) {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 }
 
+function initials(name: string) {
+  return name.split(/[\s·]+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+}
+
 export function ChatScreen() {
   const { conversationId } = useLocalSearchParams<{ conversationId: string }>();
   const id = Array.isArray(conversationId) ? conversationId[0] : conversationId;
@@ -87,11 +91,21 @@ export function ChatScreen() {
 
   const loadedMessages = history.data?.items ?? (isPreview ? previewChatMessages : []);
   const messages = useMemo(() => mergeMessages(olderMessages, loadedMessages), [olderMessages, loadedMessages]);
-  const previewUserId = isPreview ? 'preview-customer' : undefined;
+  const previewUserId = isPreview ? 'preview-owner' : undefined;
   const currentUserId = session?.userId ?? previewUserId;
   const counterpart = messages.find(message => message.sender.id !== currentUserId)?.sender.displayName;
   const title = inboxConversation?.otherParticipant?.displayName || counterpart || 'Hội thoại';
-  const subtitle = inboxConversation?.venue?.name || (inboxConversation?.kind === 'SUPPORT' ? 'Hỗ trợ Sân Cầu' : 'Trao đổi đặt sân');
+  const memberKind = inboxConversation?.otherParticipant?.memberKind;
+  const subtitle = isPreview
+    ? 'Khách · 4 lượt đặt tại sân'
+    : memberKind === 'CUSTOMER'
+      ? 'Khách hàng'
+      : memberKind === 'OWNER'
+        ? 'Chủ sân'
+        : memberKind || 'Khách hàng';
+  const contextLabel = isPreview
+    ? 'Sân 3 · 19:30 – 21:00 hôm nay'
+    : inboxConversation?.venue?.name || 'Trao đổi về đặt sân';
   const imageBase = http.defaults.baseURL ?? '';
 
   const send = useMutation({
@@ -170,16 +184,12 @@ export function ChatScreen() {
     send.mutate({ type: 'IMAGE', mediaAssetIds: [pendingImage.mediaAssetId], clientMessageId: makeMessageId() });
   }
 
-  function useQuickReply(value: string) {
-    setText(value);
-  }
-
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
       <View style={styles.header}>
         <IconButton icon="arrow-left" size={19} iconColor={colors.ink} accessibilityLabel="Quay lại hộp thư"
           onPress={() => router.canGoBack() ? router.back() : router.replace('/messages')} />
-        <View style={styles.avatar}><Text style={styles.avatarText}>{title.slice(0, 1).toUpperCase()}</Text></View>
+        <View style={styles.avatar}><Text style={styles.avatarText}>{initials(title)}</Text></View>
         <View style={styles.headerCopy}>
           <Text numberOfLines={1} style={styles.headerTitle}>{title}</Text>
           <Text numberOfLines={1} style={styles.headerSubtitle}>{subtitle}</Text>
@@ -189,7 +199,12 @@ export function ChatScreen() {
 
       <View style={styles.context}>
         <Icon source="calendar-blank-outline" size={16} color={colors.accent} />
-        <Text style={styles.contextText}>{inboxConversation?.venue?.name || 'Trao đổi về đặt sân'}</Text>
+        <Text numberOfLines={1} style={styles.contextText}>{contextLabel}</Text>
+        {isPreview && (
+          <View style={styles.orderChip}>
+            <Text style={styles.orderChipText}>Xem đơn</Text>
+          </View>
+        )}
       </View>
 
       {history.isLoading ? <FeedbackState kind="loading" /> : history.isError && !history.data ? (
@@ -201,12 +216,17 @@ export function ChatScreen() {
           keyExtractor={item => item.id}
           contentContainerStyle={styles.messageList}
           inverted={false}
-          ListHeaderComponent={hasOlderMessages ? (
-            <Pressable accessibilityRole="button" disabled={loadOlder.isPending}
-              onPress={() => loadOlder.mutate()} style={styles.loadOlder}>
-              <Text style={styles.loadOlderText}>{loadOlder.isPending ? 'Đang tải…' : 'Tải tin nhắn trước'}</Text>
-            </Pressable>
-          ) : undefined}
+          ListHeaderComponent={(
+            <View>
+              {hasOlderMessages && (
+                <Pressable accessibilityRole="button" disabled={loadOlder.isPending}
+                  onPress={() => loadOlder.mutate()} style={styles.loadOlder}>
+                  <Text style={styles.loadOlderText}>{loadOlder.isPending ? 'Đang tải…' : 'Tải tin nhắn trước'}</Text>
+                </Pressable>
+              )}
+              {isPreview && <Text style={styles.dateLabel}>Hôm nay</Text>}
+            </View>
+          )}
           ListEmptyComponent={<FeedbackState kind="empty" message="Bắt đầu cuộc trò chuyện bằng một tin nhắn." />}
           renderItem={({ item }) => {
             const own = item.sender.id === currentUserId;
@@ -235,10 +255,10 @@ export function ChatScreen() {
         onRetry={() => { if (upload.variables) upload.mutate(upload.variables); }} />}
 
       <View style={styles.quickReplies}>
-        {['Mình gửi bảng giá sân nhé.', 'Hôm nay bạn muốn đặt khung giờ nào?'].map(reply => (
-          <Pressable key={reply} onPress={() => useQuickReply(reply)} style={styles.quickReply}>
-            <Text style={styles.quickReplyText}>{reply}</Text>
-          </Pressable>
+        {['Gửi bảng giá', 'Gửi lịch trống', 'Giữ chỗ 10 phút'].map(action => (
+          <View key={action} style={styles.quickReply}>
+            <Text style={styles.quickReplyText}>{action}</Text>
+          </View>
         ))}
       </View>
 
@@ -255,7 +275,7 @@ export function ChatScreen() {
           </View> : null}
           {pendingImage ? null : <TextInput
             accessibilityLabel="Nhập tin nhắn"
-            placeholder="Nhập tin nhắn…"
+            placeholder={isPreview ? 'Trả lời Nguyễn Minh…' : 'Nhập tin nhắn…'}
             value={text}
             onChangeText={setText}
             multiline
@@ -278,20 +298,23 @@ export function ChatScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  header: { minHeight: 58, paddingHorizontal: 9, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.surface },
-  avatar: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
+  header: { minHeight: 58, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.surface },
+  avatar: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
   avatarText: { color: colors.accent, fontSize: 14, fontWeight: '700' },
-  headerCopy: { flex: 1, gap: 3, paddingLeft: 5 },
-  headerTitle: { color: colors.ink, fontSize: 13, fontWeight: '600' },
-  headerSubtitle: { color: colors.muted, fontSize: 10 },
-  context: { minHeight: 36, marginHorizontal: 16, marginTop: 11, marginBottom: 5, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.accentSoft, borderRadius: 10 },
-  contextText: { color: colors.accent, fontSize: 10.5, fontWeight: '500' },
-  messageList: { flexGrow: 1, paddingHorizontal: 16, paddingVertical: 10, justifyContent: 'flex-end', gap: 8 },
+  headerCopy: { flex: 1, gap: 2 },
+  headerTitle: { color: colors.ink, fontSize: 13.5, fontWeight: '600' },
+  headerSubtitle: { color: colors.muted, fontSize: 10.5 },
+  context: { minHeight: 36, marginHorizontal: 20, marginTop: 10, marginBottom: 5, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.accentSoft, borderRadius: 10 },
+  contextText: { flex: 1, color: colors.muted, fontSize: 11.5, fontWeight: '400' },
+  orderChip: { paddingHorizontal: 7, paddingVertical: 4, borderRadius: 7, backgroundColor: colors.surface },
+  orderChipText: { color: colors.accent, fontSize: 10.5, fontWeight: '600' },
+  messageList: { flexGrow: 1, paddingHorizontal: 20, paddingVertical: 8, justifyContent: 'flex-end', gap: 6 },
+  dateLabel: { alignSelf: 'center', color: colors.faint, fontSize: 10, paddingTop: 4, paddingBottom: 8 },
   loadOlder: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 12 },
   loadOlderText: { color: colors.accent, fontSize: 11, fontWeight: '600' },
   messageLine: { width: '100%', flexDirection: 'row', justifyContent: 'flex-start', marginVertical: 4 },
   messageLineOwn: { justifyContent: 'flex-end' },
-  bubble: { maxWidth: '82%', minWidth: 70, paddingHorizontal: 12, paddingTop: 9, paddingBottom: 6, borderRadius: 15, gap: 5 },
+  bubble: { maxWidth: '82%', minWidth: 70, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 15, gap: 4 },
   bubbleOther: { backgroundColor: colors.surface, borderBottomLeftRadius: 5 },
   bubbleOwn: { backgroundColor: colors.accent, borderBottomRightRadius: 5 },
   messageText: { color: colors.ink, fontSize: 12.5, lineHeight: 18 },
@@ -299,8 +322,8 @@ const styles = StyleSheet.create({
   messageImage: { width: 220, height: 170, borderRadius: 10, backgroundColor: colors.line },
   messageTime: { alignSelf: 'flex-end', color: colors.faint, fontSize: 9 },
   messageTimeOwn: { color: '#D7ECE4' },
-  quickReplies: { flexDirection: 'row', paddingHorizontal: 13, paddingBottom: 8, gap: 7 },
-  quickReply: { flex: 1, paddingHorizontal: 9, paddingVertical: 8, borderRadius: 11, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  quickReplies: { flexDirection: 'row', paddingHorizontal: 20, paddingBottom: 8, gap: 6 },
+  quickReply: { paddingHorizontal: 9, paddingVertical: 7, borderRadius: 9, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   quickReplyText: { color: colors.muted, fontSize: 9.5, textAlign: 'center' },
   composer: { minHeight: 58, paddingHorizontal: 7, paddingVertical: 5, flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   input: { flex: 1, maxHeight: 100, paddingHorizontal: 0, backgroundColor: 'transparent' },

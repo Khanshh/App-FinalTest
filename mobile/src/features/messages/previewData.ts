@@ -20,14 +20,20 @@ function pastDate(month: number, day: number) {
 
 const today = todayAt0912.toISOString();
 
+function todayAt(hour: number, minute: number) {
+  const value = new Date();
+  value.setHours(hour, minute, 0, 0);
+  return value.toISOString();
+}
+
 export const previewConversation: Conversation = {
   id: 'preview',
   kind: 'VENUE',
   venue: { id: 'preview-venue', name: 'Tân Bình Arena' },
   otherParticipant: {
-    id: 'preview-owner',
-    displayName: 'Minh Anh',
-    memberKind: 'OWNER',
+    id: 'preview-customer',
+    displayName: 'Nguyễn Minh',
+    memberKind: 'CUSTOMER',
   },
   lastMessage: {
     id: 'preview-message-4',
@@ -146,26 +152,26 @@ export const ownerPreviewConversations: Conversation[] = ownerSamples.map((sampl
 export const previewChatMessages: ChatMessage[] = [
   {
     id: 'preview-message-1', sequence: 1, type: 'TEXT',
-    sender: { id: 'preview-customer', displayName: 'Ngọc Linh', memberKind: 'CUSTOMER' },
-    text: 'Chào bạn, tối nay sân mình còn giờ trống không ạ?', attachments: [], action: null,
-    createdAt: today,
+    sender: { id: 'preview-customer', displayName: 'Nguyễn Minh', memberKind: 'CUSTOMER' },
+    text: 'Chào sân, tối nay 19:30 còn 90 phút không ạ?', attachments: [], action: null,
+    createdAt: todayAt(17, 42),
   },
   {
     id: 'preview-message-2', sequence: 2, type: 'TEXT',
     sender: { id: 'preview-owner', displayName: 'Minh Anh', memberKind: 'OWNER' },
-    text: 'Chào Linh, mình kiểm tra lịch giúp bạn nhé.', attachments: [], action: null,
-    createdAt: today,
+    text: 'Dạ còn ạ. Bạn đặt 90 phút nhé?', attachments: [], action: null,
+    createdAt: todayAt(17, 43),
   },
   {
     id: 'preview-message-3', sequence: 3, type: 'TEXT',
-    sender: { id: 'preview-customer', displayName: 'Ngọc Linh', memberKind: 'CUSTOMER' },
-    text: 'Mình muốn đặt sân đôi khoảng 19 giờ.', attachments: [], action: null,
-    createdAt: today,
+    sender: { id: 'preview-customer', displayName: 'Nguyễn Minh', memberKind: 'CUSTOMER' },
+    text: 'Ok bạn giữ giúp mình, mình chuyển khoản luôn.', attachments: [], action: null,
+    createdAt: todayAt(17, 44),
   },
   {
     id: 'preview-message-4', sequence: 4, type: 'TEXT',
     sender: { id: 'preview-owner', displayName: 'Minh Anh', memberKind: 'OWNER' },
-    text: 'Dạ, sân còn khung 19:00 tối nay ạ.', attachments: [], action: null,
-    createdAt: today,
+    text: 'Mình giữ sân 10 phút. Chuyển xong nhắn mình xác nhận nhé!', attachments: [], action: null,
+    createdAt: todayAt(17, 45),
   },
 ];
