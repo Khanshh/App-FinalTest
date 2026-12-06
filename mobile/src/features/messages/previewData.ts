@@ -1,24 +1,38 @@
 import type { ChatMessage, Conversation } from './api';
 
-const today = new Date().toISOString();
+const todayAt0912 = new Date();
+todayAt0912.setHours(9, 12, 0, 0);
+
+function daysAgo(days: number) {
+  const value = new Date();
+  value.setDate(value.getDate() - days);
+  value.setHours(12, 0, 0, 0);
+  return value.toISOString();
+}
+
+function pastDate(month: number, day: number) {
+  return new Date(new Date().getFullYear(), month - 1, day, 12).toISOString();
+}
+
+const today = todayAt0912.toISOString();
 
 export const previewConversation: Conversation = {
   id: 'preview',
   kind: 'VENUE',
-  venue: { id: 'preview-venue', name: 'Sân Cầu Lông Phú Nhuận' },
+  venue: { id: 'preview-venue', name: 'Tân Bình Arena' },
   otherParticipant: {
     id: 'preview-owner',
     displayName: 'Minh Anh',
     memberKind: 'OWNER',
   },
   lastMessage: {
-    id: 'preview-message-5',
-    sequence: 5,
+    id: 'preview-message-4',
+    sequence: 4,
     type: 'TEXT',
-    preview: 'Dạ, sân còn khung 19:00 tối nay ạ.',
+    preview: 'Còn 2 khung 19:30 nha bạn 👌',
     createdAt: today,
   },
-  unreadCount: 1,
+  unreadCount: 2,
   needsReply: false,
   updatedAt: today,
   supportAssignment: null,
@@ -26,6 +40,16 @@ export const previewConversation: Conversation = {
 
 export const customerPreviewConversations: Conversation[] = [
   previewConversation,
+  {
+    ...previewConversation,
+    id: 'preview-phu-nhuan',
+    venue: { id: 'preview-venue-phu-nhuan', name: 'Phú Nhuận Sport' },
+    lastMessage: {
+      id: 'preview-phu-nhuan-message', sequence: 9, type: 'TEXT',
+      preview: 'Cảm ơn bạn đã đặt sân!', createdAt: daysAgo(1),
+    },
+    unreadCount: 0,
+  },
   {
     ...previewConversation,
     id: 'preview-support',
@@ -41,10 +65,50 @@ export const customerPreviewConversations: Conversation[] = [
       sequence: 2,
       type: 'TEXT',
       preview: 'Chúng tôi có thể giúp gì cho bạn?',
-      createdAt: today,
+      createdAt: pastDate(5, 12),
     },
     unreadCount: 0,
     supportAssignment: null,
+  },
+  {
+    ...previewConversation,
+    id: 'preview-quan-7',
+    venue: { id: 'preview-venue-quan-7', name: 'Quận 7 Pickle Club' },
+    lastMessage: {
+      id: 'preview-quan-7-message', sequence: 6, type: 'TEXT',
+      preview: 'Sân mới mở, giảm 20% tuần này', createdAt: pastDate(5, 10),
+    },
+    unreadCount: 0,
+  },
+  {
+    ...previewConversation,
+    id: 'preview-binh-thanh',
+    venue: { id: 'preview-venue-binh-thanh', name: 'Bình Thạnh Arena' },
+    lastMessage: {
+      id: 'preview-binh-thanh-message', sequence: 4, type: 'TEXT',
+      preview: 'Bạn cần thêm vợt không?', createdAt: pastDate(5, 8),
+    },
+    unreadCount: 0,
+  },
+  {
+    ...previewConversation,
+    id: 'preview-hai-ba-trung',
+    venue: { id: 'preview-venue-hai-ba-trung', name: 'Hai Bà Trưng Arena' },
+    lastMessage: {
+      id: 'preview-hai-ba-trung-message', sequence: 3, type: 'TEXT',
+      preview: 'Khung 20:00 mai đã có người đặt.', createdAt: pastDate(5, 7),
+    },
+    unreadCount: 0,
+  },
+  {
+    ...previewConversation,
+    id: 'preview-san-chao',
+    venue: { id: 'preview-venue-san-chao', name: 'Sân Chảo Pickle' },
+    lastMessage: {
+      id: 'preview-san-chao-message', sequence: 2, type: 'TEXT',
+      preview: 'Cảm ơn bạn, hẹn gặp tối nay!', createdAt: pastDate(5, 5),
+    },
+    unreadCount: 0,
   },
 ];
 
