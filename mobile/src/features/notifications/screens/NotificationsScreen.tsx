@@ -1,10 +1,11 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { Pressable, SectionList, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, SectionList, StyleSheet, View } from 'react-native';
 import { Button, Icon, IconButton, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FeedbackState } from '@/components/FeedbackState';
+import { useSession } from '@/features/auth/SessionProvider';
 import { ApiError } from '@/lib/http';
 import { spacing, theme } from '@/theme/theme';
 import { inboxKey, notificationsApi, unreadQuery, type InboxNotification } from '../api';
@@ -33,20 +34,38 @@ function timeLabel(value: string, today: Date) {
 
 export function NotificationsScreen() {
   const client = useQueryClient();
-  const count = useQuery(unreadQuery);
+  const { session } = useSession();
+  const key = inboxKey(session?.userId);
+  const count = useQuery(unreadQuery(session?.userId, session?.accessToken));
   const inbox = useInfiniteQuery({
-    queryKey: [...inboxKey, 'list'],
+    queryKey: [...key, 'list'],
+    enabled: !!session,
     initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) => notificationsApi.list(pageParam, 20, signal),
+    queryFn: ({ pageParam, signal }) => notificationsApi.list(session!.accessToken, pageParam, 20, signal),
     getNextPageParam: last => (last.page + 1) * last.size < last.totalElements ? last.page + 1 : undefined,
   });
   const mark = useMutation({
     mutationFn: async (id: string | null) => {
-      if (id === null) await notificationsApi.readAll();
-      else await notificationsApi.read(id);
+      if (!session) throw new Error('Vui lòng đăng nhập để xem thông báo.');
+      if (id === null) await notificationsApi.readAll(session.accessToken);
+      else await notificationsApi.read(session.accessToken, id);
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: inboxKey }),
+    onSuccess: () => client.invalidateQueries({ queryKey: key }),
   });
+  const remove = useMutation({
+    mutationFn: (id: string) => {
+      if (!session) throw new Error('Vui lòng đăng nhập để xem thông báo.');
+      return notificationsApi.delete(session.accessToken, id);
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: key }),
+  });
+
+  function confirmDelete(item: InboxNotification) {
+    Alert.alert('Xóa thông báo?', 'Thông báo sẽ không còn hiển thị trong hộp thư của bạn.', [
+      { text: 'Hủy', style: 'cancel' },
+      { text: 'Xóa', style: 'destructive', onPress: () => remove.mutate(item.id) },
+    ]);
+  }
 
   const today = new Date();
   const recent: InboxNotification[] = [];
@@ -89,9 +108,12 @@ export function NotificationsScreen() {
       </View>
       {mark.isError && <FeedbackState kind="error" message={errorText(mark.error)}
         onRetry={() => mark.mutate(mark.variables)} />}
+      {remove.isError && <FeedbackState kind="error" message={errorText(remove.error)}
+        onRetry={() => remove.mutate(remove.variables)} />}
       {count.isError && inbox.isSuccess && <FeedbackState kind="error" message={errorText(count.error)}
         onRetry={() => void count.refetch()} />}
-      {inbox.isPending ? <FeedbackState kind="loading" /> :
+      {!session ? <FeedbackState kind="empty" message="Vui lòng đăng nhập để xem thông báo." /> :
+        inbox.isPending ? <FeedbackState kind="loading" /> :
         inbox.isError && !inbox.isFetchNextPageError ? (
           <FeedbackState kind="error" message={errorText(inbox.error)}
             onRetry={() => { void inbox.refetch(); void count.refetch(); }} />
@@ -104,9 +126,10 @@ export function NotificationsScreen() {
               const unread = item.readAt === null;
               const time = timeLabel(item.createdAt, today);
               return (
-                <Pressable accessibilityRole="button" disabled={!unread || mark.isPending}
+                <View style={[styles.row, unread && styles.unreadRow]}>
+                <Pressable accessibilityRole="button" disabled={!unread || mark.isPending || remove.isPending}
                   accessibilityLabel={`${item.title}, ${unread ? 'chưa đọc' : 'đã đọc'}, ${item.body}, ${time}`}
-                  onPress={() => mark.mutate(item.id)} style={[styles.row, unread && styles.unreadRow]}>
+                  onPress={() => mark.mutate(item.id)} style={styles.notification}>
                   <View style={[styles.tile, unread && styles.unreadTile]}>
                     <Icon source={icons[item.type] ?? 'bell-outline'} size={17}
                       color={unread ? colors.primary : colors.onSurfaceVariant} />
@@ -120,6 +143,9 @@ export function NotificationsScreen() {
                     </View>
                   </View>
                 </Pressable>
+                <IconButton icon="delete-outline" size={20} accessibilityLabel={`Xóa ${item.title}`}
+                  disabled={mark.isPending || remove.isPending} onPress={() => confirmDelete(item)} />
+                </View>
               );
             }}
             onEndReached={() => { if (!inbox.isFetchNextPageError) loadMore(); }}
@@ -141,7 +167,8 @@ const styles = StyleSheet.create({
   group: { color: '#9BA9A4', fontSize: 11, fontWeight: '600', letterSpacing: 1,
     marginVertical: 10 },
   row: { flexDirection: 'row', gap: 10, padding: 12, marginBottom: 10, borderWidth: 1,
-    borderRadius: 14, borderColor: colors.outlineVariant },
+    borderRadius: 14, borderColor: colors.outlineVariant, alignItems: 'center' },
+  notification: { flex: 1, flexDirection: 'row', gap: 10 },
   unreadRow: { backgroundColor: '#F3F5F4', borderColor: '#F3F5F4' },
   tile: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center',
     backgroundColor: '#F3F5F4' },

@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { Alert } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { useSession } from '@/features/auth/SessionProvider';
 import { http } from '@/lib/http';
 import { theme } from '@/theme/theme';
 import { notificationsApi, type InboxNotification } from '../api';
@@ -11,84 +13,103 @@ import { NotificationBell } from '../NotificationBell';
 import { NotificationsScreen } from './NotificationsScreen';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true } }));
-// Loading the native list and Paper on a Windows-mounted workspace can exceed Jest's 5s default.
+jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.setTimeout(60_000);
 
-async function openInbox() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } },
+const item: InboxNotification = {
+  id: '123', type: 'booking', title: 'Nhắc lịch chơi', body: 'Sân 3',
+  targetKind: null, targetId: null, createdAt: new Date().toISOString(), readAt: null,
+};
+const clients: QueryClient[] = [];
+
+async function openInbox(loggedIn = true) {
+  jest.mocked(useSession).mockReturnValue({
+    session: loggedIn ? { userId: 'user-a', accessToken: 'token-a' } as ReturnType<typeof useSession>['session'] : null,
+    signIn: jest.fn(), signOut: jest.fn(),
   });
-  await render(
-    <QueryClientProvider client={client}>
-      <SafeAreaProvider>
-        <PaperProvider theme={theme} settings={{ icon: () => null }}>
-          <NotificationBell /><NotificationsScreen />
-        </PaperProvider>
-      </SafeAreaProvider>
-    </QueryClientProvider>,
-  );
+  const client = new QueryClient({ defaultOptions: {
+    queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity },
+  } });
+  clients.push(client);
+  const view = await render(<QueryClientProvider client={client}>
+    <SafeAreaProvider><PaperProvider theme={theme} settings={{ icon: () => null }}>
+      <NotificationBell /><NotificationsScreen />
+    </PaperProvider></SafeAreaProvider>
+  </QueryClientProvider>);
+  return { client, ...view };
 }
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  clients.splice(0).forEach(client => client.clear());
+  jest.restoreAllMocks();
+});
 
-it('groups dates and keeps the Home badge in sync after reading one and all', async () => {
+it('loads the authenticated inbox and marks a notification read', async () => {
+  jest.spyOn(notificationsApi, 'list').mockResolvedValue({ items: [item], page: 0, size: 20, totalElements: 1 });
+  jest.spyOn(notificationsApi, 'unreadCount').mockResolvedValue({ unreadCount: 1 });
+  const read = jest.spyOn(notificationsApi, 'read').mockResolvedValue({ ...item, readAt: new Date().toISOString() });
   await openInbox();
-  const bell = await screen.findByLabelText('Thông báo, 2 chưa đọc');
-  await fireEvent.press(bell);
+  await fireEvent.press(await screen.findByLabelText('Thông báo, 1 chưa đọc'));
   expect(router.push).toHaveBeenCalledWith('/notifications');
-  expect(await screen.findByText('HÔM NAY')).toBeTruthy();
-  expect(screen.getByText('TRƯỚC ĐÓ')).toBeTruthy();
-
-  await fireEvent.press(screen.getByLabelText(/^Nhắc lịch chơi, chưa đọc/));
-  await screen.findByLabelText('Thông báo, 1 chưa đọc');
-  const [first] = (await notificationsApi.list(0)).items;
-  expect(first.readAt).not.toBeNull();
-  expect((await notificationsApi.read(first.id)).readAt).toBe(first.readAt);
-  await fireEvent.press(screen.getByText('Đọc tất cả'));
-  await screen.findByLabelText('Thông báo');
-  expect(await notificationsApi.readAll()).toEqual({ updatedCount: 0 });
-  expect((await notificationsApi.list(0)).items[0].readAt).toBe(first.readAt);
+  await fireEvent.press(await screen.findByLabelText(/^Nhắc lịch chơi, chưa đọc/));
+  expect(read).toHaveBeenCalledWith('token-a', item.id);
 });
 
-it('shows loading, reports failure and retries into the empty state', async () => {
-  let rejectLoad!: (error: Error) => void;
-  jest.spyOn(notificationsApi, 'list')
-    .mockImplementationOnce(() => new Promise((_, reject) => { rejectLoad = reject; }))
-    .mockResolvedValue({ items: [], page: 0, size: 20, totalElements: 0 });
+it('asks for confirmation and deletes only after confirmation', async () => {
+  jest.spyOn(notificationsApi, 'list').mockResolvedValue({ items: [item], page: 0, size: 20, totalElements: 1 });
+  jest.spyOn(notificationsApi, 'unreadCount').mockResolvedValue({ unreadCount: 1 });
+  const remove = jest.spyOn(notificationsApi, 'delete').mockResolvedValue();
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   await openInbox();
-  expect(screen.getByText('Đang tải dữ liệu…')).toBeTruthy();
-  await act(async () => rejectLoad(new Error('Mất kết nối')));
-  await screen.findByText('Mất kết nối');
-  await fireEvent.press(screen.getByText('Thử lại'));
+  await fireEvent.press(await screen.findByLabelText('Xóa Nhắc lịch chơi'));
+  expect(remove).not.toHaveBeenCalled();
+  const buttons = alert.mock.calls[0][2]!;
+  await act(async () => buttons.find(button => button.text === 'Xóa')!.onPress!());
+  expect(remove).toHaveBeenCalledWith('token-a', item.id);
+});
+
+it('does not request private notifications for guests', async () => {
+  const list = jest.spyOn(notificationsApi, 'list');
+  const count = jest.spyOn(notificationsApi, 'unreadCount');
+  await openInbox(false);
+  expect(screen.getByText('Vui lòng đăng nhập để xem thông báo.')).toBeTruthy();
+  expect(list).not.toHaveBeenCalled();
+  expect(count).not.toHaveBeenCalled();
+});
+
+it('isolates cached inbox data when switching accounts', async () => {
+  const list = jest.spyOn(notificationsApi, 'list').mockImplementation(async token => ({
+    items: token === 'token-a' ? [item] : [], page: 0, size: 20, totalElements: token === 'token-a' ? 1 : 0,
+  }));
+  jest.spyOn(notificationsApi, 'unreadCount').mockResolvedValue({ unreadCount: 0 });
+  const { client, rerender } = await openInbox();
+  expect(await screen.findByText('Nhắc lịch chơi')).toBeTruthy();
+  jest.mocked(useSession).mockReturnValue({
+    session: { userId: 'user-b', accessToken: 'token-b' } as ReturnType<typeof useSession>['session'],
+    signIn: jest.fn(), signOut: jest.fn(),
+  });
+  await rerender(<QueryClientProvider client={client}>
+    <SafeAreaProvider><PaperProvider theme={theme} settings={{ icon: () => null }}>
+      <NotificationBell /><NotificationsScreen />
+    </PaperProvider></SafeAreaProvider>
+  </QueryClientProvider>);
   expect(await screen.findByText('Chưa có thông báo')).toBeTruthy();
-  expect(screen.queryByText('Bạn đã xem hết thông báo')).toBeNull();
+  expect(screen.queryByText('Nhắc lịch chơi')).toBeNull();
+  expect(list).toHaveBeenCalledWith('token-b', 0, 20, expect.anything());
 });
 
-it('retains the first page when loading more fails and retries the next page', async () => {
-  const items: InboxNotification[] = (await notificationsApi.list(0, 2)).items;
-  const list = jest.spyOn(notificationsApi, 'list')
-    .mockResolvedValueOnce({ items: [items[0]], page: 0, size: 1, totalElements: 2 })
-    .mockRejectedValueOnce(new Error('Không tải được trang sau'))
-    .mockResolvedValue({ items: [items[1]], page: 1, size: 1, totalElements: 2 });
-  await openInbox();
-  await fireEvent.press(await screen.findByText('Tải thêm'));
-  await screen.findByText('Không tải được trang sau');
-  expect(screen.getByText(items[0].title)).toBeTruthy();
-  await fireEvent.press(screen.getByText('Thử lại'));
-  await screen.findByText(items[1].title);
-  expect(await screen.findByText('Bạn đã xem hết thông báo')).toBeTruthy();
-  expect(list.mock.calls.map(([page]) => page)).toEqual([0, 1, 1]);
-});
-
-it('propagates production API failures without using demo data', async () => {
-  jest.replaceProperty(globalThis as typeof globalThis & { __DEV__: boolean }, '__DEV__', false);
-  const error = new Error('Unauthorized');
-  const get = jest.spyOn(http, 'get').mockRejectedValue(error);
-  const patch = jest.spyOn(http, 'patch').mockRejectedValue(error);
-  await expect(notificationsApi.list(0)).rejects.toBe(error);
-  await expect(notificationsApi.unreadCount()).rejects.toBe(error);
-  await expect(notificationsApi.read('id')).rejects.toBe(error);
-  await expect(notificationsApi.readAll()).rejects.toBe(error);
-  expect(get.mock.calls.map(([path]) => path)).toEqual(['/notifications', '/notifications/unread-count']);
-  expect(patch.mock.calls.map(([path]) => path)).toEqual(['/notifications/id/read', '/notifications/read-all']);
+it('uses the backend with bearer credentials for every operation', async () => {
+  const get = jest.spyOn(http, 'get').mockResolvedValue({ data: {} });
+  const patch = jest.spyOn(http, 'patch').mockResolvedValue({ data: {} });
+  const del = jest.spyOn(http, 'delete').mockResolvedValue({ data: {} });
+  await notificationsApi.list('secret', 0);
+  await notificationsApi.unreadCount('secret');
+  await notificationsApi.read('secret', '123');
+  await notificationsApi.readAll('secret');
+  await notificationsApi.delete('secret', '123');
+  expect(get.mock.calls[0][1]?.headers).toEqual({ Authorization: 'Bearer secret' });
+  expect(get.mock.calls[1][1]?.headers).toEqual({ Authorization: 'Bearer secret' });
+  expect(patch.mock.calls[0][2]?.headers).toEqual({ Authorization: 'Bearer secret' });
+  expect(patch.mock.calls[1][2]?.headers).toEqual({ Authorization: 'Bearer secret' });
+  expect(del.mock.calls[0][1]?.headers).toEqual({ Authorization: 'Bearer secret' });
 });

@@ -4,10 +4,12 @@ import { StyleSheet, View } from 'react-native';
 import { IconButton } from 'react-native-paper';
 
 import { theme } from '@/theme/theme';
+import { useSession } from '@/features/auth/SessionProvider';
 import { unreadQuery } from './api';
 
 export function NotificationBell() {
-  const { data } = useQuery(unreadQuery);
+  const { session } = useSession();
+  const { data } = useQuery(unreadQuery(session?.userId, session?.accessToken));
   const count = data?.unreadCount ?? 0;
   return (
     <View>
