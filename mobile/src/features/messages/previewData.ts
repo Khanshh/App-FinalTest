@@ -10,6 +10,10 @@ function daysAgo(days: number) {
   return value.toISOString();
 }
 
+function minutesAgo(minutes: number) {
+  return new Date(Date.now() - minutes * 60_000).toISOString();
+}
+
 function pastDate(month: number, day: number) {
   return new Date(new Date().getFullYear(), month - 1, day, 12).toISOString();
 }
@@ -112,17 +116,32 @@ export const customerPreviewConversations: Conversation[] = [
   },
 ];
 
-export const ownerPreviewConversations: Conversation[] = [
-  {
-    ...previewConversation,
-    otherParticipant: {
-      id: 'preview-customer',
-      displayName: 'Ngọc Linh',
-      memberKind: 'CUSTOMER',
-    },
-    needsReply: true,
-  },
+const ownerSamples = [
+  { id: 'preview', name: 'Nguyễn Minh', text: 'Sân 3 tối nay 19:30 còn không ạ?', createdAt: minutesAgo(2), needsReply: true },
+  { id: 'preview-owner-ha', name: 'Trần Hà', text: 'Mình muốn đặt 2 giờ vào sáng mai', createdAt: minutesAgo(18), needsReply: true },
+  { id: 'preview-owner-dung', name: 'Lê Dũng', text: 'Khách quen có giảm giá không anh?', createdAt: minutesAgo(60), needsReply: true },
+  { id: 'preview-owner-anh', name: 'Phạm Anh', text: 'Cảm ơn anh, mai mình qua!', createdAt: daysAgo(1), needsReply: false },
+  { id: 'preview-owner-khanh', name: 'Vũ Khánh', text: 'Đã chuyển khoản, anh kiểm tra giúp', createdAt: daysAgo(1), needsReply: false },
 ];
+
+export const ownerPreviewConversations: Conversation[] = ownerSamples.map((sample, index) => ({
+  ...previewConversation,
+  id: sample.id,
+  otherParticipant: {
+    id: `preview-customer-${index + 1}`,
+    displayName: sample.name,
+    memberKind: 'CUSTOMER',
+  },
+  lastMessage: {
+    id: `preview-owner-message-${index + 1}`,
+    sequence: 5 - index,
+    type: 'TEXT',
+    preview: sample.text,
+    createdAt: sample.createdAt,
+  },
+  unreadCount: sample.needsReply ? 1 : 0,
+  needsReply: sample.needsReply,
+}));
 
 export const previewChatMessages: ChatMessage[] = [
   {
