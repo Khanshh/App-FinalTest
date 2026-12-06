@@ -6,7 +6,6 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
-    Integer,
     LargeBinary,
     String,
     text,
@@ -80,37 +79,3 @@ class AuthSession(Base):
     )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-
-
-class OtpChallenge(Base):
-    __tablename__ = "otp_challenges"
-    __table_args__ = (
-        CheckConstraint(
-            "target_email = lower(btrim(target_email)) AND length(target_email) > 0",
-            name="ck_otp_challenges_email_normalized",
-        ),
-        CheckConstraint("expires_at > created_at", name="ck_otp_challenges_expiry"),
-        CheckConstraint(
-            "consumed_at IS NULL OR consumed_at >= created_at", name="ck_otp_challenges_consumed"
-        ),
-        CheckConstraint("attempt_count >= 0", name="ck_otp_challenges_attempt_count"),
-        Index(
-            "ix_otp_challenges_email_purpose_created",
-            "target_email",
-            "purpose",
-            text("created_at DESC"),
-        ),
-        Index("ix_otp_challenges_user_id", "user_id"),
-    )
-    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
-    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
-    target_email: Mapped[str] = mapped_column(String(254), nullable=False)
-    purpose: Mapped[str] = mapped_column(String(32), nullable=False)
-    verifier: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=text("now()")
-    )
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    attempt_count: Mapped[int] = mapped_column(Integer, server_default=text("0"))
-    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

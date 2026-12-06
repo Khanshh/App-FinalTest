@@ -11,6 +11,7 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { ApiError, http } from '@/lib/http';
 import type { Page } from '@/lib/apiTypes';
 import { messageInboxKey, messagesApi, type ChatMessage, type Conversation } from '../api';
+import { previewChatMessages, previewConversation } from '../previewData';
 
 const colors = {
   ink: '#0E1613', accent: '#0E7A5A', accentSoft: '#E9F5F0', muted: '#6D7C77',
@@ -45,6 +46,7 @@ export function ChatScreen() {
   const { conversationId } = useLocalSearchParams<{ conversationId: string }>();
   const id = Array.isArray(conversationId) ? conversationId[0] : conversationId;
   const { session } = useSession();
+  const isPreview = __DEV__ && !session?.accessToken && id === 'preview';
   const client = useQueryClient();
   const [text, setText] = useState('');
   const [pendingImage, setPendingImage] = useState<{ uri: string; mediaAssetId: string } | null>(null);
@@ -73,6 +75,7 @@ export function ChatScreen() {
   }, [history.data, olderMessages.length]);
 
   const inboxConversation = useMemo(() => {
+    if (isPreview) return previewConversation;
     if (!id || !session) return undefined;
     for (const box of ['owner', 'customer'] as const) {
       const cached = client.getQueryData<InfiniteData<Page<Conversation>>>(messageInboxKey(session.userId, box));
@@ -80,11 +83,13 @@ export function ChatScreen() {
       if (match) return match;
     }
     return undefined;
-  }, [client, id, session]);
+  }, [client, id, isPreview, session]);
 
-  const loadedMessages = history.data?.items ?? [];
+  const loadedMessages = history.data?.items ?? (isPreview ? previewChatMessages : []);
   const messages = useMemo(() => mergeMessages(olderMessages, loadedMessages), [olderMessages, loadedMessages]);
-  const counterpart = messages.find(message => message.sender.id !== session?.userId)?.sender.displayName;
+  const previewUserId = isPreview ? 'preview-customer' : undefined;
+  const currentUserId = session?.userId ?? previewUserId;
+  const counterpart = messages.find(message => message.sender.id !== currentUserId)?.sender.displayName;
   const title = inboxConversation?.otherParticipant?.displayName || counterpart || 'Hội thoại';
   const subtitle = inboxConversation?.venue?.name || (inboxConversation?.kind === 'SUPPORT' ? 'Hỗ trợ Sân Cầu' : 'Trao đổi đặt sân');
   const imageBase = http.defaults.baseURL ?? '';
@@ -187,7 +192,7 @@ export function ChatScreen() {
         <Text style={styles.contextText}>{inboxConversation?.venue?.name || 'Trao đổi về đặt sân'}</Text>
       </View>
 
-      {history.isPending ? <FeedbackState kind="loading" /> : history.isError && !history.data ? (
+      {history.isLoading ? <FeedbackState kind="loading" /> : history.isError && !history.data ? (
         <FeedbackState kind="error" message={errorText(history.error)} onRetry={() => void history.refetch()} />
       ) : (
         <FlatList
@@ -201,10 +206,10 @@ export function ChatScreen() {
               onPress={() => loadOlder.mutate()} style={styles.loadOlder}>
               <Text style={styles.loadOlderText}>{loadOlder.isPending ? 'Đang tải…' : 'Tải tin nhắn trước'}</Text>
             </Pressable>
-          ) : null}
+          ) : undefined}
           ListEmptyComponent={<FeedbackState kind="empty" message="Bắt đầu cuộc trò chuyện bằng một tin nhắn." />}
           renderItem={({ item }) => {
-            const own = item.sender.id === session?.userId;
+            const own = item.sender.id === currentUserId;
             const mediaUrl = (url: string) => new URL(url, imageBase).toString();
             return (
               <View style={[styles.messageLine, own && styles.messageLineOwn]}>

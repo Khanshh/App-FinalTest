@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.identity.models import AuthSession, OtpChallenge, Role, User, UserRole
+from app.identity.models import AuthSession, Role, User, UserRole
 
 
 @pytest.mark.integration
@@ -24,14 +24,10 @@ def test_identity_integrity_and_mapping(test_database_url):
     engine = create_engine(parsed)
     try:
         inspector = inspect(engine)
-        for table in ("users", "roles", "user_roles", "auth_sessions", "otp_challenges"):
+        for table in ("users", "roles", "user_roles", "auth_sessions"):
             assert inspector.has_table(table)
         assert {i["name"] for i in inspector.get_indexes("user_roles")} >= {
             "ix_user_roles_role_code_user_id"
-        }
-        assert {i["name"] for i in inspector.get_indexes("otp_challenges")} >= {
-            "ix_otp_challenges_email_purpose_created",
-            "ix_otp_challenges_user_id",
         }
         with engine.connect() as connection, connection.begin():
             # Roll back all test rows, even on success; never delete existing data.
@@ -61,12 +57,6 @@ def test_identity_integrity_and_mapping(test_database_url):
                                 refresh_token_hash=uuid4().bytes,
                                 expires_at=now + timedelta(days=1),
                             ),
-                            OtpChallenge(
-                                target_email=user.email,
-                                purpose="login",
-                                verifier=b"test-verifier",
-                                expires_at=now + timedelta(minutes=5),
-                            ),
                         ]
                     )
                     session.flush()
@@ -80,13 +70,6 @@ def test_identity_integrity_and_mapping(test_database_url):
                             refresh_token_hash=b"bad",
                             created_at=now,
                             expires_at=now,
-                        ),
-                        OtpChallenge(
-                            target_email=user.email,
-                            purpose="login",
-                            verifier=b"x",
-                            expires_at=now + timedelta(minutes=1),
-                            attempt_count=-1,
                         ),
                     ]
                     for record in invalid:

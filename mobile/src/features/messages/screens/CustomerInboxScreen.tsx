@@ -10,6 +10,7 @@ import { ApiError } from '@/lib/http';
 import { useSession } from '@/features/auth/SessionProvider';
 import { spacing } from '@/theme/theme';
 import { messageInboxKey, messagesApi, type Conversation } from '../api';
+import { customerPreviewConversations } from '../previewData';
 
 const colors = {
   ink: '#0E1613',
@@ -64,6 +65,7 @@ function errorText(error: Error) {
 
 export function CustomerInboxScreen() {
   const { session } = useSession();
+  const isPreview = __DEV__ && !session?.accessToken;
   const client = useQueryClient();
   const [filter, setFilter] = useState<InboxFilter>('all');
   const [search, setSearch] = useState('');
@@ -87,8 +89,12 @@ export function CustomerInboxScreen() {
 
   const conversations = useMemo(() => {
     const unique = new Map<string, Conversation>();
-    for (const page of inbox.data?.pages ?? []) {
-      for (const item of page.items) unique.set(item.id, item);
+    if (isPreview) {
+      for (const item of customerPreviewConversations) unique.set(item.id, item);
+    } else {
+      for (const page of inbox.data?.pages ?? []) {
+        for (const item of page.items) unique.set(item.id, item);
+      }
     }
     const term = normalize(search.trim());
     return [...unique.values()].filter(item => {
@@ -99,10 +105,12 @@ export function CustomerInboxScreen() {
       const haystack = normalize(`${conversationName(item)} ${item.lastMessage?.preview ?? ''}`);
       return haystack.includes(term);
     });
-  }, [filter, inbox.data?.pages, search]);
-  const unreadCount = [...new Map(
-    (inbox.data?.pages ?? []).flatMap(page => page.items).map(item => [item.id, item]),
-  ).values()].reduce((total, item) => total + item.unreadCount, 0);
+  }, [filter, inbox.data?.pages, isPreview, search]);
+  const unreadCount = isPreview
+    ? customerPreviewConversations.reduce((total, item) => total + item.unreadCount, 0)
+    : [...new Map(
+      (inbox.data?.pages ?? []).flatMap(page => page.items).map(item => [item.id, item]),
+    ).values()].reduce((total, item) => total + item.unreadCount, 0);
 
   function openConversation(item: Conversation) {
     router.push(`/messages/${item.id}`);
@@ -129,6 +137,14 @@ export function CustomerInboxScreen() {
           accessibilityLabel="Nhắn với bộ phận hỗ trợ"
           disabled={!session || support.isPending}
           onPress={createSupport}
+        />
+        <IconButton
+          icon="account-tie-outline"
+          size={19}
+          containerColor={colors.surface}
+          iconColor={colors.ink}
+          accessibilityLabel="Xem hộp thư chủ sân"
+          onPress={() => router.push('/messages/owner')}
         />
       </View>
 
@@ -169,9 +185,9 @@ export function CustomerInboxScreen() {
       {support.isError && (
         <FeedbackState kind="error" message={errorText(support.error)} onRetry={() => support.mutate()} />
       )}
-      {inbox.isPending ? (
+      {!isPreview && inbox.isLoading ? (
         <FeedbackState kind="loading" />
-      ) : inbox.isError && !inbox.data ? (
+      ) : !isPreview && inbox.isError && !inbox.data ? (
         <FeedbackState kind="error" message={errorText(inbox.error)} onRetry={() => void inbox.refetch()} />
       ) : (
         <FlatList
@@ -183,7 +199,7 @@ export function CustomerInboxScreen() {
           onEndReached={loadMore}
           onEndReachedThreshold={0.25}
           ListEmptyComponent={<FeedbackState kind="empty" message="Chưa có hội thoại" />}
-          ListFooterComponent={inbox.isFetchingNextPage ? <FeedbackState kind="loading" /> : null}
+          ListFooterComponent={inbox.isFetchingNextPage ? <FeedbackState kind="loading" /> : undefined}
           ListFooterComponentStyle={styles.footer}
           refreshing={inbox.isRefetching && !inbox.isFetchingNextPage}
           onRefresh={() => void inbox.refetch()}

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Icon, Text, TextInput } from 'react-native-paper';
+import { Icon, IconButton, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FeedbackState } from '@/components/FeedbackState';
@@ -10,6 +10,7 @@ import { ApiError } from '@/lib/http';
 import { useSession } from '@/features/auth/SessionProvider';
 import { spacing } from '@/theme/theme';
 import { messageInboxKey, messagesApi, type Conversation } from '../api';
+import { ownerPreviewConversations } from '../previewData';
 
 const colors = {
   ink: '#0E1613',
@@ -64,6 +65,7 @@ function errorText(error: Error) {
 
 export function OwnerInboxScreen() {
   const { session } = useSession();
+  const isPreview = __DEV__ && !session?.accessToken;
   const [filter, setFilter] = useState<OwnerFilter>('all');
   const [search, setSearch] = useState('');
   const key = messageInboxKey(session?.userId ?? 'signed-out', 'owner');
@@ -79,8 +81,12 @@ export function OwnerInboxScreen() {
 
   const conversations = useMemo(() => {
     const unique = new Map<string, Conversation>();
-    for (const page of inbox.data?.pages ?? []) {
-      for (const item of page.items) unique.set(item.id, item);
+    if (isPreview) {
+      for (const item of ownerPreviewConversations) unique.set(item.id, item);
+    } else {
+      for (const page of inbox.data?.pages ?? []) {
+        for (const item of page.items) unique.set(item.id, item);
+      }
     }
     const term = normalize(search.trim());
     return [...unique.values()].filter(item => {
@@ -89,11 +95,13 @@ export function OwnerInboxScreen() {
       if (!term) return true;
       return normalize(`${conversationName(item)} ${item.venue?.name ?? ''} ${item.lastMessage?.preview ?? ''}`).includes(term);
     });
-  }, [filter, inbox.data?.pages, search]);
+  }, [filter, inbox.data?.pages, isPreview, search]);
 
-  const loaded = [...new Map(
-    (inbox.data?.pages ?? []).flatMap(page => page.items).map(item => [item.id, item]),
-  ).values()];
+  const loaded = isPreview
+    ? ownerPreviewConversations
+    : [...new Map(
+      (inbox.data?.pages ?? []).flatMap(page => page.items).map(item => [item.id, item]),
+    ).values()];
   const pendingCount = loaded.filter(item => item.needsReply).length;
 
   function loadMore() {
@@ -108,6 +116,13 @@ export function OwnerInboxScreen() {
           <Text accessibilityRole="header" style={styles.title}>Tin nhắn</Text>
         </View>
         <View style={styles.headerIcon}><Icon source="message-text-outline" size={19} color={colors.accent} /></View>
+        <IconButton
+          icon="account-outline"
+          size={19}
+          iconColor={colors.ink}
+          accessibilityLabel="Xem hộp thư khách hàng"
+          onPress={() => router.push('/messages')}
+        />
       </View>
 
       <View style={styles.search}>
@@ -156,9 +171,9 @@ export function OwnerInboxScreen() {
         })}
       </ScrollView>
 
-      {inbox.isPending ? (
+      {!isPreview && inbox.isLoading ? (
         <FeedbackState kind="loading" />
-      ) : inbox.isError && !inbox.data ? (
+      ) : !isPreview && inbox.isError && !inbox.data ? (
         <FeedbackState kind="error" message={errorText(inbox.error)} onRetry={() => void inbox.refetch()} />
       ) : (
         <FlatList
@@ -170,7 +185,7 @@ export function OwnerInboxScreen() {
           onEndReached={loadMore}
           onEndReachedThreshold={0.25}
           ListEmptyComponent={<FeedbackState kind="empty" message="Chưa có hội thoại với khách hàng" />}
-          ListFooterComponent={inbox.isFetchingNextPage ? <FeedbackState kind="loading" /> : null}
+          ListFooterComponent={inbox.isFetchingNextPage ? <FeedbackState kind="loading" /> : undefined}
           ListFooterComponentStyle={styles.footer}
           refreshing={inbox.isRefetching && !inbox.isFetchingNextPage}
           onRefresh={() => void inbox.refetch()}

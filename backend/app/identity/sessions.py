@@ -1,23 +1,38 @@
 import hashlib
 import secrets
-from datetime import timedelta
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.identity.models import AuthSession, User
-from app.identity.otp import LoginSession, utc_now
+from app.identity.models import AuthSession as AuthSessionModel, User
 
 
 class InvalidSession(Exception):
     pass
 
 
+@dataclass
+class LoginSession:
+    user_id: UUID
+    email: str
+    access_token: str
+    refresh_token: str
+    access_expires_at: datetime
+    refresh_expires_at: datetime
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
 def refresh_session(db: Session, token: str) -> LoginSession:
     with db.begin():
         session = db.scalar(
-            select(AuthSession)
-            .where(AuthSession.refresh_token_hash == hashlib.sha256(token.encode()).digest())
+            select(AuthSessionModel)
+            .where(AuthSessionModel.refresh_token_hash == hashlib.sha256(token.encode()).digest())
             .with_for_update()
         )
         now = utc_now()
@@ -35,8 +50,8 @@ def refresh_session(db: Session, token: str) -> LoginSession:
 def revoke_session(db: Session, token: str) -> None:
     with db.begin():
         session = db.scalar(
-            select(AuthSession)
-            .where(AuthSession.refresh_token_hash == hashlib.sha256(token.encode()).digest())
+            select(AuthSessionModel)
+            .where(AuthSessionModel.refresh_token_hash == hashlib.sha256(token.encode()).digest())
             .with_for_update()
         )
         if session is not None and session.revoked_at is None:
@@ -47,12 +62,12 @@ def current_user(db: Session, access: str) -> User:
     now = utc_now()
     user = db.scalar(
         select(User)
-        .join(AuthSession)
+        .join(AuthSessionModel)
         .where(
-            AuthSession.access_token_hash == hashlib.sha256(access.encode()).digest(),
-            AuthSession.revoked_at.is_(None),
-            AuthSession.expires_at > now,
-            AuthSession.access_expires_at > now,
+            AuthSessionModel.access_token_hash == hashlib.sha256(access.encode()).digest(),
+            AuthSessionModel.revoked_at.is_(None),
+            AuthSessionModel.expires_at > now,
+            AuthSessionModel.access_expires_at > now,
         )
     )
     if user is None:

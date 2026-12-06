@@ -1,15 +1,17 @@
+from datetime import datetime
+from http import HTTPStatus
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, SecretStr
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.api.routes.otp import LoginResponse, problem
 from app.core.database import get_db
 from app.identity.dependencies import CurrentUser
-from app.identity.sessions import InvalidSession, refresh_session, revoke_session
+from app.identity.sessions import InvalidSession, LoginSession, refresh_session, revoke_session
 
 router = APIRouter(prefix="/auth")
 Database = Annotated[Session, Depends(get_db)]
@@ -24,15 +26,51 @@ class UserResponse(BaseModel):
     email: str
 
 
+class SessionResponse(BaseModel):
+    userId: UUID
+    email: str
+    accessToken: str
+    refreshToken: str
+    tokenType: str = "Bearer"
+    accessTokenExpiresAt: datetime
+    refreshTokenExpiresAt: datetime
+
+    @classmethod
+    def from_session(cls, session: LoginSession) -> "SessionResponse":
+        return cls(
+            userId=session.user_id,
+            email=session.email,
+            accessToken=session.access_token,
+            refreshToken=session.refresh_token,
+            accessTokenExpiresAt=session.access_expires_at,
+            refreshTokenExpiresAt=session.refresh_expires_at,
+        )
+
+
+def problem(status: int, code: str, detail: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=status,
+        media_type="application/problem+json",
+        headers={"Cache-Control": "no-store"},
+        content={
+            "type": "about:blank",
+            "title": HTTPStatus(status).phrase,
+            "status": status,
+            "code": code,
+            "detail": detail,
+        },
+    )
+
+
 def expired():
     return problem(401, "SESSION_INVALID", "Phiên đăng nhập đã hết hiệu lực.")
 
 
-@router.post("/refresh", response_model=LoginResponse)
+@router.post("/refresh", response_model=SessionResponse)
 def refresh(body: RefreshRequest, response: Response, db: Database):
     response.headers["Cache-Control"] = "no-store"
     try:
-        return LoginResponse.from_session(refresh_session(db, body.refreshToken.get_secret_value()))
+        return SessionResponse.from_session(refresh_session(db, body.refreshToken.get_secret_value()))
     except InvalidSession:
         return expired()
     except SQLAlchemyError:
