@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import '@/config/env';
+import { MotionPage, ReducedMotion, useSystemReducedMotion } from '@/components/Motion';
 import { AppProviders } from '@/providers/AppProviders';
 import { theme } from '@/theme/theme';
 
@@ -16,10 +17,12 @@ export default function RootLayout() {
 }
 
 function Navigation() {
+  const reduced = useSystemReducedMotion();
   return (
-    <>
+    <ReducedMotion.Provider value={reduced}>
       <StatusBar style="dark" />
-      <Stack screenOptions={{
+      <Stack screenLayout={({ children }) => <MotionPage>{children}</MotionPage>} screenOptions={{
+        animation: 'none',
         headerStyle: { backgroundColor: theme.colors.background },
         headerTintColor: theme.colors.primary,
         headerShadowVisible: false,
@@ -30,6 +33,6 @@ function Navigation() {
         <Stack.Screen name="notifications" options={{ headerShown: false }} />
         <Stack.Screen name="+not-found" options={{ title: 'Không tìm thấy' }} />
       </Stack>
-    </>
+    </ReducedMotion.Provider>
   );
 }

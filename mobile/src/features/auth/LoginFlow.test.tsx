@@ -50,7 +50,7 @@ it('registers only after requesting and verifying the email code', async () => {
   await fireEvent.press(screen.getByText('Gửi mã OTP'));
   expect(requestRegistration).toHaveBeenCalledWith(address, 'safe-password');
   expect(signIn).not.toHaveBeenCalled();
-  await fireEvent.changeText(screen.getByLabelText('Mã OTP gồm 6 chữ số'), '012345');
+  await fireEvent.changeText(screen.getByLabelText('Chữ số OTP 1 trên 6'), '012345');
   await fireEvent.press(screen.getByText('Xác nhận đăng ký'));
   expect(verifyRegistration).toHaveBeenCalledWith(address, '012345');
   expect(signIn).toHaveBeenCalledWith(session);
@@ -65,7 +65,9 @@ it('verifies OTP before allowing a new password', async () => {
   await fireEvent.changeText(screen.getByLabelText('Gmail'), address);
   await fireEvent.press(screen.getByText('Gửi mã OTP'));
   expect(screen.queryByLabelText('Mật khẩu mới')).toBeNull();
-  await fireEvent.changeText(screen.getByLabelText('Mã OTP gồm 6 chữ số'), '654321');
+  for (const [index, digit] of [...'654321'].entries()) {
+    await fireEvent.changeText(screen.getByLabelText(`Chữ số OTP ${index + 1} trên 6`), digit);
+  }
   await fireEvent.press(screen.getByText('Xác minh Gmail'));
   expect(verifyPasswordReset).toHaveBeenCalledWith(address, '654321');
   await fireEvent.changeText(screen.getByLabelText('Mật khẩu mới'), 'new-password');

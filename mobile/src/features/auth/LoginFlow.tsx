@@ -1,15 +1,18 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Text } from 'react-native-paper';
+import { Icon, Text, TouchableRipple } from 'react-native-paper';
 
+import { MotionButton as Button } from '@/components/Motion';
 import { HomeScreen } from '@/features/home/screens/HomeScreen';
 import { ApiError } from '@/lib/http';
+import { theme } from '@/theme/theme';
 import {
   completePasswordReset, login, requestPasswordReset, requestRegistration,
   verifyPasswordReset, verifyRegistration,
 } from './api';
 import { AuthPage, Field, Welcome, PrimaryButton } from './AuthUI';
+import { emptyCode, OtpField } from './OtpField';
 import { useSession } from './SessionProvider';
 
 const gmail = /^[a-z0-9]+(\.[a-z0-9]+)*(\+[a-z0-9._-]+)?@gmail\.com$/;
@@ -46,7 +49,7 @@ export default function LoginFlow() {
   if (screen === 'register') return <RegisterScreen />;
   if (screen === 'forgot') return <ForgotPasswordScreen />;
   if (screen === 'guest') {
-    return <HomeScreen><Button onPress={() => go('login')}>Đăng nhập</Button></HomeScreen>;
+    return <HomeScreen onGuestLogin={() => go('login')} />;
   }
   return <Welcome onLogin={() => go('login')} onRegister={() => go('register')} onGuest={() => go('guest')} />;
 }
@@ -96,7 +99,8 @@ function RegisterScreen() {
   const { signIn } = useSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [otp, setOtp] = useState('');
+  const [digits, setDigits] = useState(emptyCode);
+  const otp = digits.join('');
   const [step, setStep] = useState<'details' | 'otp'>('details');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -112,7 +116,7 @@ function RegisterScreen() {
     setBusy(true); setError('');
     try {
       const result = await requestRegistration(address, password);
-      setEmail(address); setStep('otp'); setOtp(''); setLocked(false); countdown.wait(result.resendAfterSeconds);
+      setEmail(address); setStep('otp'); setDigits(emptyCode()); setLocked(false); countdown.wait(result.resendAfterSeconds);
     } catch (err) {
       if (err instanceof ApiError && err.problem?.code === 'OTP_RESEND_WAIT' && err.retryAfter) {
         countdown.wait(err.retryAfter); setStep('otp');
@@ -143,10 +147,22 @@ function RegisterScreen() {
       <Field label="Mật khẩu" value={password} onChangeText={setPassword} secure />
       <ErrorMessage value={error} />
       <PrimaryButton disabled={busy} loading={busy} onPress={send}>Gửi mã OTP</PrimaryButton>
-      <Button onPress={() => go('forgot')}>Tài khoản cũ? Đặt mật khẩu</Button>
+      <TouchableRipple accessibilityRole="button" accessibilityLabel="Đặt mật khẩu cho tài khoản cũ"
+        accessibilityHint="Dành cho bạn từng đăng nhập bằng mã OTP."
+        onPress={() => go('forgot')} style={styles.legacyCard}>
+        <View style={styles.legacyRow}>
+          <View style={styles.keyTile}>
+            <Icon source="key-outline" size={21} color={theme.colors.primary} />
+          </View>
+          <View style={styles.legacyCopy}>
+            <Text variant="titleSmall" style={styles.legacyTitle}>Đặt mật khẩu cho tài khoản cũ</Text>
+            <Text variant="bodySmall" style={styles.legacyHint}>Dành cho bạn từng đăng nhập bằng mã OTP.</Text>
+          </View>
+          <Icon source="chevron-right" size={20} color={theme.colors.primary} />
+        </View>
+      </TouchableRipple>
     </> : <>
-      <Field label="Mã OTP gồm 6 chữ số" value={otp}
-        onChangeText={value => setOtp(value.replace(/\D/g, '').slice(0, 6))} code />
+      <OtpField digits={digits} onChange={setDigits} />
       <ErrorMessage value={error} />
       <PrimaryButton disabled={busy || otp.length !== 6 || (locked && countdown.seconds > 0)} loading={busy} onPress={verify}>
         Xác nhận đăng ký
@@ -154,14 +170,15 @@ function RegisterScreen() {
       <Button disabled={busy || countdown.seconds > 0} onPress={send}>
         {countdown.seconds ? `Gửi lại sau ${countdown.seconds} giây` : 'Gửi lại mã'}
       </Button>
-      <Button onPress={() => { setStep('details'); setOtp(''); setError(''); }}>Đổi Gmail</Button>
+      <Button onPress={() => { setStep('details'); setDigits(emptyCode()); setError(''); }}>Đổi Gmail</Button>
     </>}
   </AuthPage>;
 }
 
 function ForgotPasswordScreen() {
   const [email, setEmail] = useState('');
-  const [otp, setOtp] = useState('');
+  const [digits, setDigits] = useState(emptyCode);
+  const otp = digits.join('');
   const [newPassword, setNewPassword] = useState('');
   const [resetToken, setResetToken] = useState('');
   const [step, setStep] = useState<'email' | 'otp' | 'password'>('email');
@@ -176,7 +193,7 @@ function ForgotPasswordScreen() {
     setBusy(true); setError('');
     try {
       const result = await requestPasswordReset(address);
-      setEmail(address); setStep('otp'); setOtp(''); setLocked(false); countdown.wait(result.resendAfterSeconds);
+      setEmail(address); setStep('otp'); setDigits(emptyCode()); setLocked(false); countdown.wait(result.resendAfterSeconds);
     } catch (err) {
       if (err instanceof ApiError && err.problem?.code === 'OTP_RESEND_WAIT' && err.retryAfter) {
         countdown.wait(err.retryAfter); setStep('otp');
@@ -222,8 +239,7 @@ function ForgotPasswordScreen() {
       <PrimaryButton disabled={busy} loading={busy} onPress={send}>Gửi mã OTP</PrimaryButton>
     </>}
     {step === 'otp' && <>
-      <Field label="Mã OTP gồm 6 chữ số" value={otp}
-        onChangeText={value => setOtp(value.replace(/\D/g, '').slice(0, 6))} code />
+      <OtpField digits={digits} onChange={setDigits} />
       <ErrorMessage value={error} />
       <PrimaryButton disabled={busy || otp.length !== 6 || (locked && countdown.seconds > 0)} loading={busy} onPress={verify}>
         Xác minh Gmail
@@ -241,6 +257,14 @@ function ForgotPasswordScreen() {
 }
 
 const styles = StyleSheet.create({
+  legacyCard: { backgroundColor: theme.colors.surface, borderWidth: 1,
+    borderColor: theme.colors.outlineVariant, borderRadius: 14, overflow: 'hidden' },
+  legacyRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  keyTile: { width: 36, height: 36, borderRadius: 10, alignItems: 'center',
+    justifyContent: 'center', backgroundColor: theme.colors.primaryContainer },
+  legacyCopy: { flex: 1, gap: 3 },
+  legacyTitle: { fontWeight: '600', color: theme.colors.onSurface },
+  legacyHint: { color: theme.colors.onSurfaceVariant },
   error: { color: '#A33226', fontSize: 13, lineHeight: 19 },
   recovery: { alignItems: 'center', gap: 2 },
   hint: { color: '#526159', fontSize: 12, lineHeight: 18, textAlign: 'center' },

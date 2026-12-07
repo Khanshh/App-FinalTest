@@ -1,12 +1,14 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Alert, Pressable, SectionList, StyleSheet, View } from 'react-native';
-import { Button, Icon, IconButton, Text } from 'react-native-paper';
+import { Icon, IconButton, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { MotionButton as Button } from '@/components/Motion';
 import { FeedbackState } from '@/components/FeedbackState';
 import { useSession } from '@/features/auth/SessionProvider';
 import { ApiError } from '@/lib/http';
+import { usePageLayout } from '@/theme/usePageLayout';
 import { spacing, theme } from '@/theme/theme';
 import { inboxKey, notificationsApi, unreadQuery, type InboxNotification } from '../api';
 
@@ -33,6 +35,7 @@ function timeLabel(value: string, today: Date) {
 }
 
 export function NotificationsScreen() {
+  const { column, gap } = usePageLayout();
   const client = useQueryClient();
   const { session } = useSession();
   const key = inboxKey(session?.userId);
@@ -98,7 +101,7 @@ export function NotificationsScreen() {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <View style={styles.header}>
+      <View style={[column, styles.header]}>
         <IconButton icon="arrow-left" size={18} containerColor={colors.surface} iconColor={colors.onSurface}
           accessibilityLabel="Quay lại" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
         <Text variant="titleMedium" accessibilityRole="header" style={styles.title}>Thông báo</Text>
@@ -120,13 +123,13 @@ export function NotificationsScreen() {
         ) : (
           <SectionList
             sections={sections} keyExtractor={item => item.id} stickySectionHeadersEnabled={false}
-            contentContainerStyle={styles.content}
+            contentContainerStyle={[column, styles.content]}
             renderSectionHeader={({ section }) => <Text style={styles.group}>{section.title}</Text>}
             renderItem={({ item }) => {
               const unread = item.readAt === null;
               const time = timeLabel(item.createdAt, today);
               return (
-                <View style={[styles.row, unread && styles.unreadRow]}>
+                <View style={[styles.row, { padding: gap }, unread && styles.unreadRow]}>
                 <Pressable accessibilityRole="button" disabled={!unread || mark.isPending || remove.isPending}
                   accessibilityLabel={`${item.title}, ${unread ? 'chưa đọc' : 'đã đọc'}, ${item.body}, ${time}`}
                   onPress={() => mark.mutate(item.id)} style={styles.notification}>
@@ -161,12 +164,12 @@ export function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, gap: 6, paddingBottom: 4 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: 4 },
   title: { flex: 1, color: colors.onSurface, fontSize: 18, fontWeight: '600' },
-  content: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: spacing.lg },
+  content: { flexGrow: 1, paddingBottom: spacing.lg },
   group: { color: '#9BA9A4', fontSize: 11, fontWeight: '600', letterSpacing: 1,
     marginVertical: 10 },
-  row: { flexDirection: 'row', gap: 10, padding: 12, marginBottom: 10, borderWidth: 1,
+  row: { flexDirection: 'row', gap: 10, marginBottom: 10, borderWidth: 1,
     borderRadius: 14, borderColor: colors.outlineVariant, alignItems: 'center' },
   notification: { flex: 1, flexDirection: 'row', gap: 10 },
   unreadRow: { backgroundColor: '#F3F5F4', borderColor: '#F3F5F4' },
