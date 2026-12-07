@@ -1,7 +1,7 @@
 """Add minimal venue records used by venue conversations.
 
 Revision ID: 0007_venues_chat
-Revises: 0006_merge_chat_media_legacy_auth
+Revises: 0006_merge_chat_media_auth
 """
 
 from alembic import op
@@ -10,7 +10,7 @@ from sqlalchemy.dialects import postgresql
 
 
 revision = "0007_venues_chat"
-down_revision = "0006_merge_chat_media_legacy_auth"
+down_revision = "0006_merge_chat_media_auth"
 branch_labels = None
 depends_on = None
 

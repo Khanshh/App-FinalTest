@@ -54,6 +54,7 @@ export function ChatScreen() {
   const client = useQueryClient();
   const [text, setText] = useState('');
   const [pendingImage, setPendingImage] = useState<{ uri: string; mediaAssetId: string } | null>(null);
+  const [previewMessages, setPreviewMessages] = useState<ChatMessage[]>(previewChatMessages);
   const [olderMessages, setOlderMessages] = useState<ChatMessage[]>([]);
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const readThrough = useRef(0);
@@ -71,6 +72,7 @@ export function ChatScreen() {
   useEffect(() => {
     setOlderMessages([]);
     setHasOlderMessages(false);
+    setPreviewMessages(previewChatMessages);
     readThrough.current = 0;
   }, [id]);
 
@@ -89,7 +91,7 @@ export function ChatScreen() {
     return undefined;
   }, [client, id, isPreview, session]);
 
-  const loadedMessages = history.data?.items ?? (isPreview ? previewChatMessages : []);
+  const loadedMessages = history.data?.items ?? (isPreview ? previewMessages : []);
   const messages = useMemo(() => mergeMessages(olderMessages, loadedMessages), [olderMessages, loadedMessages]);
   const previewUserId = isPreview ? 'preview-owner' : undefined;
   const currentUserId = session?.userId ?? previewUserId;
@@ -158,12 +160,27 @@ export function ChatScreen() {
   }, [history.data?.latestSequence, id, markRead, session?.accessToken]);
 
   useEffect(() => {
-    if (history.data) requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
-  }, [history.data?.latestSequence]);
+    if (messages.length) requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
+  }, [messages.length]);
 
   function sendText() {
     const value = text.trim();
-    if (!value || !session?.accessToken || !id || send.isPending) return;
+    if (!value || !id || send.isPending) return;
+    if (isPreview) {
+      setPreviewMessages(current => mergeMessages(current, [{
+        id: makeMessageId(),
+        sequence: current.reduce((latest, message) => Math.max(latest, message.sequence), 0) + 1,
+        type: 'TEXT',
+        sender: { id: 'preview-owner', displayName: 'Minh Anh', memberKind: 'OWNER' },
+        text: value,
+        attachments: [],
+        action: null,
+        createdAt: new Date().toISOString(),
+      }]));
+      setText('');
+      return;
+    }
+    if (!session?.accessToken) return;
     send.mutate({ type: 'TEXT', text: value, clientMessageId: makeMessageId() });
   }
 
@@ -288,7 +305,7 @@ export function ChatScreen() {
           />}
           <IconButton icon="send" size={19} iconColor="#FFFFFF" containerColor={colors.accent}
             accessibilityLabel={pendingImage ? 'Gửi ảnh' : 'Gửi tin nhắn'}
-            disabled={(!pendingImage && !text.trim()) || send.isPending || !session}
+            disabled={(!pendingImage && !text.trim()) || send.isPending || (!session && !isPreview)}
             onPress={pendingImage ? sendImage : sendText} />
         </View>
       </KeyboardAvoidingView>

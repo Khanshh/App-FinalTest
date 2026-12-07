@@ -64,7 +64,7 @@ function errorText(error: Error) {
 }
 
 export function CustomerInboxScreen() {
-  const { session } = useSession();
+  const { session, signInDevelopment } = useSession();
   const isPreview = __DEV__ && !session?.accessToken;
   const client = useQueryClient();
   const [filter, setFilter] = useState<InboxFilter>('all');
@@ -125,6 +125,11 @@ export function CustomerInboxScreen() {
     support.mutate();
   }
 
+  async function openOwnerInbox() {
+    if (__DEV__) await signInDevelopment('OWNER').catch(() => undefined);
+    router.push('/messages/owner');
+  }
+
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
       <View style={styles.header}>
@@ -144,7 +149,7 @@ export function CustomerInboxScreen() {
           containerColor={colors.surface}
           iconColor={colors.ink}
           accessibilityLabel="Xem hộp thư chủ sân"
-          onPress={() => router.push('/messages/owner')}
+          onPress={() => void openOwnerInbox()}
         />
       </View>
 

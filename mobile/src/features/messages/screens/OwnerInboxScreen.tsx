@@ -61,7 +61,7 @@ function errorText(error: Error) {
 }
 
 export function OwnerInboxScreen() {
-  const { session } = useSession();
+  const { session, signInDevelopment } = useSession();
   const isPreview = __DEV__ && !session?.accessToken;
   const [filter, setFilter] = useState<OwnerFilter>('all');
   const key = messageInboxKey(session?.userId ?? 'signed-out', 'owner');
@@ -102,6 +102,11 @@ export function OwnerInboxScreen() {
     if (inbox.hasNextPage && !inbox.isFetchingNextPage) void inbox.fetchNextPage();
   }
 
+  async function openCustomerInbox() {
+    if (__DEV__) await signInDevelopment('CUSTOMER').catch(() => undefined);
+    router.push('/messages');
+  }
+
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
       <View style={styles.header}>
@@ -112,7 +117,7 @@ export function OwnerInboxScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Xem hộp thư khách hàng"
-          onPress={() => router.push('/messages')}
+          onPress={() => void openCustomerInbox()}
           style={styles.headerIcon}
         >
           <Icon source="message-text-outline" size={19} color={colors.accent} />

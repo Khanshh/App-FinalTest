@@ -5,12 +5,13 @@ import { ActivityIndicator, Button, Text } from 'react-native-paper';
 import { Screen } from '@/components/Screen';
 import { ApiError } from '@/lib/http';
 import { queryClient } from '@/lib/queryClient';
-import { renewSession, revokeSession, type LoginSession } from './api';
+import { createDevelopmentSession, renewSession, revokeSession, type LoginSession } from './api';
 
 const key = 'shuttle.refreshToken';
 const Context = createContext<{
   session: LoginSession | null;
   signIn: (value: LoginSession) => Promise<void>;
+  signInDevelopment: (role: 'CUSTOMER' | 'OWNER') => Promise<void>;
   signOut: () => Promise<void>;
 } | null>(null);
 
@@ -35,14 +36,32 @@ export function SessionProvider({ children }: PropsWithChildren) {
     const run = async () => {
       try {
         const token = await SecureStore.getItemAsync(key);
-        const next = token ? await renewSession(token) : null;
+        let next = token ? await renewSession(token) : null;
+        if (!token && __DEV__) {
+          try {
+            next = await createDevelopmentSession('CUSTOMER');
+            await SecureStore.setItemAsync(key, next.refreshToken);
+          } catch {
+            // Keep the offline UI preview available when the local backend is stopped.
+          }
+        }
         if (generation.current === version) setSession(next);
       } catch (err) {
         if (generation.current !== version) return;
         if (err instanceof ApiError && err.status === 401) {
           await SecureStore.deleteItemAsync(key);
           queryClient.clear();
-          setSession(null);
+          if (__DEV__) {
+            try {
+              const next = await createDevelopmentSession('CUSTOMER');
+              await SecureStore.setItemAsync(key, next.refreshToken);
+              if (generation.current === version) setSession(next);
+            } catch {
+              if (generation.current === version) setSession(null);
+            }
+          } else {
+            setSession(null);
+          }
         } else {
           throw err;
         }
@@ -80,6 +99,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
     setSession(next);
   }
 
+  async function signInDevelopment(role: 'CUSTOMER' | 'OWNER') {
+    if (!__DEV__) throw new Error('Development sessions are only available in Expo development builds.');
+    await signIn(await createDevelopmentSession(role));
+  }
+
   async function signOut() {
     generation.current++;
     setLoading(true);
@@ -100,5 +124,5 @@ export function SessionProvider({ children }: PropsWithChildren) {
   if (loading) return <Screen><ActivityIndicator accessibilityLabel="Đang tải phiên" /></Screen>;
   if (error) return <Screen><Text>{error}</Text><Button onPress={restore}>Thử khôi phục phiên</Button>
     <Button onPress={signOut}>Thử đăng xuất</Button></Screen>;
-  return <Context.Provider value={{ session, signIn, signOut }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ session, signIn, signInDevelopment, signOut }}>{children}</Context.Provider>;
 }
