@@ -2,13 +2,13 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState, type ComponentProps, type PropsWithChildren } from 'react';
 import {
-  ImageBackground, KeyboardAvoidingView,
+  Image, KeyboardAvoidingView,
   Platform, ScrollView, StyleSheet, TextInput, View,
 } from 'react-native';
 import { Icon, IconButton, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { MotionButton as Button, Reveal } from '@/components/Motion';
+import { MotionButton as Button, Reveal, SlideUpSheet } from '@/components/Motion';
 import { usePageLayout } from '@/theme/usePageLayout';
 
 const forest = '#103E30';
@@ -30,28 +30,38 @@ export function PrimaryButton(props: ComponentProps<typeof Button>) {
 export function Welcome({ onLogin, onRegister, onGuest }: {
   onLogin: () => void; onRegister: () => void; onGuest: () => void;
 }) {
-  const { column, gutter } = usePageLayout();
-  const actions = [
-    { label: 'Đăng nhập', onPress: onLogin, color: green, textColor: '#FFFFFF' },
-    { label: 'Tạo tài khoản', onPress: onRegister, color: paper, textColor: forest },
-    { label: 'Tiếp tục với tư cách khách', onPress: onGuest, color: '#103E30EB', textColor: '#FFFFFF' },
-  ];
-  return <ImageBackground source={require('../../../assets/onboarding-hero.jpg')} resizeMode="cover" style={s.welcomePhoto}>
+  return <View style={s.welcome}>
     <Stack.Screen options={{ headerShown: false }} />
     <StatusBar style="light" />
-    <SafeAreaView style={s.welcomeShade}>
-      <ScrollView contentContainerStyle={[s.welcomeContent, { paddingVertical: gutter }]} bounces={false}>
-        <Reveal style={column}><Brand /></Reveal>
-        <View style={[column, s.welcomeActions]}>
-          {actions.map(({ label, onPress, color, textColor }, index) =>
-            <Reveal key={label} order={index + 1}>
-              <Button mode="contained" buttonColor={color} textColor={textColor} onPress={onPress}
-                style={s.button} contentStyle={s.welcomeTouch}>{label}</Button>
-            </Reveal>)}
+    <ScrollView contentContainerStyle={s.flexGrow} bounces={false}>
+      <SafeAreaView edges={{ top: 'maximum', left: 'additive', right: 'additive' }} style={s.welcomeHero}>
+        <View style={s.welcomeColumn}><Brand /></View>
+        <View style={s.artwork}>
+          <View style={s.artworkFrame}>
+            <Image accessible={false} resizeMode="contain" style={s.illustration}
+              source={require('../../../assets/onboarding-court.png')} />
+          </View>
         </View>
-      </ScrollView>
-    </SafeAreaView>
-  </ImageBackground>;
+      </SafeAreaView>
+      <SlideUpSheet>
+        <SafeAreaView edges={{ bottom: 'maximum', left: 'additive', right: 'additive' }} style={s.sheet}>
+          <View style={s.welcomeColumn}>
+            <View style={s.welcomeAccent} />
+            <Text accessibilityRole="header" style={s.welcomeTitle}>Sẵn sàng ra sân?</Text>
+            <Text style={s.welcomeSubtitle}>Đặt sân dễ dàng, tận hưởng từng trận cầu.</Text>
+            <View style={s.welcomeActions}>
+              <Button mode="contained" buttonColor="#17674F" textColor="white" onPress={onLogin}
+                style={s.welcomeButton} contentStyle={s.welcomeTouch} labelStyle={s.actionLabel}>Đăng nhập</Button>
+              <Button mode="outlined" textColor="#103C30" onPress={onRegister}
+                style={[s.welcomeButton, s.outline]} contentStyle={s.welcomeTouch} labelStyle={s.actionLabel}>Tạo tài khoản</Button>
+              <Button mode="text" textColor="#103C30" icon="arrow-right" onPress={onGuest}
+                style={s.welcomeButton} contentStyle={s.guestTouch} labelStyle={s.actionLabel}>Tiếp tục với tư cách khách</Button>
+            </View>
+          </View>
+        </SafeAreaView>
+      </SlideUpSheet>
+    </ScrollView>
+  </View>;
 }
 
 type PageProps = PropsWithChildren<{
@@ -148,9 +158,21 @@ const s = StyleSheet.create({
   segment: { width: 22, height: 4, borderRadius: 2, backgroundColor: '#DAE4DB' },
   done: { backgroundColor: green },
   button: { borderRadius: 14 }, touch: { minHeight: 50 },
-  welcomePhoto: { flex: 1, backgroundColor: forest },
-  welcomeShade: { flex: 1, backgroundColor: 'rgba(8, 28, 21, 0.30)' },
-  welcomeContent: { flexGrow: 1, justifyContent: 'space-between', gap: 32 },
-  welcomeActions: { gap: 12 },
-  welcomeTouch: { minHeight: 54 },
+  welcome: { flex: 1, backgroundColor: '#103C30' },
+  welcomeHero: { flexGrow: 1, paddingTop: 40, paddingBottom: 16 },
+  welcomeColumn: { width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: 24 },
+  artwork: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 },
+  artworkFrame: { width: '100%', maxWidth: 384, aspectRatio: 1200 / 896, borderRadius: 24, overflow: 'hidden' },
+  illustration: { width: '100%', height: '100%' },
+  sheet: { backgroundColor: '#F8F9F3', borderTopLeftRadius: 28, borderTopRightRadius: 28,
+    paddingTop: 32, paddingBottom: 24 },
+  welcomeAccent: { width: 32, height: 4, borderRadius: 2, backgroundColor: '#D5F478', marginBottom: 8 },
+  welcomeTitle: { fontSize: 32, lineHeight: 38, fontWeight: '700', letterSpacing: -0.3, color: '#103C30' },
+  welcomeSubtitle: { marginTop: 4, fontSize: 15, lineHeight: 22, color: '#3F4945' },
+  welcomeActions: { marginTop: 24, gap: 8 },
+  welcomeButton: { borderRadius: 12 },
+  outline: { borderColor: '#17674F' },
+  welcomeTouch: { minHeight: 52 },
+  guestTouch: { minHeight: 48, flexDirection: 'row-reverse' },
+  actionLabel: { fontSize: 15, lineHeight: 20, fontWeight: '600', letterSpacing: 0.1 },
 });
