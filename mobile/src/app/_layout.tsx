@@ -1,3 +1,4 @@
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
@@ -18,6 +19,13 @@ export default function RootLayout() {
 
 function Navigation() {
   const { session } = useSession();
+  const [fontsReady, fontError] = useFonts({
+    LucideMessages: require('../../assets/fonts/LucideMessages.ttf'),
+    BeVietnamRegular: require('../../assets/fonts/BeVietnamPro-Regular.ttf'),
+    BeVietnamMedium: require('../../assets/fonts/BeVietnamPro-Medium.ttf'),
+    BeVietnamSemiBold: require('../../assets/fonts/BeVietnamPro-SemiBold.ttf'),
+  });
+  if (!fontsReady && !fontError) return null;
   return (
     <>
       <StatusBar style="dark" />

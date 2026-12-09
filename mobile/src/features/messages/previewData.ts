@@ -49,7 +49,7 @@ export const previewConversation: Conversation = {
 };
 
 export const customerPreviewConversations: Conversation[] = [
-  previewConversation,
+  { ...previewConversation, id: 'preview-tan-binh' },
   {
     ...previewConversation,
     id: 'preview-phu-nhuan',
@@ -74,7 +74,7 @@ export const customerPreviewConversations: Conversation[] = [
       id: 'preview-support-message',
       sequence: 2,
       type: 'TEXT',
-      preview: 'Chúng tôi có thể giúp gì cho bạn?',
+      preview: 'Yêu cầu hoàn tiền đã được duyệt',
       createdAt: pastDate(5, 12),
     },
     unreadCount: 0,
@@ -175,3 +175,17 @@ export const previewChatMessages: ChatMessage[] = [
     createdAt: todayAt(17, 45),
   },
 ];
+
+export function getPreviewThread(id?: string) {
+  if (id === 'preview') return { conversation: previewConversation, messages: previewChatMessages, owner: true };
+  const customer = customerPreviewConversations.find(item => item.id === id);
+  const conversation = customer ?? ownerPreviewConversations.find(item => item.id === id);
+  const last = conversation?.lastMessage;
+  if (!conversation || !last) return undefined;
+  const displayName = customer ? conversation.venue?.name ?? 'Shuttle · Hỗ trợ' : conversation.otherParticipant!.displayName;
+  const message: ChatMessage = {
+    ...last, text: last.preview, attachments: [], action: null,
+    sender: { id: 'preview-peer', displayName, memberKind: customer ? 'OWNER' : 'CUSTOMER' },
+  };
+  return { conversation, messages: [message], owner: !customer };
+}
