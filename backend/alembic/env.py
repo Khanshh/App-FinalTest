@@ -7,6 +7,7 @@ from app.account import models as account_models  # noqa: F401 — register acco
 from app.core.config import get_settings
 from app.core.database import Base
 from app.identity import models  # noqa: F401 — register model metadata
+from app.venue import models as venue_models  # noqa: F401 — register venue metadata
 
 config = context.config
 if config.config_file_name:

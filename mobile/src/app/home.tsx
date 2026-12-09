@@ -13,7 +13,10 @@ export default function HomeRoute() {
   return (
     <HomeScreen>
       <Text>{session?.email}</Text>
-      <Button mode="contained" onPress={() => router.push('/account')}>
+      <Button mode="contained" onPress={() => router.push('/venues')}>
+        Tìm sân
+      </Button>
+      <Button mode="contained-tonal" onPress={() => router.push('/account')}>
         {t('account.title')}
       </Button>
       <Button mode="outlined" onPress={signOut}>

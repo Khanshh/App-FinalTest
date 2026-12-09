@@ -21,7 +21,21 @@ export default function OnboardingScreen() {
 
   if (screen === 'login') return <LoginScreen />;
   if (screen === 'otp' && email) return <OtpScreen key={email} email={email} until={Number(until) || 0} />;
-  if (screen === 'guest') return <HomeScreen><Button onPress={() => router.replace({ pathname: '/', params: { screen: 'login' } })}>Đăng nhập</Button></HomeScreen>;
+  if (screen === 'guest') {
+    return (
+      <HomeScreen>
+        <Button mode="contained" onPress={() => router.push('/venues')}>
+          Tìm sân
+        </Button>
+        <Button mode="contained-tonal" onPress={() => router.push('/account')}>
+          Tài khoản
+        </Button>
+        <Button onPress={() => router.replace({ pathname: '/', params: { screen: 'login' } })}>
+          Đăng nhập
+        </Button>
+      </HomeScreen>
+    );
+  }
 
   return (
     <ImageBackground

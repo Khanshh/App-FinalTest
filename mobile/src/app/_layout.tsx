@@ -39,16 +39,18 @@ function Navigation() {
         </Stack.Protected>
         <Stack.Protected guard={!!session}>
           <Stack.Screen name="home" options={{ title: 'Trang chủ' }} />
-          <Stack.Screen name="account/index" options={{ title: t('account.title') }} />
-          <Stack.Screen name="account/owner" options={{ title: t('account.roleOwner') }} />
-          <Stack.Screen name="account/owner-qr" options={{ title: t('qr.title') }} />
-          <Stack.Screen name="account/language" options={{ title: t('lang.title') }} />
-          <Stack.Screen name="account/profile" options={{ title: t('profile.title') }} />
-          <Stack.Screen name="account/create-promotion" options={{ title: t('promo.createTitle') }} />
-          <Stack.Screen name="account/owner-promotions" options={{ title: t('promo.listTitle') }} />
-          <Stack.Screen name="account/settings" options={{ title: t('settings.title') }} />
-          <Stack.Screen name="account/help" options={{ title: t('help.title') }} />
         </Stack.Protected>
+        <Stack.Screen name="account/index" options={{ title: t('account.title') }} />
+        <Stack.Screen name="account/owner" options={{ title: t('account.roleOwner') }} />
+        <Stack.Screen name="account/owner-qr" options={{ title: t('qr.title') }} />
+        <Stack.Screen name="account/language" options={{ title: t('lang.title') }} />
+        <Stack.Screen name="account/profile" options={{ title: t('profile.title') }} />
+        <Stack.Screen name="account/create-promotion" options={{ title: t('promo.createTitle') }} />
+        <Stack.Screen name="account/owner-promotions" options={{ title: t('promo.listTitle') }} />
+        <Stack.Screen name="account/settings" options={{ title: t('settings.title') }} />
+        <Stack.Screen name="account/help" options={{ title: t('help.title') }} />
+        <Stack.Screen name="venues/index" options={{ title: 'Tìm sân' }} />
+        <Stack.Screen name="venues/[id]" options={{ title: 'Chi tiết cơ sở' }} />
         <Stack.Screen name="+not-found" options={{ title: 'Không tìm thấy' }} />
       </Stack>
     </>
