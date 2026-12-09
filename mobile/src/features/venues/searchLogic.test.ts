@@ -38,6 +38,22 @@ describe('Venue searchLogic', () => {
     expect(results.map((v) => v.name)).toEqual(['Sân Cầu Lông Phú Nhuận', 'Tân Bình Arena']);
   });
 
+  it('matches short prefix at word boundaries and supports accent-insensitive Vietnamese', () => {
+    const byLetterA = filterAndSortVenues(DEMO_VENUES, {
+      ...DEFAULT_VENUE_FILTERS,
+      query: 'a',
+    });
+    expect(byLetterA.map((v) => v.name)).toContain('Tân Bình Arena');
+    expect(byLetterA.map((v) => v.name)).not.toContain('Thảo Điền Badminton Pro');
+
+    const noAccent = filterAndSortVenues(DEMO_VENUES, {
+      ...DEFAULT_VENUE_FILTERS,
+      query: 'tan binh',
+    });
+    expect(noAccent).toHaveLength(1);
+    expect(noAccent[0].name).toBe('Tân Bình Arena');
+  });
+
   it('sorts by distance and rating', () => {
     const byDistance = filterAndSortVenues(DEMO_VENUES, {
       ...DEFAULT_VENUE_FILTERS,

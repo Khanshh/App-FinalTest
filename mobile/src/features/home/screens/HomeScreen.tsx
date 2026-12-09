@@ -4,6 +4,7 @@ import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View } from '
 import { Icon } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BottomNav } from '@/components/BottomNav';
 import { Reveal, usePressScale } from '@/components/Motion';
 import { NotificationBell } from '@/features/notifications/NotificationBell';
 
@@ -98,25 +99,7 @@ export function HomeScreen({ children, onGuestLogin }: PropsWithChildren<{ onGue
         </> : <Text style={styles.empty}>Chưa có dữ liệu sân</Text>}
         {children}
       </ScrollView>
-      <View style={[column, styles.nav]}>
-        {tabs.map(([icon, label], index) => {
-          const target = index === 1 ? '/venues' : index === 4 ? '/account' : null;
-          return (
-            <Pressable
-              key={label}
-              style={styles.navItem}
-              accessibilityRole="button"
-              accessibilityLabel={`${label}${target || index === 0 ? '' : ', chưa khả dụng'}`}
-              onPress={() => {
-                if (target) router.push(target);
-              }}
-            >
-              <Icon source={icon} size={22} color={index === 0 ? green : muted} />
-              <Text style={[styles.navText, index === 0 && styles.navActive]}>{label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <BottomNav active="home" isGuest={Boolean(onGuestLogin)} />
     </SafeAreaView>
   );
 }

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   ActivityIndicator,
@@ -16,10 +16,13 @@ import {
   useTheme,
 } from 'react-native-paper';
 
+import { BottomNav } from '@/components/BottomNav';
 import { Screen } from '@/components/Screen';
+import { useSession } from '@/features/auth/SessionProvider';
 import { spacing } from '@/theme/theme';
 import { searchVenues } from '../api';
 import { countActiveFilters, formatVnd } from '../searchLogic';
+import { venueImageFor } from '../venueImages';
 import {
   AMENITY_OPTIONS,
   DEFAULT_VENUE_FILTERS,
@@ -73,6 +76,7 @@ function courtTypeLabel(type: CourtType): string {
 export function VenueSearchScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { session } = useSession();
 
   const [filters, setFilters] = useState<VenueSearchFilters>(DEFAULT_VENUE_FILTERS);
   const [draftFilters, setDraftFilters] = useState<VenueSearchFilters>(DEFAULT_VENUE_FILTERS);
@@ -80,18 +84,26 @@ export function VenueSearchScreen() {
 
   const [venues, setVenues] = useState<VenueSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [initialLoaded, setInitialLoaded] = useState(false);
   const [error, setError] = useState('');
+  const latestRequest = useRef(0);
 
   const loadVenues = useCallback(async (activeFilters: VenueSearchFilters) => {
+    const reqId = ++latestRequest.current;
     setLoading(true);
     setError('');
     try {
       const items = await searchVenues(activeFilters);
+      if (reqId !== latestRequest.current) return;
       setVenues(items);
     } catch {
+      if (reqId !== latestRequest.current) return;
       setError('Không thể tải danh sách sân. Vui lòng thử lại.');
     } finally {
-      setLoading(false);
+      if (reqId === latestRequest.current) {
+        setLoading(false);
+        setInitialLoaded(true);
+      }
     }
   }, []);
 
@@ -131,7 +143,11 @@ export function VenueSearchScreen() {
   }
 
   return (
-    <Screen>
+    <Screen safeTop footer={<BottomNav active="venues" isGuest={!session} />}>
+      <Text variant="headlineSmall" style={[styles.bold, { color: theme.colors.onBackground }]}>
+        Tìm sân
+      </Text>
+
       <View style={styles.searchRow}>
         <Searchbar
           placeholder="Tìm tên sân, cơ sở, địa chỉ..."
@@ -203,7 +219,7 @@ export function VenueSearchScreen() {
         ) : null}
       </View>
 
-      {loading ? (
+      {loading && !initialLoaded ? (
         <View style={styles.centerState}>
           <ActivityIndicator size="large" accessibilityLabel="Đang tải danh sách sân" />
           <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
@@ -253,37 +269,42 @@ export function VenueSearchScreen() {
               onPress={() => router.push({ pathname: '/venues/[id]', params: { id: venue.id } })}
             >
               <Card.Content style={styles.cardContent}>
-                <View style={styles.rowBetween}>
-                  <Text variant="titleMedium" style={[styles.bold, styles.flexOne]}>
-                    {venue.name}
-                  </Text>
-                  <View style={styles.ratingBadge}>
-                    <Icon source="star" size={14} color="#D97706" />
-                    <Text variant="labelMedium" style={styles.bold}>
-                      {venue.rating.toFixed(1)}
-                    </Text>
-                    <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                      ({venue.reviewCount})
+                <View style={styles.venueTopRow}>
+                  <Image source={venueImageFor(venue.id)} style={styles.thumb} />
+                  <View style={styles.flexOne}>
+                    <View style={styles.rowBetween}>
+                      <Text variant="titleMedium" style={[styles.bold, styles.flexOne]} numberOfLines={1}>
+                        {venue.name}
+                      </Text>
+                      <View style={styles.ratingBadge}>
+                        <Icon source="star" size={14} color="#D97706" />
+                        <Text variant="labelMedium" style={styles.bold}>
+                          {venue.rating.toFixed(1)}
+                        </Text>
+                        <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                          ({venue.reviewCount})
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.metaRow}>
+                      <Icon source="map-marker-outline" size={14} color={theme.colors.onSurfaceVariant} />
+                      <Text
+                        variant="bodySmall"
+                        numberOfLines={1}
+                        style={[styles.flexOne, { color: theme.colors.onSurfaceVariant }]}
+                      >
+                        {venue.address}
+                      </Text>
+                    </View>
+
+                    <Text variant="labelSmall" style={{ color: theme.colors.primary, marginTop: 2 }}>
+                      {venue.distanceKm.toFixed(1)} km · {courtTypeLabel(venue.courtType)}
                     </Text>
                   </View>
                 </View>
 
-                <View style={styles.metaRow}>
-                  <Icon source="map-marker-outline" size={15} color={theme.colors.onSurfaceVariant} />
-                  <Text
-                    variant="bodySmall"
-                    numberOfLines={1}
-                    style={[styles.flexOne, { color: theme.colors.onSurfaceVariant }]}
-                  >
-                    {venue.address}
-                  </Text>
-                  <Text variant="labelSmall" style={{ color: theme.colors.primary }}>
-                    {venue.distanceKm.toFixed(1)} km
-                  </Text>
-                </View>
-
                 <View style={styles.tagRow}>
-                  <Chip compact>{courtTypeLabel(venue.courtType)}</Chip>
                   <Chip
                     compact
                     style={{
@@ -477,6 +498,8 @@ const styles = StyleSheet.create({
   listGap: { gap: spacing.md },
   card: { borderRadius: 16 },
   cardContent: { gap: spacing.sm },
+  venueTopRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
+  thumb: { width: 68, height: 68, borderRadius: 14 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   ratingBadge: { flexDirection: 'row', alignItems: 'center', gap: 3 },

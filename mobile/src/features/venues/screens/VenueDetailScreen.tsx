@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Image, Linking, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import {
   ActivityIndicator,
@@ -16,6 +16,7 @@ import { Screen } from '@/components/Screen';
 import { spacing } from '@/theme/theme';
 import { fetchVenueDetail } from '../api';
 import { formatVnd } from '../searchLogic';
+import { venueImageFor } from '../venueImages';
 import type { VenueDetail } from '../types';
 
 export function VenueDetailScreen() {
@@ -79,6 +80,7 @@ export function VenueDetailScreen() {
         mode="outlined"
         style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
       >
+        <Image source={venueImageFor(venue.id)} style={styles.heroImage} resizeMode="cover" />
         <Card.Content style={styles.contentGap}>
           <View style={styles.rowBetween}>
             <Text variant="headlineSmall" style={[styles.bold, styles.flexOne]}>
@@ -172,7 +174,8 @@ export function VenueDetailScreen() {
 const styles = StyleSheet.create({
   centerState: { alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
   card: { borderRadius: 16, overflow: 'hidden' },
-  contentGap: { gap: spacing.sm },
+  heroImage: { width: '100%', height: 170 },
+  contentGap: { gap: spacing.sm, paddingTop: spacing.md },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },

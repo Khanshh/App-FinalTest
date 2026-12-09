@@ -113,13 +113,19 @@ export function OwnerQrScreen() {
       >
         <Card.Content style={styles.formGap}>
           <TextInput
-            mode="outlined"
+            mode="flat"
+            underlineColor="transparent"
+            activeUnderlineColor="transparent"
+            style={[styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
             label={t('qr.bankLabel')}
             value={bankName}
             onChangeText={setBankName}
           />
           <TextInput
-            mode="outlined"
+            mode="flat"
+            underlineColor="transparent"
+            activeUnderlineColor="transparent"
+            style={[styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
             label={t('qr.accountNumber')}
             value={accountNumber}
             onChangeText={setAccountNumber}
@@ -127,7 +133,10 @@ export function OwnerQrScreen() {
             placeholder="1901 2345 789 01"
           />
           <TextInput
-            mode="outlined"
+            mode="flat"
+            underlineColor="transparent"
+            activeUnderlineColor="transparent"
+            style={[styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
             label={t('qr.accountHolder')}
             value={accountHolder}
             onChangeText={(value) => setAccountHolder(value.toUpperCase())}
@@ -223,6 +232,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: 16 },
   bold: { fontWeight: '700' },
   formGap: { gap: spacing.sm },
+  softInput: { borderRadius: 12, borderTopLeftRadius: 12, borderTopRightRadius: 12, overflow: 'hidden' },
   qrSection: { alignItems: 'center', gap: spacing.md },
   qrHeader: { width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   qrFrame: {

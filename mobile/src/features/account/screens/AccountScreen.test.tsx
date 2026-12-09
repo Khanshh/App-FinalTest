@@ -56,7 +56,7 @@ describe('AccountScreen', () => {
       </PaperProvider>,
     );
 
-    expect(screen.getByText('Tài khoản')).toBeTruthy();
+    expect(screen.getAllByText('Tài khoản').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Đăng ký làm chủ sân')).toBeTruthy();
     expect(screen.getByText('Cài đặt ứng dụng')).toBeTruthy();
     expect(screen.getByText('Trợ giúp & hỗ trợ')).toBeTruthy();

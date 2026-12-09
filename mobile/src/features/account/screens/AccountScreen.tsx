@@ -15,6 +15,7 @@ import {
   useTheme,
 } from 'react-native-paper';
 
+import { BottomNav } from '@/components/BottomNav';
 import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
 import { spacing } from '@/theme/theme';
@@ -81,7 +82,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
   }
 
   return (
-    <Screen>
+    <Screen safeTop={!forcedRole} footer={!forcedRole ? <BottomNav active="account" isGuest={!session} /> : undefined}>
       <View style={styles.topHeader}>
         <Text variant="headlineSmall" style={[styles.bold, { color: theme.colors.onBackground }]}>
           {t('account.title')}

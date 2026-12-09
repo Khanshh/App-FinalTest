@@ -8,7 +8,12 @@ import { VenueSearchScreen } from './VenueSearchScreen';
 const mockPush = jest.fn();
 
 jest.mock('expo-router', () => ({
+  router: { replace: jest.fn(), push: jest.fn() },
   useRouter: () => ({ push: mockPush, back: jest.fn() }),
+}));
+
+jest.mock('@/features/auth/SessionProvider', () => ({
+  useSession: () => ({ session: null, signIn: jest.fn(), signOut: jest.fn() }),
 }));
 
 jest.mock('../api', () => ({

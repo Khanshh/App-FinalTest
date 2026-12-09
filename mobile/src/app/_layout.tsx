@@ -39,7 +39,7 @@ function Navigation() {
         <Stack.Screen name="(public)/index" options={{ headerShown: false }} />
         <Stack.Screen name="home" options={{ headerShown: false }} />
         <Stack.Screen name="notifications" options={{ headerShown: false }} />
-        <Stack.Screen name="account/index" options={{ title: t('account.title') }} />
+        <Stack.Screen name="account/index" options={{ headerShown: false }} />
         <Stack.Screen name="account/owner" options={{ title: t('account.roleOwner') }} />
         <Stack.Screen name="account/owner-qr" options={{ title: t('qr.title') }} />
         <Stack.Screen name="account/language" options={{ title: t('lang.title') }} />
@@ -48,7 +48,7 @@ function Navigation() {
         <Stack.Screen name="account/owner-promotions" options={{ title: t('promo.listTitle') }} />
         <Stack.Screen name="account/settings" options={{ title: t('settings.title') }} />
         <Stack.Screen name="account/help" options={{ title: t('help.title') }} />
-        <Stack.Screen name="venues/index" options={{ title: 'Tìm sân' }} />
+        <Stack.Screen name="venues/index" options={{ headerShown: false }} />
         <Stack.Screen name="venues/[id]" options={{ title: 'Chi tiết cơ sở' }} />
         <Stack.Screen name="+not-found" options={{ title: 'Không tìm thấy' }} />
       </Stack>

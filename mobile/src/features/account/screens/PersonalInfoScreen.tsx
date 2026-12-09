@@ -119,19 +119,24 @@ export function PersonalInfoScreen() {
       >
         <Card.Content style={styles.formGap}>
           <TextInput
-            mode="outlined"
+            mode="flat"
+            underlineColor="transparent"
+            activeUnderlineColor="transparent"
+            style={[styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
             label={t('profile.fullName')}
             value={fullName}
             onChangeText={setFullName}
           />
           <View style={styles.inlineRow}>
             <TextInput
-              mode="outlined"
+              mode="flat"
+              underlineColor="transparent"
+              activeUnderlineColor="transparent"
               label={t('profile.phone')}
               value={phone}
               onChangeText={setPhone}
               keyboardType="phone-pad"
-              style={styles.flexOne}
+              style={[styles.flexOne, styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
             />
             {profile.phoneVerified ? (
               <Chip compact style={{ backgroundColor: theme.colors.primaryContainer }}>
@@ -141,23 +146,31 @@ export function PersonalInfoScreen() {
           </View>
           <View style={styles.inlineRow}>
             <TextInput
-              mode="outlined"
+              mode="flat"
+              underlineColor="transparent"
+              activeUnderlineColor="transparent"
               label={t('profile.email')}
               value={profile.email}
               editable={false}
-              style={styles.flexOne}
+              style={[styles.flexOne, styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
             />
             <Chip compact>{t('profile.fixed')}</Chip>
           </View>
           <TextInput
-            mode="outlined"
+            mode="flat"
+            underlineColor="transparent"
+            activeUnderlineColor="transparent"
+            style={[styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
             label={t('profile.dob')}
             value={dateOfBirth}
             onChangeText={setDateOfBirth}
             placeholder="YYYY-MM-DD"
           />
           <TextInput
-            mode="outlined"
+            mode="flat"
+            underlineColor="transparent"
+            activeUnderlineColor="transparent"
+            style={[styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
             label={t('profile.area')}
             value={area}
             onChangeText={setArea}
@@ -204,6 +217,7 @@ const styles = StyleSheet.create({
   avatarMeta: { flex: 1, gap: 2 },
   sectionLabel: { marginTop: spacing.xs, letterSpacing: 0.6 },
   formGap: { gap: spacing.sm },
+  softInput: { borderRadius: 12, borderTopLeftRadius: 12, borderTopRightRadius: 12, overflow: 'hidden' },
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flexOne: { flex: 1 },
   noteBox: { padding: spacing.md, borderRadius: 12 },

@@ -1,5 +1,26 @@
 import type { PriceRangeKey, VenueSearchFilters, VenueSummary } from './types';
 
+export function normalizeVietnamese(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .trim();
+}
+
+function matchesQuery(text: string, normalizedQuery: string): boolean {
+  const norm = normalizeVietnamese(text);
+  if (!normalizedQuery) return true;
+  // Với từ khóa ngắn 1-2 ký tự (vd: "a"), chỉ khớp theo đầu từ để tránh dính chữ giữa địa chỉ
+  if (normalizedQuery.length <= 2) {
+    const words = norm.split(/[\s,.-]+/).filter(Boolean);
+    return words.some((word) => word.startsWith(normalizedQuery));
+  }
+  return norm.includes(normalizedQuery);
+}
+
 export function priceRangeToBounds(range: PriceRangeKey): { min?: number; max?: number } {
   if (range === 'UNDER_100K') return { max: 100_000 };
   if (range === '100K_150K') return { min: 100_000, max: 150_000 };
@@ -24,19 +45,20 @@ export function formatVnd(amount: string | number): string {
   return `${num.toLocaleString('vi-VN')}đ`;
 }
 
-function relevanceScore(venue: VenueSummary, query: string): number {
-  if (!query) return 0;
+function relevanceScore(venue: VenueSummary, normalizedQuery: string): number {
+  if (!normalizedQuery) return 0;
   let score = 0;
-  const name = venue.name.toLowerCase();
-  const addr = venue.address.toLowerCase();
-  const courtNames = (venue.courts ?? []).map((c) => c.name.toLowerCase());
+  const name = normalizeVietnamese(venue.name);
+  const addr = normalizeVietnamese(venue.address);
+  const courtNames = (venue.courts ?? []).map((c) => normalizeVietnamese(c.name));
 
-  if (name === query) score += 100;
-  else if (name.startsWith(query)) score += 70;
-  else if (name.includes(query)) score += 50;
+  if (name === normalizedQuery) score += 120;
+  else if (name.startsWith(normalizedQuery)) score += 90;
+  else if (name.split(/\s+/).some((w) => w.startsWith(normalizedQuery))) score += 70;
+  else if (name.includes(normalizedQuery)) score += 50;
 
-  if (courtNames.some((c) => c.includes(query))) score += 40;
-  if (addr.includes(query)) score += 30;
+  if (courtNames.some((c) => matchesQuery(c, normalizedQuery))) score += 45;
+  if (matchesQuery(addr, normalizedQuery)) score += 25;
   return score;
 }
 
@@ -44,18 +66,18 @@ export function filterAndSortVenues<T extends VenueSummary>(
   venues: T[],
   filters: VenueSearchFilters,
 ): T[] {
-  const query = filters.query.trim().toLowerCase();
+  const query = normalizeVietnamese(filters.query);
   const { min: minPrice, max: maxPrice } = priceRangeToBounds(filters.priceRange);
-  const reqAmenities = filters.amenities.map((a) => a.toLowerCase());
+  const reqAmenities = filters.amenities.map((a) => normalizeVietnamese(a));
 
   const matched = venues
     .filter((venue) => {
       const courtNames = (venue.courts ?? []).map((c) => c.name);
       if (query) {
         const textMatch =
-          venue.name.toLowerCase().includes(query) ||
-          venue.address.toLowerCase().includes(query) ||
-          courtNames.some((c) => c.toLowerCase().includes(query));
+          matchesQuery(venue.name, query) ||
+          matchesQuery(venue.address, query) ||
+          courtNames.some((c) => matchesQuery(c, query));
         if (!textMatch) return false;
       }
 
@@ -77,7 +99,7 @@ export function filterAndSortVenues<T extends VenueSummary>(
       }
 
       if (reqAmenities.length > 0) {
-        const venueAmenities = new Set(venue.amenities.map((a) => a.toLowerCase()));
+        const venueAmenities = new Set(venue.amenities.map((a) => normalizeVietnamese(a)));
         if (!reqAmenities.every((req) => venueAmenities.has(req))) return false;
       }
 
@@ -89,9 +111,7 @@ export function filterAndSortVenues<T extends VenueSummary>(
     })
     .map((venue) => {
       const matchedCourts = query
-        ? (venue.courts ?? [])
-            .map((c) => c.name)
-            .filter((name) => name.toLowerCase().includes(query))
+        ? (venue.courts ?? []).map((c) => c.name).filter((name) => matchesQuery(name, query))
         : [];
       return { ...venue, matchedCourtNames: matchedCourts };
     });
