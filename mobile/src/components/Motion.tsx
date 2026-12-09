@@ -46,6 +46,20 @@ export function MotionPage({ children }: PropsWithChildren) {
   }}>{children}</Animated.View>;
 }
 
+export function SlideUpSheet({ children }: PropsWithChildren) {
+  const [height, setHeight] = useState(0);
+  const { progress, enter } = useEntrance(460, 0);
+  const measured = height > 0;
+  useEffect(() => {
+    if (measured) return enter();
+  }, [enter, measured]);
+
+  return <Animated.View onLayout={event => setHeight(event.nativeEvent.layout.height)} style={{
+    opacity: measured ? 1 : 0,
+    transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }],
+  }}>{children}</Animated.View>;
+}
+
 export function Reveal({ children, order = 0, style }: PropsWithChildren<{
   order?: number; style?: StyleProp<ViewStyle>;
 }>) {
