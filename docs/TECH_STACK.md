@@ -12,18 +12,18 @@ Bộ công nghệ và hướng dẫn môi trường; phiên bản thực tế l�
 
 Lệnh cài đặt, môi trường Windows/Linux và test: [backend/README.md](../backend/README.md), [mobile/README.md](../mobile/README.md). Cấu trúc và schema xem [DATABASE.md](DATABASE.md). Cấu hình `.env.example` chỉ dùng local, không commit `.env`/token; database local và test tách biệt.
 
-Email OTP là hướng nghiệp vụ đã xác nhận; chưa chọn nhà cung cấp gửi email hoặc toàn bộ lifecycle. Thanh toán QR, push, chat và các tích hợp cần chọn theo yêu cầu được duyệt; không giả định có dịch vụ hay thư viện đã triển khai. Android JDK/SDK và Node theo Expo, không phụ thuộc phiên bản Python backend.
+Đăng ký và quên mật khẩu dùng OTP gửi đến Gmail qua SMTP Gmail hiện có; đăng nhập dùng mật khẩu hash bằng scrypt. Thanh toán QR, push, chat và các tích hợp khác cần chọn theo yêu cầu được duyệt. Android JDK/SDK và Node theo Expo, không phụ thuộc phiên bản Python backend.
 
 ## Phiên bản và công cụ đang có trong source
 
 | Thành phần | Nguồn kiểm tra | Trạng thái |
 |---|---|---|
 | Python | `backend/pyproject.toml`, `backend/uv.lock` | 3.12; `uv sync --locked` cài dependency theo lockfile. |
-| FastAPI, SQLAlchemy, Alembic, psycopg | `backend/pyproject.toml`, `backend/uv.lock` | Có foundation, model Identity và hai revision; không suy ra API nghiệp vụ đã hoàn thành. |
+| FastAPI, SQLAlchemy, Alembic, psycopg | `backend/pyproject.toml`, `backend/uv.lock` | Có Identity, phiên, OTP đăng ký/khôi phục, Notifications và migration đến `0005`; các API đặt sân chưa có. |
 | PostgreSQL, pgAdmin | `infra/compose.yml` | Image PostgreSQL 17.6; pgAdmin là profile `tools`, DB test là profile `test`. Volume riêng; không reset để đồng bộ. |
 | Node/npm | `mobile/.nvmrc`, `mobile/package.json`, `mobile/package-lock.json` | README dùng Node 22.22.1; `npm ci` theo lockfile. |
 | Expo, React Native, Router, Paper | `mobile/package.json`, lockfile | Expo SDK 58, React Native 0.88.1 theo source; không nâng riêng từng gói khỏi bộ Expo. |
-| HTTP/cache mobile | `mobile/src/lib/` | Axios và TanStack Query; chưa có xác thực/refresh tự động hay API nghiệp vụ. |
+| HTTP/cache mobile | `mobile/src/lib/`, `mobile/src/features/auth/` | Axios, TanStack Query và SessionProvider khôi phục phiên; chưa có API nghiệp vụ đặt sân. |
 
 Các thư viện hoặc phiên bản nêu trong phần lịch sử phía dưới chỉ là lựa chọn/đề xuất cũ; **không mặc định đã cài**, đặc biệt bcrypt, thư viện JWT, email, QR hoặc push. Xem lockfile và code trước khi dùng; bổ sung dependency chỉ khi được review.
 

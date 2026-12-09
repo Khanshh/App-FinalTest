@@ -1,1 +1,2 @@
 process.env.EXPO_PUBLIC_API_URL = 'http://10.0.2.2:8080/api/v1';
+jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);

@@ -1,5 +1,7 @@
 # ARCHITECTURE — Ứng dụng Android đặt sân cầu lông
 
+> Phần kiến trúc bên dưới là tài liệu lịch sử trước khi backend chuyển sang Python/FastAPI. Source hiện dùng FastAPI, SQLAlchemy, PostgreSQL và Alembic. Identity hiện đăng ký Gmail/mật khẩu với OTP email, đăng nhập bằng mật khẩu và đặt lại mật khẩu sau OTP; xem [API_SPEC.md](API_SPEC.md) và [TECH_STACK.md](TECH_STACK.md). Không áp dụng các mô tả Spring Boot hoặc đăng nhập OTP bên dưới như kiến trúc hiện hành.
+
 - **Phiên bản:** 1.0
 - **Ngày cập nhật:** 02/11/2026
 - **Trạng thái:** Thiết kế đã được người dùng phê duyệt và yêu cầu lưu tài liệu.

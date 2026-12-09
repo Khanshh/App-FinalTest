@@ -2,10 +2,12 @@
 
 **Trạng thái:** Kế hoạch cũ theo 14 bảng/48 endpoint và ước lượng cũ không áp dụng tự động cho phạm vi pen.dev. Không coi task DONE chỉ vì có file hoặc UI fixture; cần review, kiểm thử và tích hợp thật.
 
+**Identity đang triển khai:** đăng ký Gmail/mật khẩu với OTP email, đăng nhập bằng mật khẩu và quên mật khẩu bằng OTP. Luồng OTP đăng nhập cũ đã bị thay thế; tài khoản cũ đặt mật khẩu qua khôi phục. Migration `0005_password_auth` bảo toàn user cũ. Kiểm thử PostgreSQL riêng và Android thật vẫn là cổng nghiệm thu.
+
 ## Hiện trạng workspace
 
 - Mobile có Expo base và home mẫu. Backend có FastAPI base, health/readiness và Alembic.
-- Revision `0002_identity_foundation` và model năm bảng Identity đã được tạo trong workspace; chưa có API/logic OTP, booking hoặc notifications. Tình trạng chia sẻ/merge phụ thuộc Git; không mặc định đã có trên máy thành viên khác.
+- Source có Identity/OTP/phiên, Notifications và migration đến `0005_password_auth`; Notifications API vẫn chờ gắn người dùng đã xác thực. Chưa có booking hoặc thanh toán. Tình trạng tích hợp trên máy thành viên khác phụ thuộc Git và migration.
 - Database test và local tách biệt. Chi tiết schema hiện hành và dự kiến: [DATABASE.md](DATABASE.md).
 
 ## Thứ tự đề xuất
@@ -16,15 +18,15 @@
 4. Tích hợp mobile với API thật theo từng luồng; kiểm tra race, quyền, retry, thay tài khoản, test PostgreSQL riêng và Android development build.
 5. Đánh giá phạm vi còn lại, dữ liệu demo, APK và nghiệm thu trên máy khác; không coi kế hoạch cũ là cam kết thời gian cho phạm vi mới.
 
-Các điểm còn mở: OTP/phiên; khung thời gian/giữ chỗ/hủy; thanh toán/hoàn tiền; ưu đãi, chat, đánh giá và thông báo/push. Quy trình migration: [DATABASE.md](DATABASE.md); Git: [GIT.md](GIT.md).
+Các điểm còn mở: xác minh tích hợp Identity trên PostgreSQL/Android thật, các phần phiên ngoài luồng hiện có; khung thời gian/giữ chỗ/hủy; thanh toán/hoàn tiền; ưu đãi, chat, đánh giá và thông báo/push. Quy trình migration: [DATABASE.md](DATABASE.md); Git: [GIT.md](GIT.md).
 
 ## Bàn giao theo trạng thái thực tế
 
 | Nhóm | Đã có trong repository | Cần làm/kiểm chứng tiếp |
 |---|---|---|
-| Mobile foundation | Expo Router, Home mẫu, Paper, HTTP client, query và test cơ sở. | Kiểm tra trên máy/emulator nhóm; chưa có feature auth/booking và tích hợp API nghiệp vụ. |
+| Mobile foundation | Expo Router, Home mẫu, đăng ký/đăng nhập/quên mật khẩu, Paper, HTTP client, query và test cơ sở. | Kiểm tra các luồng Identity trên emulator; chưa có booking và API nghiệp vụ sân. |
 | Backend foundation | FastAPI, hai health endpoint, settings, SQLAlchemy/Alembic và test cơ sở. | Review/kiểm tra trên máy thành viên; không xem health là hoàn thành API nghiệp vụ. |
-| Identity schema | Model và migration `0002` cho năm bảng; `0001` là revision cha. | Review/test PostgreSQL riêng; thiết kế và xây OTP, session, role enforcement theo hợp đồng đã duyệt. |
+| Identity schema | Model và migration đến `0005` cho Gmail/mật khẩu, OTP đăng ký/khôi phục và phiên. | Review/test PostgreSQL riêng, Gmail SMTP thật và role enforcement nghiệp vụ. |
 | Feature kinh doanh | Tài liệu màn hình và các đề xuất schema. | Xác nhận nghiệp vụ/API/schema theo từng module trước khi phát triển; chưa có booking, payment hay owner APIs. |
 
 ### Cách giao và nghiệm thu task

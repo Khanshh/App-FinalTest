@@ -1,12 +1,12 @@
-# Shuttle backend foundation
+# Shuttle backend
 
-Khung FastAPI modular monolith. Đã có migration Identity cho `users`, `roles`, `user_roles`, `auth_sessions`, `otp_challenges` và seed mã role. **Chưa có** API/logic đăng nhập OTP, thanh toán hay nghiệp vụ khác; có bảng không đồng nghĩa chức năng đã hoàn thành. Các quy tắc sản phẩm đang được thống nhất lại trong `../docs/`.
+Nhánh `login-noti` hỗ trợ đăng ký Gmail/mật khẩu với OTP qua email, đăng nhập Gmail/mật khẩu, quên mật khẩu bằng OTP, khôi phục phiên và đăng xuất. Tài khoản cũ chưa có mật khẩu dùng luồng quên mật khẩu để đặt mật khẩu lần đầu. Sau khi clone, chuyển sang nhánh `login-noti` và làm theo mục 1 và 2 để chạy thử.
 
 ## Yêu cầu
 
 - Python 3.12 (đã kiểm tra trên Linux với 3.12.13); [uv](https://docs.astral.sh/uv/getting-started/installation/).
 - Docker Engine/Desktop với Docker Compose. PostgreSQL `17.6` được khóa trong `../infra/compose.yml`.
-- Windows: PowerShell; Linux: shell. Chọn một môi trường Windows **hoặc** WSL cho backend, không chia sẻ `.venv` giữa chúng. Windows chưa được kiểm chứng trong lần thiết lập này.
+- Để chạy giao diện, cài Node.js **22.22.1**, JDK 17 và Android Studio với Android SDK, Platform-Tools và một máy ảo (AVD). Đặt `ANDROID_HOME` theo vị trí SDK trên máy và thêm thư mục `platform-tools` vào `PATH`. Trên Windows, chạy backend và Expo trong PowerShell để máy ảo truy cập đúng host.
 - Dependency Python được khóa trong `uv.lock`; dùng `uv sync --locked` để không vô tình thay đổi lockfile. Ruff là formatter/linter (`uv run ruff check .`, `uv run ruff format --check .`).
 
 Các lệnh dưới đây chạy từ thư mục repository, trừ khi ghi rõ chuyển vào `backend/`. Các mật khẩu trong Compose và `.env.example` chỉ là ví dụ **local**, không dùng cho production. PostgreSQL chỉ bind localhost; không đặt secret thật trong Git. Volume local và test độc lập, không tự xóa volume khi dừng container.
@@ -25,9 +25,17 @@ Copy-Item .env.example .env
 ```
 
 ```sh
-# Linux / WSL
+# macOS / Linux / WSL
 cp .env.example .env
 ```
+
+Để gửi OTP thật, điền ba biến sau vào `.env` **ở gốc**, thêm dòng nếu mẫu đang thiếu. Giữ file này trên máy.
+
+| Biến | Giá trị |
+|---|---|
+| `OTP_SMTP_USER` | Địa chỉ Gmail dùng để gửi thư. |
+| `OTP_SMTP_PASSWORD` | Mật khẩu ứng dụng 16 ký tự do Google cấp cho Gmail gửi thư sau khi bật xác minh 2 bước. Dán liền, bỏ khoảng trắng. |
+| `OTP_HMAC_KEY` | Khóa riêng cho backend. Chạy `uv run --no-project --python 3.12 python -c "import secrets; print(secrets.token_urlsafe(32))"` một lần, rồi dán kết quả vào biến này. |
 
 Mặc định `POSTGRES_PORT=55432`; máy bị chiếm cổng có thể đặt `55434` trong `.env` và dùng cùng giá trị cho backend lẫn Compose. `POSTGRES_HOST` là địa chỉ backend dùng từ host, thường `127.0.0.1`; Compose chỉ publish PostgreSQL trên localhost. Database, user, mật khẩu, cổng test và tài khoản/cổng pgAdmin đều cấu hình trong `.env`. Mật khẩu ví dụ dễ nhớ **chỉ cho local**, không dùng cho production; không commit `.env`. Đặt giá trị có `$`, `#`, khoảng trắng hoặc ký tự đặc biệt trong dấu nháy đơn theo cú pháp dotenv; dùng `\'` cho dấu nháy đơn bên trong. Ví dụ: `POSTGRES_PASSWORD='local$pass#1'`. Không tự thêm URL encoding vào mật khẩu.
 
@@ -45,9 +53,10 @@ docker compose --env-file .env -f infra/compose.yml up -d --wait postgres
 
 Kiểm tra `docker compose --env-file .env -f infra/compose.yml ps`. Nếu port đã được dùng, đổi `POSTGRES_PORT` trong `.env` rồi chạy lại lệnh trên; không cần đổi cấu hình backend riêng. Container có thể được tạo lại nhưng volume được giữ.
 
-Trong `backend/`:
+Tiếp tục trong cùng terminal và giữ backend chạy khi thử trên Android:
 
 ```sh
+cd backend
 uv sync --locked
 uv run alembic heads
 uv run alembic upgrade head
@@ -55,6 +64,21 @@ uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8080
 ```
 
 Nếu Python 3.12 chưa có, dùng `uv python install 3.12`. Trước `upgrade`, kiểm tra host, port và tên DB trong `.env` trỏ tới database bạn muốn nâng cấp. API health: http://127.0.0.1:8080/api/v1/health/ready; Swagger local: http://127.0.0.1:8080/docs. Windows/WSL có thể có hai Docker daemon/volume khác nhau; cùng tên database không chứng minh cùng dữ liệu. Không tự chuyển dữ liệu hay xóa volume cũ.
+
+### Chạy giao diện đăng nhập trên Android
+
+1. Mở máy ảo trong Android Studio → **Device Manager**. Chờ đến màn hình chính và kiểm tra `adb devices` hiển thị trạng thái `device`. Nếu thấy `offline`, chọn **Cold Boot** cho AVD rồi kiểm tra lại.
+2. Mở terminal thứ hai ở thư mục gốc, chạy `cd mobile`. Nếu chưa có `.env`, dùng `Copy-Item .env.example .env` (PowerShell) hoặc `cp .env.example .env` (macOS/Linux). Giữ `EXPO_PUBLIC_API_URL=http://10.0.2.2:8080/api/v1` để máy ảo gọi backend trên máy tính.
+3. Lần đầu trên mỗi máy, chạy hai lệnh sau trong `mobile/` để cài dependencies, build và mở app:
+
+```sh
+npm ci
+npx expo run:android --port 8082
+```
+
+Các lần sau, khi development build đã cài trên máy ảo, chạy `npx expo start --dev-client --localhost --android --port 8082`. Khi thay đổi thư viện native, chạy lại lệnh build.
+
+**Kiểm tra nhanh:** chọn **Tạo tài khoản**, nhập Gmail và mật khẩu tối thiểu 8 ký tự, nhận OTP 6 số rồi xác minh. Đăng xuất và đăng nhập lại bằng Gmail/mật khẩu. Chọn **Quên mật khẩu?** để nhận OTP, xác minh rồi đặt mật khẩu mới; tài khoản từ luồng cũ cũng đi qua bước này. Cần chạy migration `0005` trước khi thử.
 
 ### Thay tên hoặc mật khẩu PostgreSQL an toàn
 
@@ -94,7 +118,7 @@ Remove-Item Env:RUN_POSTGRES_TESTS
 ```
 
 ```sh
-# Linux / WSL
+# macOS / Linux / WSL
 RUN_POSTGRES_TESTS=1 uv run pytest -q
 ```
 

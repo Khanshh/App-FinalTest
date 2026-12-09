@@ -1,441 +1,271 @@
-import Feather from '@expo/vector-icons/Feather';
-import { useEffect, useRef, useState, type PropsWithChildren } from 'react';
-import { ApiError } from '@/lib/http';
-import { requestCode, verifyCode } from './api';
-import { useSession } from './SessionProvider';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Icon, Text, TouchableRipple } from 'react-native-paper';
+
+import { MotionButton as Button } from '@/components/Motion';
 import { HomeScreen } from '@/features/home/screens/HomeScreen';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { ApiError } from '@/lib/http';
+import { theme } from '@/theme/theme';
 import {
-  ImageBackground, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView,
-  StyleSheet, TextInput, useWindowDimensions, View,
-} from 'react-native';
-import { Button, Text } from 'react-native-paper';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+  completePasswordReset, login, requestPasswordReset, requestRegistration,
+  verifyPasswordReset, verifyRegistration,
+} from './api';
+import { AuthPage, Field, Welcome, PrimaryButton } from './AuthUI';
+import { emptyCode, OtpField } from './OtpField';
+import { useSession } from './SessionProvider';
 
-export default function OnboardingScreen() {
-  const { screen, email = '', until } = useLocalSearchParams<{ screen?: string; email?: string; until?: string }>();
-  const insets = useSafeAreaInsets();
-  const { height, width } = useWindowDimensions();
-  const titleSize = Math.min(42, (width - 64) / 7.8);
+const gmail = /^[a-z0-9]+(\.[a-z0-9]+)*(\+[a-z0-9._-]+)?@gmail\.com$/;
 
+function normalizeEmail(value: string) {
+  return value.trim().toLowerCase();
+}
+
+function errorText(error: unknown) {
+  const message = error instanceof Error ? error.message : 'Vui lòng thử lại.';
+  return error instanceof ApiError && error.retryAfter
+    ? `${message} Thử lại sau ${error.retryAfter} giây.` : message;
+}
+
+function useCountdown() {
+  const [deadline, setDeadline] = useState(0);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (deadline <= now) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [deadline, now]);
+  return {
+    seconds: Math.max(0, Math.ceil((deadline - now) / 1000)),
+    wait(seconds: number) { setNow(Date.now()); setDeadline(Date.now() + seconds * 1000); },
+  };
+}
+
+export default function LoginFlow() {
+  const { screen } = useLocalSearchParams<{ screen?: string }>();
+  const { session } = useSession();
+  if (session) return <Redirect href="/home" />;
   if (screen === 'login') return <LoginScreen />;
-  if (screen === 'otp' && email) return <OtpScreen key={email} email={email} until={Number(until) || 0} />;
+  if (screen === 'register') return <RegisterScreen />;
+  if (screen === 'forgot') return <ForgotPasswordScreen />;
   if (screen === 'guest') {
-    return (
-      <HomeScreen>
-        <Button mode="contained" onPress={() => router.push('/venues')}>
-          Tìm sân
-        </Button>
-        <Button mode="contained-tonal" onPress={() => router.push('/account')}>
-          Tài khoản
-        </Button>
-        <Button onPress={() => router.replace({ pathname: '/', params: { screen: 'login' } })}>
-          Đăng nhập
-        </Button>
-      </HomeScreen>
-    );
+    return <HomeScreen onGuestLogin={() => go('login')} />;
   }
+  return <Welcome onLogin={() => go('login')} onRegister={() => go('register')} onGuest={() => go('guest')} />;
+}
 
-  return (
-    <ImageBackground
-      source={require('../../../assets/onboarding-hero.jpg')}
-      resizeMode="cover"
-      style={styles.screen}
-    >
-      <Stack.Screen options={{ headerShown: false }} />
-      <StatusBar style="light" />
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scrim]} />
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.layout,
-          {
-            paddingTop: Math.max(insets.top + 16, 76),
-            paddingBottom: Math.max(insets.bottom + 24, height * 0.15),
-            paddingLeft: Math.max(insets.left, 32),
-            paddingRight: Math.max(insets.right, 32),
-          },
-        ]}
-      >
-        <View style={styles.brand}>
-          <View style={styles.mark}>
-            <Feather name="feather" size={16} color="#0C1311" />
-          </View>
-          <Text style={styles.wordmark}>SHUTTLE</Text>
-        </View>
+function go(screen: 'login' | 'register' | 'forgot' | 'guest') {
+  router.replace({ pathname: '/', params: { screen } });
+}
 
-        <View style={styles.spacer} />
-
-        <View style={styles.content}>
-          <View style={styles.badge}>
-            <View style={styles.dot} />
-            <Text style={styles.badgeText}>240+ sân tại TP.HCM</Text>
-          </View>
-          <Text
-            accessibilityRole="header"
-            style={[styles.title, { fontSize: titleSize, lineHeight: titleSize + 3 }]}
-          >
-            Chơi cầu lông,{'\n'}không chờ đợi.
-          </Text>
-          <Text style={styles.description}>
-            Xem lịch trống, đặt sân theo giờ và quản lý lịch đặt ngay trong ứng dụng.
-          </Text>
-          <Button
-            onPress={() => router.push({ pathname: '/', params: { screen: 'login' } })}
-            mode="contained"
-            buttonColor="#FFFFFF"
-            textColor="#0C1311"
-            icon={({ color }) => <Feather name="arrow-right" size={17} color={color} />}
-            contentStyle={styles.buttonContent}
-            labelStyle={styles.buttonLabel}
-            style={styles.button}
-          >
-            Bắt đầu ngay
-          </Button>
-        </View>
-      </ScrollView>
-    </ImageBackground>
-  );
+function ErrorMessage({ value }: { value: string }) {
+  return value ? <Text accessibilityRole="alert" style={styles.error}>{value}</Text> : null;
 }
 
 function LoginScreen() {
+  const { signIn } = useSession();
   const [email, setEmail] = useState('');
-  const [emailError, setEmailError] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const sending = useRef(false);
 
-  async function openOtp() {
-    if (sending.current) return;
-    const address = email.trim().toLowerCase();
-    if (!/^[a-z0-9]+(\.[a-z0-9]+)*(\+[a-z0-9._-]+)?@gmail\.com$/.test(address)) {
-      setEmailError('Vui lòng nhập địa chỉ @gmail.com hợp lệ.');
+  async function submit() {
+    const address = normalizeEmail(email);
+    if (!gmail.test(address) || !password) {
+      setError('Nhập Gmail và mật khẩu hợp lệ.');
       return;
     }
-    Keyboard.dismiss();
-    sending.current = true;
-    setBusy(true);
-    setEmailError('');
+    setBusy(true); setError('');
     try {
-      let wait: number;
-      try {
-        wait = (await requestCode(address)).resendAfterSeconds;
-      } catch (err) {
-        if (!(err instanceof ApiError && err.problem?.code === 'OTP_RESEND_WAIT' && err.retryAfter)) throw err;
-        wait = err.retryAfter;
-      }
-      router.push({ pathname: '/', params: { screen: 'otp', email: address, until: String(Date.now() + wait * 1000) } });
-    } catch (err) {
-      setEmailError(errorMessage(err));
-    } finally {
-      sending.current = false;
-      setBusy(false);
-    }
+      await signIn(await login(address, password));
+    } catch (err) { setError(errorText(err)); }
+    finally { setBusy(false); }
   }
 
-  return (
-    <AuthScreen
-      backLabel="Quay lại màn chào"
-      onBack={() => {
-        if (busy) return;
-        if (router.canGoBack()) router.back();
-        else router.replace('/');
-      }}
-    >
-      <View style={styles.loginGroup}>
-        <Text accessibilityRole="header" style={styles.loginTitle}>Đăng nhập bằng email</Text>
-        <Text style={styles.loginDescription}>
-          Nhập địa chỉ Gmail để nhận mã xác thực.
-        </Text>
-      </View>
-
-      <View style={styles.loginGroup}>
-        <Text style={styles.emailLabel}>Email</Text>
-        <TextInput
-          accessibilityLabel="Email"
-          value={email}
-          editable={!busy}
-          onChangeText={(value) => { setEmail(value); setEmailError(''); }}
-          onSubmitEditing={openOtp}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="email"
-          textContentType="emailAddress"
-          returnKeyType="done"
-          selectionColor="#0E7A5A"
-          style={styles.emailInput}
-        />
-        {!!emailError && (
-          <Text accessibilityRole="alert" style={styles.inputError}>{emailError}</Text>
-        )}
-      </View>
-
-      <Button
-        onPress={openOtp}
-        disabled={busy}
-        loading={busy}
-        mode="contained"
-        buttonColor="#0E7A5A"
-        textColor="#FFFFFF"
-        icon={({ color }) => <Feather name="arrow-right" size={17} color={color} />}
-        contentStyle={styles.buttonContent}
-        labelStyle={styles.buttonLabel}
-        style={styles.loginButton}
-      >
-        Nhận mã xác thực
-      </Button>
-
-      <Pressable accessibilityRole="button" disabled={busy} onPress={() => router.push({ pathname: '/', params: { screen: 'guest' } })} style={styles.guestRow}>
-        <View style={styles.guestIcon}>
-          <Feather name="user" size={18} color="#6D7A75" />
-        </View>
-        <View style={styles.guestText}>
-          <Text style={styles.guestTitle}>Dùng thử với tư cách khách</Text>
-          <Text style={styles.guestDescription}>Xem sân & bảng giá, cần đăng nhập khi đặt</Text>
-        </View>
-        <Feather name="chevron-right" size={16} color="#9DA9A4" />
-      </Pressable>
-
-      <View style={styles.flex} />
-      <Text style={styles.terms}>
-        Bằng việc tiếp tục, bạn đồng ý với Điều khoản sử dụng và Chính sách bảo mật của Shuttle.
-      </Text>
-    </AuthScreen>
-  );
+  return <AuthPage title="Đăng nhập" subtitle="Nhập Gmail và mật khẩu của bạn." onBack={() => router.replace('/')} backLabel="Quay lại màn chào">
+    <Field label="Gmail" value={email} onChangeText={setEmail} email />
+    <Field label="Mật khẩu" value={password} onChangeText={setPassword} secure />
+    <ErrorMessage value={error} />
+    <PrimaryButton disabled={busy} loading={busy} onPress={submit}>Đăng nhập</PrimaryButton>
+    <View style={styles.recovery}>
+      <Button compact onPress={() => go('forgot')}>Quên mật khẩu?</Button>
+      <Text style={styles.hint}>Tài khoản OTP cũ cũng đặt mật khẩu tại đây.</Text>
+    </View>
+    <Button mode="outlined" onPress={() => go('register')}>Tạo tài khoản mới</Button>
+  </AuthPage>;
 }
 
-function errorMessage(err: unknown) {
-  const message = err instanceof Error ? err.message : 'Vui lòng thử lại.';
-  return err instanceof ApiError && err.retryAfter ? message + ' Thử lại sau ' + err.retryAfter + ' giây.' : message;
-}
-
-function OtpScreen({ email, until }: { email: string; until: number }) {
+function RegisterScreen() {
   const { signIn } = useSession();
-  const [code, setCode] = useState('');
-  const [focused, setFocused] = useState(false);
-  const [deadline, setDeadline] = useState(until);
-  const [now, setNow] = useState(Date.now);
-  const [lockedUntil, setLockedUntil] = useState(0);
-  const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
-  const [action, setAction] = useState<'verify' | 'resend' | null>(null);
-  const pending = useRef(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [digits, setDigits] = useState(emptyCode);
+  const otp = digits.join('');
+  const [step, setStep] = useState<'details' | 'otp'>('details');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [locked, setLocked] = useState(false);
+  const countdown = useCountdown();
 
-  useEffect(() => {
-    if (Date.now() >= deadline) return;
-    const timer = setInterval(() => {
-      setNow(Date.now());
-      if (Date.now() >= deadline) clearInterval(timer);
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [deadline]);
-
-  async function submit(type: 'verify' | 'resend') {
-    if (pending.current) return;
-    pending.current = true;
-    setAction(type);
-    setError('');
-    try {
-      if (type === 'verify') {
-        await signIn(await verifyCode(email, code));
-      } else {
-        const result = await requestCode(email);
-        setNow(Date.now());
-        setDeadline(Date.now() + result.resendAfterSeconds * 1000);
-        setCode('');
-      }
-    } catch (err) {
-      setError(errorMessage(err));
-      if (err instanceof ApiError && err.retryAfter) {
-        const end = Date.now() + err.retryAfter * 1000;
-        setNow(Date.now());
-        setDeadline(end);
-        if (err.problem?.code === 'OTP_LOCKED') setLockedUntil(end);
-      }
-    } finally {
-      pending.current = false;
-      setAction(null);
+  async function send() {
+    const address = normalizeEmail(email);
+    if (!gmail.test(address) || password.length < 8) {
+      setError('Nhập Gmail hợp lệ và mật khẩu ít nhất 8 ký tự.');
+      return;
     }
+    setBusy(true); setError('');
+    try {
+      const result = await requestRegistration(address, password);
+      setEmail(address); setStep('otp'); setDigits(emptyCode()); setLocked(false); countdown.wait(result.resendAfterSeconds);
+    } catch (err) {
+      if (err instanceof ApiError && err.problem?.code === 'OTP_RESEND_WAIT' && err.retryAfter) {
+        countdown.wait(err.retryAfter); setStep('otp');
+      } else if (err instanceof ApiError && err.problem?.code === 'OTP_LOCKED' && err.retryAfter) {
+        setLocked(true); countdown.wait(err.retryAfter);
+      }
+      setError(errorText(err));
+    } finally { setBusy(false); }
   }
 
-  function backToLogin() {
-    if (pending.current) return;
-    Keyboard.dismiss();
-    if (router.canGoBack()) router.back();
-    else router.replace({ pathname: '/', params: { screen: 'login' } });
+  async function verify() {
+    if (otp.length !== 6) return;
+    setBusy(true); setError('');
+    try {
+      await signIn(await verifyRegistration(email, otp));
+    } catch (err) {
+      if (err instanceof ApiError && err.problem?.code === 'OTP_LOCKED' && err.retryAfter) {
+        setLocked(true); countdown.wait(err.retryAfter);
+      }
+      setError(errorText(err));
+    } finally { setBusy(false); }
   }
 
-  return (
-    <AuthScreen backLabel="Quay lại đăng nhập" onBack={backToLogin}>
-      <View style={styles.loginGroup}>
-        <Text accessibilityRole="header" style={styles.loginTitle}>Xác thực OTP</Text>
-        <Text style={styles.otpDescription}>Nhập mã 6 số để xác thực email {email}.</Text>
-      </View>
-
-      <View style={styles.otpRow}>
-        {Array.from({ length: 6 }, (_, index) => (
-          <View
-            key={index}
-            accessible={false}
-            style={[styles.otpCell, focused && index === Math.min(code.length, 5) && styles.otpCellFocused]}
-          >
-            <Text accessible={false} style={styles.otpDigit}>{code[index] ?? ''}</Text>
+  return <AuthPage key={step} onBack={() => go('login')} progress={step === 'details' ? [1, 2] : [2, 2]} title={step === 'details' ? 'Đăng ký' : 'Xác minh Gmail'}
+    subtitle={step === 'details' ? 'Dùng Gmail và mật khẩu có ít nhất 8 ký tự.' : `Nhập mã 6 số đã gửi đến ${email}.`}>
+    {step === 'details' ? <>
+      <Field label="Gmail" value={email} onChangeText={setEmail} email />
+      <Field label="Mật khẩu" value={password} onChangeText={setPassword} secure />
+      <ErrorMessage value={error} />
+      <PrimaryButton disabled={busy} loading={busy} onPress={send}>Gửi mã OTP</PrimaryButton>
+      <TouchableRipple accessibilityRole="button" accessibilityLabel="Đặt mật khẩu cho tài khoản cũ"
+        accessibilityHint="Dành cho bạn từng đăng nhập bằng mã OTP."
+        onPress={() => go('forgot')} style={styles.legacyCard}>
+        <View style={styles.legacyRow}>
+          <View style={styles.keyTile}>
+            <Icon source="key-outline" size={21} color={theme.colors.primary} />
           </View>
-        ))}
-        {/* Một ô nhập cho cả 6 số để hỗ trợ dán mã, tự điền và xóa bằng bàn phím. */}
-        <TextInput
-          accessibilityLabel="Mã OTP gồm 6 chữ số"
-          value={code}
-          onChangeText={(value) => setCode(value.replace(/\D/g, '').slice(0, 6))}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          keyboardType="number-pad"
-          autoComplete="one-time-code"
-          textContentType="oneTimeCode"
-          autoCorrect={false}
-          caretHidden
-          selectionColor="transparent"
-          style={[StyleSheet.absoluteFill, styles.otpInput]}
-        />
-      </View>
-
-      <View style={styles.resendRow}>
-        {seconds > 0 ? (
-          <Text style={styles.resendText}>Gửi lại mã sau {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</Text>
-        ) : (
-          <Pressable accessibilityRole="button" disabled={!!action} onPress={() => submit('resend')} style={styles.textAction}>
-            <Text style={styles.actionLabel}>Gửi lại mã</Text>
-          </Pressable>
-        )}
-        <Pressable accessibilityRole="button" onPress={backToLogin} style={styles.textAction}>
-          <Text style={styles.actionLabel}>Đổi email</Text>
-        </Pressable>
-      </View>
-
-      {!!error && <Text accessibilityRole="alert" style={styles.inputError}>{error}</Text>}
-      <Button
-        disabled={!!action || code.length !== 6 || now < lockedUntil}
-        loading={action === 'verify'}
-        onPress={() => submit('verify')}
-        mode="contained"
-        buttonColor="#0E7A5A"
-        textColor="#FFFFFF"
-        contentStyle={styles.buttonContent}
-        labelStyle={styles.buttonLabel}
-        style={styles.loginButton}
-      >
-        Xác nhận
+          <View style={styles.legacyCopy}>
+            <Text variant="titleSmall" style={styles.legacyTitle}>Đặt mật khẩu cho tài khoản cũ</Text>
+            <Text variant="bodySmall" style={styles.legacyHint}>Dành cho bạn từng đăng nhập bằng mã OTP.</Text>
+          </View>
+          <Icon source="chevron-right" size={20} color={theme.colors.primary} />
+        </View>
+      </TouchableRipple>
+    </> : <>
+      <OtpField digits={digits} onChange={setDigits} />
+      <ErrorMessage value={error} />
+      <PrimaryButton disabled={busy || otp.length !== 6 || (locked && countdown.seconds > 0)} loading={busy} onPress={verify}>
+        Xác nhận đăng ký
+      </PrimaryButton>
+      <Button disabled={busy || countdown.seconds > 0} onPress={send}>
+        {countdown.seconds ? `Gửi lại sau ${countdown.seconds} giây` : 'Gửi lại mã'}
       </Button>
-
-      <View style={styles.otpSpacer} />
-      <View style={styles.otpHint}>
-        <Feather name="shield" size={16} color="#0E7A5A" />
-        <Text style={styles.otpHintText}>Không chia sẻ mã xác thực với bất kỳ ai để bảo vệ tài khoản của bạn.</Text>
-      </View>
-    </AuthScreen>
-  );
+      <Button onPress={() => { setStep('details'); setDigits(emptyCode()); setError(''); }}>Đổi Gmail</Button>
+    </>}
+  </AuthPage>;
 }
 
-function AuthScreen({ children, backLabel, onBack }: PropsWithChildren<{
-  backLabel: string;
-  onBack: () => void;
-}>) {
-  return (
-    <SafeAreaView style={styles.loginScreen}>
-      <Stack.Screen options={{ headerShown: false }} />
-      <StatusBar style="dark" />
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView
-          contentContainerStyle={styles.loginContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={backLabel}
-            hitSlop={4}
-            onPress={onBack}
-            style={styles.backButton}
-          >
-            <Feather name="arrow-left" size={18} color="#0E1613" />
-          </Pressable>
-          {children}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
-  );
+function ForgotPasswordScreen() {
+  const [email, setEmail] = useState('');
+  const [digits, setDigits] = useState(emptyCode);
+  const otp = digits.join('');
+  const [newPassword, setNewPassword] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [step, setStep] = useState<'email' | 'otp' | 'password'>('email');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [locked, setLocked] = useState(false);
+  const countdown = useCountdown();
+
+  async function send() {
+    const address = normalizeEmail(email);
+    if (!gmail.test(address)) { setError('Nhập địa chỉ Gmail hợp lệ.'); return; }
+    setBusy(true); setError('');
+    try {
+      const result = await requestPasswordReset(address);
+      setEmail(address); setStep('otp'); setDigits(emptyCode()); setLocked(false); countdown.wait(result.resendAfterSeconds);
+    } catch (err) {
+      if (err instanceof ApiError && err.problem?.code === 'OTP_RESEND_WAIT' && err.retryAfter) {
+        countdown.wait(err.retryAfter); setStep('otp');
+      }
+      if (err instanceof ApiError && err.problem?.code === 'OTP_LOCKED' && err.retryAfter) {
+        setLocked(true); countdown.wait(err.retryAfter);
+      }
+      setError(errorText(err));
+    } finally { setBusy(false); }
+  }
+
+  async function verify() {
+    if (otp.length !== 6) return;
+    setBusy(true); setError('');
+    try {
+      const result = await verifyPasswordReset(email, otp);
+      setResetToken(result.resetToken); setStep('password');
+    } catch (err) {
+      if (err instanceof ApiError && err.problem?.code === 'OTP_LOCKED' && err.retryAfter) {
+        setLocked(true); countdown.wait(err.retryAfter);
+      }
+      setError(errorText(err));
+    } finally { setBusy(false); }
+  }
+
+  async function complete() {
+    if (newPassword.length < 8) { setError('Mật khẩu phải có ít nhất 8 ký tự.'); return; }
+    setBusy(true); setError('');
+    try {
+      await completePasswordReset(resetToken, newPassword);
+      setResetToken(''); setNewPassword(''); go('login');
+    } catch (err) { setError(errorText(err)); }
+    finally { setBusy(false); }
+  }
+
+  return <AuthPage key={step} onBack={() => go('login')} progress={[{ email: 1, otp: 2, password: 3 }[step], 3]}
+    title={{ email: 'Quên mật khẩu', otp: 'Nhập mã xác minh', password: 'Đặt mật khẩu mới' }[step]} subtitle={step === 'email'
+    ? 'Nhập Gmail để nhận mã xác minh.' : step === 'otp'
+      ? `Nhập mã 6 số đã gửi đến ${email}.` : 'Chọn mật khẩu mới có ít nhất 8 ký tự.'}>
+    {step === 'email' && <>
+      <Field label="Gmail" value={email} onChangeText={setEmail} email />
+      <ErrorMessage value={error} />
+      <PrimaryButton disabled={busy} loading={busy} onPress={send}>Gửi mã OTP</PrimaryButton>
+    </>}
+    {step === 'otp' && <>
+      <OtpField digits={digits} onChange={setDigits} />
+      <ErrorMessage value={error} />
+      <PrimaryButton disabled={busy || otp.length !== 6 || (locked && countdown.seconds > 0)} loading={busy} onPress={verify}>
+        Xác minh Gmail
+      </PrimaryButton>
+      <Button disabled={busy || countdown.seconds > 0} onPress={send}>
+        {countdown.seconds ? `Gửi lại sau ${countdown.seconds} giây` : 'Gửi lại mã'}
+      </Button>
+    </>}
+    {step === 'password' && <>
+      <Field label="Mật khẩu mới" value={newPassword} onChangeText={setNewPassword} secure />
+      <ErrorMessage value={error} />
+      <PrimaryButton disabled={busy} loading={busy} onPress={complete}>Lưu mật khẩu mới</PrimaryButton>
+    </>}
+  </AuthPage>;
 }
 
 const styles = StyleSheet.create({
-  inputError: { color: '#B4462F', fontSize: 12, lineHeight: 16 },
-  otpDescription: { color: '#6D7A75', fontSize: 12, lineHeight: 17 },
-  otpRow: { flexDirection: 'row', gap: 8 },
-  otpCell: {
-    flex: 1, height: 58, borderRadius: 12, backgroundColor: '#F5F7F6',
-    borderWidth: 1.5, borderColor: '#E7EBE9', alignItems: 'center', justifyContent: 'center',
-  },
-  otpCellFocused: { borderColor: '#0E7A5A' },
-  otpDigit: { color: '#0E1613', fontSize: 20, fontWeight: '600' },
-  otpInput: { color: 'transparent', backgroundColor: 'transparent', fontSize: 1, opacity: 0.01 },
-  resendRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  resendText: { color: '#6D7A75', fontSize: 12.5, flexShrink: 1 },
-  textAction: { minHeight: 44, justifyContent: 'center' },
-  actionLabel: { color: '#0E7A5A', fontSize: 12.5, fontWeight: '600' },
-  otpSpacer: { height: 200 },
-  otpHint: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 14, backgroundColor: '#EDF6F1' },
-  otpHintText: { flex: 1, color: '#0E7A5A', fontSize: 11.5, lineHeight: 17 },
-  flex: { flex: 1 },
-  loginScreen: { flex: 1, backgroundColor: '#FFFFFF' },
-  loginContent: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 10, paddingBottom: 26, gap: 22 },
-  backButton: {
-    width: 40, height: 40, borderRadius: 20, backgroundColor: '#F5F7F6',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  loginGroup: { gap: 8 },
-  loginTitle: { color: '#0E1613', fontSize: 30, fontWeight: '600', letterSpacing: -1 },
-  loginDescription: { color: '#6D7A75', fontSize: 14, lineHeight: 22 },
-  emailLabel: { color: '#6D7A75', fontSize: 12, fontWeight: '500' },
-  emailInput: {
-    minHeight: 56, borderRadius: 14, backgroundColor: '#F5F7F6',
-    paddingHorizontal: 16, paddingVertical: 12, color: '#0E1613', fontSize: 16,
-  },
-  loginButton: { borderRadius: 14 },
-  guestRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14,
-    paddingHorizontal: 16, borderRadius: 16, backgroundColor: '#F5F7F6',
-  },
-  guestIcon: {
-    width: 40, height: 40, borderRadius: 12, backgroundColor: '#FFFFFF',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  guestText: { flex: 1, gap: 3 },
-  guestTitle: { color: '#0E1613', fontSize: 14, fontWeight: '600' },
-  guestDescription: { color: '#6D7A75', fontSize: 11.5, lineHeight: 17 },
-  terms: { color: '#9DA9A4', fontSize: 11, lineHeight: 18, textAlign: 'center' },
-  screen: { flex: 1, backgroundColor: '#0C1311' },
-  scrim: {
-    backgroundImage: 'linear-gradient(180deg, #0C131100 0%, #0C131155 40%, #0C1311F2 78%)',
-  },
-  layout: { flexGrow: 1 },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  mark: {
-    width: 28, height: 28, borderRadius: 9, backgroundColor: '#D7F26B',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  wordmark: { color: '#FFFFFF', fontSize: 14, fontWeight: '700', letterSpacing: 3 },
-  spacer: { flexGrow: 1, minHeight: 64 },
-  content: { gap: 18 },
-  badge: {
-    alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6,
-    borderWidth: 1, borderColor: '#FFFFFF33', borderRadius: 100,
-    paddingVertical: 6, paddingHorizontal: 11,
-  },
-  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: '#D7F26B' },
-  badgeText: { color: '#E8EFEB', fontSize: 11, fontWeight: '500', letterSpacing: 0.3 },
-  title: { color: '#FFFFFF', fontWeight: '600', letterSpacing: -1.4 },
-  description: { color: '#A9B6B1', fontSize: 14, lineHeight: 22, maxWidth: 300 },
-  button: { marginTop: 8, borderRadius: 14 },
-  buttonContent: { minHeight: 52, flexDirection: 'row-reverse' },
-  buttonLabel: { fontSize: 15, fontWeight: '600', letterSpacing: -0.1 },
+  legacyCard: { backgroundColor: theme.colors.surface, borderWidth: 1,
+    borderColor: theme.colors.outlineVariant, borderRadius: 14, overflow: 'hidden' },
+  legacyRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  keyTile: { width: 36, height: 36, borderRadius: 10, alignItems: 'center',
+    justifyContent: 'center', backgroundColor: theme.colors.primaryContainer },
+  legacyCopy: { flex: 1, gap: 3 },
+  legacyTitle: { fontWeight: '600', color: theme.colors.onSurface },
+  legacyHint: { color: theme.colors.onSurfaceVariant },
+  error: { color: '#A33226', fontSize: 13, lineHeight: 19 },
+  recovery: { alignItems: 'center', gap: 2 },
+  hint: { color: '#526159', fontSize: 12, lineHeight: 18, textAlign: 'center' },
 });

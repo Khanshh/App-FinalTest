@@ -1,6 +1,6 @@
 # Frontend Sân Cầu
 
-Khung ứng dụng Android, chưa triển khai nghiệp vụ hoặc kết nối backend. Home có giao diện mẫu, không chứa cơ sở, giá hoặc đơn đặt giả.
+Ứng dụng Android đã có giao diện đăng ký Gmail/mật khẩu với OTP email, đăng nhập, quên mật khẩu, khôi phục phiên và đăng xuất kết nối backend. Home và thông báo trong development vẫn có dữ liệu minh họa; chưa có nghiệp vụ đặt sân thật.
 
 ## Cài đặt
 
@@ -49,7 +49,7 @@ EXPO_PUBLIC_API_URL=http://10.0.2.2:8080/api/v1
 - URL phải có `/api/v1`, không chứa credentials/query/fragment; thiếu/sai cấu hình sẽ báo lỗi sớm.
 - `EXPO_PUBLIC_*` được đóng gói vào app, không chứa secret. Khi đổi URL, khởi động lại Metro (`npx expo start --clear`).
 - HTTP được cho phép trong native build khi URL cấu hình bắt đầu bằng `http://`; khi triển khai dùng HTTPS và build lại.
-- Axios có timeout 15 giây, phân biệt network/timeout/HTTP, giữ Problem Details. Chưa có endpoint nghiệp vụ, bearer token hoặc refresh/retry tự động.
+- Axios có timeout 15 giây, phân biệt network/timeout/HTTP, giữ Problem Details. Identity gọi API thật; phiên refresh được quản lý trong SessionProvider. Các API nghiệp vụ khác và Bearer cho thông báo chưa tích hợp đầy đủ.
 
 ## Cấu trúc
 
@@ -64,7 +64,7 @@ src/
   theme/               Màu Material 3 và spacing
 ```
 
-Chưa tạo các feature/group auth, customer, owner, admin hoặc assets rỗng. Bổ sung khi triển khai task tương ứng. Hình sân trên Home dùng React Native View/StyleSheet, không cần ảnh hay font tải từ mạng.
+Đã có `features/auth`, `features/notifications` và Home minh họa. Customer, owner và admin chưa có màn nghiệp vụ. Ảnh sân trên Home là ảnh demo local.
 
 ## Kiểm tra và quy ước
 
@@ -81,12 +81,12 @@ npm run export:android
 - ESLint dùng `eslint-config-expo`; chưa thêm formatter riêng.
 - Jest/jest-expo + React Native Testing Library; test đặt cạnh source (`*.test.ts(x)`).
 - Test HTTP dùng Axios adapter giả trong test, không thay thế kiểm chứng backend thật.
-- Query không retry mặc định; mutation không retry. Chưa có auth/cache riêng tư để nghiệm thu account switching.
+- Query không retry mặc định; mutation không retry. SessionProvider xóa cache riêng tư khi đổi tài khoản hoặc đăng xuất; cần xác minh thêm trên Android thật.
 - `app.config.js` dùng JSDoc để chạy cả bản Node Linux không tích hợp TypeScript stripping; source ứng dụng vẫn là TypeScript.
 
 ## Smoke test trên máy nhóm
 
-- Mở app từ cài mới, thấy Home tiếng Việt, không có màn hình lỗi.
+- Mở app từ cài mới, thấy màn chào; thử đăng ký, đăng nhập, quên mật khẩu và đăng xuất với backend đã chạy migration `0005`.
 - Kiểm tra cuộn trên màn hình nhỏ, font lớn, safe area/status bar.
 - Thử deep link `sancau://missing`, thấy màn hình không tìm thấy và quay về Home.
 - Đóng/mở app, kiểm tra reload. Sau khi có backend mới kiểm tra HTTP từ Emulator.

@@ -2,8 +2,8 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import '@/config/env';
+import { MotionPage, ReducedMotion, useSystemReducedMotion } from '@/components/Motion';
 import { useAccount } from '@/features/account/AccountProvider';
-import { useSession } from '@/features/auth/SessionProvider';
 import { AppProviders } from '@/providers/AppProviders';
 import { getAppTheme } from '@/theme/theme';
 
@@ -18,15 +18,17 @@ export default function RootLayout() {
 }
 
 function Navigation() {
-  const { session } = useSession();
+  const reduced = useSystemReducedMotion();
   const { preferences, t } = useAccount();
   const activeTheme = getAppTheme(preferences.themeMode);
 
   return (
-    <>
+    <ReducedMotion.Provider value={reduced}>
       <StatusBar style={preferences.themeMode === 'dark' ? 'light' : 'dark'} />
       <Stack
+        screenLayout={({ children }) => <MotionPage>{children}</MotionPage>}
         screenOptions={{
+          animation: 'none',
           headerStyle: { backgroundColor: activeTheme.colors.background },
           headerTintColor: activeTheme.colors.primary,
           headerTitleStyle: { color: activeTheme.colors.onBackground },
@@ -34,12 +36,9 @@ function Navigation() {
           contentStyle: { backgroundColor: activeTheme.colors.background },
         }}
       >
-        <Stack.Protected guard={!session}>
-          <Stack.Screen name="(public)/index" options={{ title: 'Sân Cầu' }} />
-        </Stack.Protected>
-        <Stack.Protected guard={!!session}>
-          <Stack.Screen name="home" options={{ title: 'Trang chủ' }} />
-        </Stack.Protected>
+        <Stack.Screen name="(public)/index" options={{ headerShown: false }} />
+        <Stack.Screen name="home" options={{ headerShown: false }} />
+        <Stack.Screen name="notifications" options={{ headerShown: false }} />
         <Stack.Screen name="account/index" options={{ title: t('account.title') }} />
         <Stack.Screen name="account/owner" options={{ title: t('account.roleOwner') }} />
         <Stack.Screen name="account/owner-qr" options={{ title: t('qr.title') }} />
@@ -53,6 +52,6 @@ function Navigation() {
         <Stack.Screen name="venues/[id]" options={{ title: 'Chi tiết cơ sở' }} />
         <Stack.Screen name="+not-found" options={{ title: 'Không tìm thấy' }} />
       </Stack>
-    </>
+    </ReducedMotion.Provider>
   );
 }

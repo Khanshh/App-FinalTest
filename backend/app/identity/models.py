@@ -30,6 +30,7 @@ class User(Base):
 
     id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     email: Mapped[str] = mapped_column(String(254), unique=True, nullable=False)
+    password_hash: Mapped[str | None] = mapped_column(String(256))
     full_name: Mapped[str | None] = mapped_column(String(100))
     phone: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(
@@ -107,6 +108,9 @@ class OtpChallenge(Base):
     target_email: Mapped[str] = mapped_column(String(254), nullable=False)
     purpose: Mapped[str] = mapped_column(String(32), nullable=False)
     verifier: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    pending_password_hash: Mapped[str | None] = mapped_column(String(256))
+    reset_token_hash: Mapped[bytes | None] = mapped_column(LargeBinary, unique=True)
+    reset_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("now()")
     )

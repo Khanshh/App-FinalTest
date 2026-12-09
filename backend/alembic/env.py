@@ -3,17 +3,17 @@ from logging.config import fileConfig
 from sqlalchemy import create_engine, pool
 
 from alembic import context
-from app.account import models as account_models  # noqa: F401 — register account metadata
+from app.account import models as account_models  # noqa: F401
 from app.core.config import get_settings
 from app.core.database import Base
-from app.identity import models  # noqa: F401 — register model metadata
-from app.venue import models as venue_models  # noqa: F401 — register venue metadata
+from app.identity import models  # noqa: F401
+from app.notifications import models as notification_models  # noqa: F401
+from app.venue import models as venue_models  # noqa: F401
 
 config = context.config
 if config.config_file_name:
     fileConfig(config.config_file_name)
 
-# Import future domain model modules here before using --autogenerate.
 target_metadata = Base.metadata
 
 

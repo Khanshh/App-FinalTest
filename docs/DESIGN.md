@@ -3,6 +3,7 @@
 - **Nguồn chính:** [pendev/untitled.pen](../pendev/untitled.pen); font đi kèm trong `pendev/fonts/`.
 - **Trạng thái:** Cập nhật theo yêu cầu chuyển nghiệp vụ sang thiết kế pen.dev. File thiết kế là nguồn tham chiếu về màn hình và nội dung; những quy tắc chưa thể xác định được ghi rõ bên dưới.
 - **Phạm vi:** Khách chưa đăng nhập, khách hàng, chủ sân và Admin. Mọi chức năng hiển thị trong thiết kế đều thuộc phạm vi sản phẩm định hướng mới; thứ tự triển khai và tiêu chí nghiệm thu chi tiết chưa được chốt.
+- **Điều chỉnh Identity sau thiết kế:** Màn đăng nhập dùng Gmail và mật khẩu; thêm màn đăng ký Gmail/mật khẩu và OTP 6 số gửi đến hộp thư Gmail. Quên mật khẩu xác minh OTP rồi mới cho nhập mật khẩu mới. Các màn đăng nhập OTP trong file pen chỉ còn là tham khảo hình ảnh, không phải luồng hiện hành.
 
 ## 1. Định hướng chung
 
@@ -14,9 +15,10 @@ SHUTTLE là ứng dụng đặt sân cầu lông. Giao diện sử dụng nền 
 
 - Khách xem trang chủ, tìm cơ sở, xem chi tiết, giá và lịch trống; có thể chọn lịch trước khi đăng nhập.
 - Khi hoàn tất đặt sân, yêu cầu đăng nhập; thiết kế thể hiện lựa chọn trước đó được giữ lại khi chuyển sang đăng nhập. Lịch chỉ được coi là đặt thành công khi backend xác nhận.
-- Người dùng chọn đăng nhập bằng địa chỉ Gmail và mã OTP gửi qua email; giao diện có mã sáu số, báo lỗi, gửi lại mã và thời gian chờ. Không mặc định triển khai liên kết đăng nhập hoặc Google OAuth; cần xác nhận liệu có giới hạn riêng địa chỉ Gmail hay hỗ trợ mọi email.
-- Có thông báo giới hạn số lần nhập sai và thời gian chờ 15 phút. Cần làm rõ áp dụng cho email, OTP hay cả hai, thời hạn OTP và cơ chế gửi email.
-- Thiết kế có hồ sơ cá nhân, đổi ảnh, tên, điện thoại, email, ngày sinh, địa chỉ, giới tính; đổi email/điện thoại yêu cầu xác thực lại. Tài khoản được tạo sau xác minh OTP theo quyết định mới; các bước còn lại của đăng ký, phiên và khôi phục tài khoản cần thiết kế thêm.
+- Người dùng đăng ký bằng Gmail và mật khẩu tối thiểu 8 ký tự; nhận OTP 6 số qua email để xác minh Gmail. Sau xác minh mới tạo tài khoản. Đăng nhập chỉ dùng Gmail và mật khẩu, không dùng Google OAuth.
+- Quên mật khẩu: nhập Gmail, nhận OTP, xác minh mã rồi mới được nhập mật khẩu mới. Tài khoản tạo theo luồng OTP cũ dùng cách này để đặt mật khẩu lần đầu.
+- OTP hiệu lực 5 phút, gửi lại sau 60 giây và khóa hộp thư 15 phút sau 5 lần nhập sai; giao diện hiển thị lỗi và thời gian chờ.
+- Thiết kế có hồ sơ cá nhân, đổi ảnh, tên, điện thoại, email, ngày sinh, địa chỉ, giới tính; đổi email/điện thoại yêu cầu xác thực lại. Tài khoản được tạo sau xác minh OTP đăng ký. Giao diện hồ sơ và xác minh khi đổi thông tin vẫn cần đặc tả thêm.
 
 ## 3. Khách tìm và đặt sân
 
@@ -64,7 +66,7 @@ Thiết kế có thông tin cá nhân, ngôn ngữ, giao diện, thông báo đ�
 
 ## 9. Điểm cần quyết định trước khi triển khai hợp đồng
 
-1. Phạm vi địa chỉ Gmail/email; đăng ký, xác minh OTP và vòng đời phiên.
+1. Các phần Identity còn mở ngoài đăng ký Gmail/mật khẩu, OTP email, đăng nhập và quên mật khẩu đã xác nhận, như đổi địa chỉ Gmail hoặc hồ sơ cá nhân.
 2. Đơn vị khung giờ, thời lượng, tính giá và giá theo thời gian.
 3. Giữ chỗ: thời điểm bắt đầu/kết thúc, cạnh tranh lịch và hành vi hết hạn.
 4. Thanh toán QR: tự động/thủ công, đơn vị nhận tiền, tích hợp, đối soát và hoàn tiền.

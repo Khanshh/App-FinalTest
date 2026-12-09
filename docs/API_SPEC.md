@@ -1,6 +1,6 @@
 # API SPEC — Trạng thái hợp đồng
 
-**Chưa có đặc tả nghiệp vụ mới được duyệt** cho luồng pen.dev. Các API mật khẩu, mốc hủy 24 giờ và khung giờ tròn trong đặc tả cũ không còn là hợp đồng hiện hành. Mỗi feature phải thống nhất request/response, quyền và lỗi với frontend/backend trước khi triển khai; không tự suy ra từ giao diện.
+**Hợp đồng Identity hiện hành** được mô tả ngay dưới đây. Các endpoint mật khẩu của phụ lục lịch sử, mốc hủy 24 giờ và khung giờ tròn trong đặc tả cũ không còn là hợp đồng hiện hành. Hợp đồng các nghiệp vụ khác theo pen.dev vẫn cần thống nhất riêng.
 
 ## Quy ước chung của dự án
 
@@ -13,11 +13,49 @@
 
 ## Đã triển khai
 
-Chỉ có `GET /api/v1/health` kiểm tra tiến trình và `GET /api/v1/health/ready` kiểm tra kết nối database; readiness trả 503 khi DB không khả dụng. Đây là endpoint hạ tầng, không có API đăng nhập, booking hoặc notifications. Xem `backend/README.md`.
+`GET /api/v1/health` kiểm tra tiến trình. `GET /api/v1/health/ready` kiểm tra kết nối database và trả 503 khi DB không khả dụng. Các endpoint hộp thư yêu cầu access token Identity hợp lệ.
+
+### Identity: đăng ký, đăng nhập và quên mật khẩu
+
+Chỉ nhận địa chỉ `@gmail.com`, chuẩn hóa chữ thường, dấu chấm và alias `+` về cùng hộp thư. Mật khẩu đăng ký/đặt lại có ít nhất 8 ký tự và chỉ lưu hash scrypt. OTP gồm 6 chữ số, hiệu lực 300 giây, gửi lại sau 60 giây, khóa 900 giây sau 5 lần sai. OTP chỉ dùng cho đăng ký và quên mật khẩu, không dùng để đăng nhập. Email gửi bằng Gmail SMTP đã cấu hình ở backend. Các phản hồi có token và lỗi xác thực dùng `Cache-Control: no-store`.
+
+| Endpoint | Request | Thành công |
+|---|---|---|
+| `POST /api/v1/auth/register/request` | `{email, password}` | `200 {expiresInSeconds: 300, resendAfterSeconds: 60}`; gửi OTP, giữ hash mật khẩu trong challenge chưa xác minh. |
+| `POST /api/v1/auth/register/verify` | `{email, otp}` | `200` phiên đăng nhập; tạo user và role `CUSTOMER` sau khi OTP đúng. |
+| `POST /api/v1/auth/login` | `{email, password}` | `200` phiên đăng nhập nếu mật khẩu đúng. |
+| `POST /api/v1/auth/password/forgot/request` | `{email}` | `200` cùng thông tin thời gian OTP; với email chưa có tài khoản cũng trả 200 nhưng không gửi thư. |
+| `POST /api/v1/auth/password/forgot/verify` | `{email, otp}` | `200 {resetToken, expiresInSeconds: 300}`; OTP được dùng một lần, cấp quyền đặt lại mật khẩu ngắn hạn. |
+| `POST /api/v1/auth/password/forgot/complete` | `{resetToken, newPassword}` | `204`; đặt hash mới, thu hồi các phiên cũ và dùng hết quyền đặt lại. |
+| `POST /api/v1/auth/refresh` | `{refreshToken}` | `200` phiên với access token mới. |
+| `POST /api/v1/auth/logout` | `{refreshToken}` | `204`; thu hồi phiên đó. |
+| `GET /api/v1/auth/me` | Bearer access token | `200 {userId, email}`. |
+
+Phiên trả `{userId, email, accessToken, refreshToken, tokenType, accessTokenExpiresAt, refreshTokenExpiresAt}`. Access token có hạn 15 phút, refresh token tối đa 7 ngày. Tài khoản có sẵn từ luồng OTP cũ giữ `password_hash = NULL`; người dùng xác minh Gmail qua quên mật khẩu để đặt mật khẩu lần đầu. Các endpoint OTP đăng nhập cũ `/auth/otp/request` và `/auth/otp/verify` không còn được đăng ký.
+
+Lỗi chính: `409 ACCOUNT_EXISTS`, `401 OTP_INVALID`, `401 INVALID_CREDENTIALS`, `401 RESET_INVALID`, `429 OTP_RESEND_WAIT`/`OTP_LOCKED` kèm `Retry-After`, và `503 OTP_UNAVAILABLE`. Validation dùng `422 VALIDATION_ERROR`. Hợp đồng lỗi nghiệp vụ khác vẫn phải chốt theo feature.
+
+### Notifications trong app
+
+Swagger tại `/docs` liệt kê các thao tác dưới tag `notifications`. Mọi thao tác yêu cầu Bearer access token còn hiệu lực, kiểm tra phiên chưa bị thu hồi và chỉ truy cập hộp thư của người gọi. Phản hồi dùng `Cache-Control: no-store`.
+
+| Method và path | Phản hồi 200 | Hành vi |
+|---|---|---|
+| `GET /api/v1/notifications` | `{items, page, size, totalElements}` | `page` bắt đầu từ 0, mặc định 0. `size` từ 1 đến 100, mặc định 20. Mới nhất trước theo `createdAt DESC, id DESC`. Trang vượt phạm vi trả `items: []` và tổng số của riêng người nhận. |
+| `GET /api/v1/notifications/unread-count` | `{"unreadCount": 3}` | Đếm thông báo có `readAt` bằng `null` trong hộp thư. |
+| `PATCH /api/v1/notifications/{notificationId}/read` | Một đối tượng thông báo | Ghi nhận lần đọc đầu tiên. Gọi lại trả cùng `readAt`. UUID không tồn tại và UUID thuộc hộp thư khác đều trả cùng lỗi 404. |
+| `PATCH /api/v1/notifications/read-all` | `{"updatedCount": 2}` | Trả số thông báo vừa chuyển sang đã đọc. Kết quả là 0 nếu toàn bộ đã đọc. |
+| `DELETE /api/v1/notifications/{notificationId}` | `204`, không body | Ẩn thông báo khỏi hộp thư, giữ bản ghi và khóa sự kiện để tránh tạo lại khi retry. Không tồn tại, đã xóa hoặc thuộc người khác đều trả 404. |
+
+Mỗi thông báo trả về các trường `id`, `type`, `title`, `body`, `targetKind`, `targetId`, `readAt` và `createdAt`. ID dùng UUID, thời gian dùng ISO 8601 UTC. Cặp trường đích có thể cùng bằng `null`. Hai thao tác PATCH không yêu cầu body và ghi thay đổi trong transaction của request trước khi trả thành công.
+
+Thông báo được tạo bởi service backend trong transaction của nghiệp vụ; không có API cho client tùy ý tạo thông báo. Chưa có sự kiện booking/thanh toán thật nên hộp thư có thể rỗng. Migration `0006_notification_deletion` thêm `deleted_at`; cần nâng cấp database sau khi kiểm tra đúng môi trường.
+
+Lỗi hộp thư dùng `application/problem+json` với `type`, `title`, `status`, `detail`, `instance`, `code` và `requestId`. Mã lỗi gồm `401 AUTHENTICATION_REQUIRED` (kèm `WWW-Authenticate: Bearer`), `404 RESOURCE_NOT_FOUND` và `422 VALIDATION_ERROR` cho tham số phân trang hoặc UUID sai định dạng.
 
 ## Cần đặc tả
 
-Identity/OTP và vòng đời phiên; hồ sơ/xét duyệt; cơ sở/sân/lịch; booking/hủy/giữ chỗ; thanh toán/ưu đãi; ảnh và giấy tờ; chat, đánh giá, thông báo/push. Mỗi hợp đồng cần xác định status, auth/ownership, validation, privacy, retry, idempotency và dữ liệu lỗi. Theo [PRD](PRD.md), [DESIGN](DESIGN.md) và [DATABASE](DATABASE.md).
+Các phần Identity ngoài luồng đã liệt kê, hồ sơ/xét duyệt, cơ sở/sân/lịch, booking/hủy/giữ chỗ, thanh toán/ưu đãi, ảnh và giấy tờ, chat, đánh giá, thông báo/push cần đặc tả tiếp. Mỗi hợp đồng cần xác định status, auth/ownership, validation, privacy, retry, idempotency và dữ liệu lỗi. Theo [PRD](PRD.md), [DESIGN](DESIGN.md) và [DATABASE](DATABASE.md).
 
 ## Endpoint hạ tầng hiện có — đối chiếu source
 
@@ -40,7 +78,7 @@ Hai route hiện được định nghĩa trong `backend/app/api/routes/health.py
 
 ## Nội dung đầy đủ được khôi phục
 
-Nội dung chi tiết dưới đây được khôi phục nguyên văn từ bản trước khi bị rút gọn để giữ lại thông tin và bối cảnh. Đây là **tài liệu lịch sử/tham khảo**, không phải hợp đồng nghiệp vụ, schema, API, tiến độ hay cấu hình hiện hành. Phần cập nhật ở đầu file và các quyết định mới được xác nhận được ưu tiên khi có mâu thuẫn; đặc biệt không áp dụng xác thực mật khẩu, hạn hủy 24 giờ hoặc DATABASE_URL cũ. Cần rà soát và thống nhất trước khi tái sử dụng từng nội dung.
+Nội dung chi tiết dưới đây được khôi phục từ bản cũ để giữ bối cảnh. Đây là **tài liệu lịch sử/tham khảo**, không phải hợp đồng hiện hành. Các endpoint mật khẩu và giới hạn cũ bên dưới không thay thế luồng Identity mới mô tả ở đầu file; không áp dụng hạn hủy 24 giờ hoặc DATABASE_URL cũ. Cần rà soát trước khi tái sử dụng từng nội dung.
 
 # API SPEC — REST API ứng dụng đặt sân cầu lông
 
