@@ -53,7 +53,7 @@ it('registers only after requesting and verifying the email code', async () => {
   await fireEvent.changeText(screen.getByLabelText('Chữ số OTP 1 trên 6'), '012345');
   await fireEvent.press(screen.getByText('Xác nhận đăng ký'));
   expect(verifyRegistration).toHaveBeenCalledWith(address, '012345');
-  expect(signIn).toHaveBeenCalledWith(session);
+  expect(signIn).toHaveBeenCalledWith(session, 'registration');
 });
 
 it('verifies OTP before allowing a new password', async () => {

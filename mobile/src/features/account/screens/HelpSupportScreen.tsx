@@ -16,6 +16,7 @@ import {
 
 import { Screen } from '@/components/Screen';
 import { spacing } from '@/theme/theme';
+import { usePageLayout } from '@/theme/usePageLayout';
 import { useAccount } from '../AccountProvider';
 import type { SupportCategory } from '../types';
 
@@ -43,6 +44,8 @@ const FAQS = [
 ];
 
 export function HelpSupportScreen() {
+  const { compact, contentWidth } = usePageLayout();
+  const cardWidth = compact ? contentWidth : (contentWidth - spacing.sm) / 2;
   const theme = useTheme();
   const { createTicket, tickets, t } = useAccount();
 
@@ -96,7 +99,7 @@ export function HelpSupportScreen() {
 
       <View style={styles.quickGrid}>
         <Pressable
-          style={[styles.quickCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
+          style={[styles.quickCard, { width: cardWidth, backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
           onPress={() => setToast(t('help.quickChat'))}
         >
           <Icon source="chat-outline" size={22} color={theme.colors.primary} />
@@ -105,7 +108,7 @@ export function HelpSupportScreen() {
           </Text>
         </Pressable>
         <Pressable
-          style={[styles.quickCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
+          style={[styles.quickCard, { width: cardWidth, backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
           onPress={() => void Linking.openURL('tel:19001234')}
         >
           <Icon source="phone-outline" size={22} color={theme.colors.primary} />
@@ -114,7 +117,7 @@ export function HelpSupportScreen() {
           </Text>
         </Pressable>
         <Pressable
-          style={[styles.quickCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
+          style={[styles.quickCard, { width: cardWidth, backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
           onPress={() => setQuery('')}
         >
           <Icon source="help-circle-outline" size={22} color={theme.colors.primary} />
@@ -123,7 +126,7 @@ export function HelpSupportScreen() {
           </Text>
         </Pressable>
         <Pressable
-          style={[styles.quickCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
+          style={[styles.quickCard, { width: cardWidth, backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
           onPress={() => setCategory('COURT_ISSUE')}
         >
           <Icon source="flag-outline" size={22} color={theme.colors.primary} />
@@ -236,7 +239,6 @@ const styles = StyleSheet.create({
   searchbar: { borderRadius: 12, elevation: 0 },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   quickCard: {
-    width: '48%',
     borderRadius: 14,
     borderWidth: 1,
     padding: spacing.md,

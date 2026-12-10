@@ -6,8 +6,9 @@ export function emptyCode(): string[] {
   return Array<string>(6).fill('');
 }
 
-export function OtpField({ digits, onChange }: {
+export function OtpField({ digits, onChange, registration = false, invalid = false }: {
   digits: string[]; onChange: (digits: string[]) => void;
+  registration?: boolean; invalid?: boolean;
 }) {
   const inputs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
   const [focused, setFocused] = useState<number | null>(null);
@@ -26,7 +27,7 @@ export function OtpField({ digits, onChange }: {
 
   return <View style={styles.field}>
     <Text style={styles.label}>Mã OTP gồm 6 chữ số</Text>
-    <View style={styles.row}>
+    <View style={[styles.row, registration && styles.registrationRow]}>
       {digits.map((digit, i) => <TextInput key={i}
         ref={ref => { inputs.current[i] = ref; }}
         accessibilityLabel={`Chữ số OTP ${i + 1} trên 6`}
@@ -39,7 +40,9 @@ export function OtpField({ digits, onChange }: {
             inputs.current[i - 1]?.focus();
           }
         }}
-        style={[styles.cell, focused === i && styles.active]} />)}
+        underlineColorAndroid={registration ? 'transparent' : undefined}
+        style={[styles.cell, focused === i && styles.active, registration && styles.registrationCell,
+          registration && invalid && styles.invalidCell]} />)}
     </View>
   </View>;
 }
@@ -52,4 +55,8 @@ const styles = StyleSheet.create({
     textAlign: 'center', fontSize: 22, fontVariant: ['tabular-nums'], color: '#103E30',
     borderRadius: 12, borderWidth: 1, borderColor: '#BACBC0', backgroundColor: 'white' },
   active: { borderColor: '#176B50', backgroundColor: '#F2F9F4' },
+  registrationRow: { gap: 8 },
+  registrationCell: { height: 58, paddingVertical: 0, fontSize: 20, fontWeight: '600',
+    color: '#0E1613', backgroundColor: '#F5F7F6', borderWidth: 1.5 },
+  invalidCell: { borderColor: '#B4462F' },
 });

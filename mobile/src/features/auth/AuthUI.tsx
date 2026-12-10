@@ -30,14 +30,15 @@ export function PrimaryButton(props: ComponentProps<typeof Button>) {
 export function Welcome({ onLogin, onRegister, onGuest }: {
   onLogin: () => void; onRegister: () => void; onGuest: () => void;
 }) {
+  const { column, contentWidth, height, gutter } = usePageLayout();
   return <View style={s.welcome}>
     <Stack.Screen options={{ headerShown: false }} />
     <StatusBar style="light" />
     <ScrollView contentContainerStyle={s.flexGrow} bounces={false}>
       <SafeAreaView edges={{ top: 'maximum', left: 'additive', right: 'additive' }} style={s.welcomeHero}>
-        <View style={s.welcomeColumn}><Brand /></View>
+        <View style={column}><Brand /></View>
         <View style={s.artwork}>
-          <View style={s.artworkFrame}>
+          <View style={[s.artworkFrame, { maxWidth: Math.min(contentWidth, height * 0.55) }]}>
             <Image accessible={false} resizeMode="contain" style={s.illustration}
               source={require('../../../assets/onboarding-court.png')} />
           </View>
@@ -45,11 +46,11 @@ export function Welcome({ onLogin, onRegister, onGuest }: {
       </SafeAreaView>
       <SlideUpSheet>
         <SafeAreaView edges={{ bottom: 'maximum', left: 'additive', right: 'additive' }} style={s.sheet}>
-          <View style={s.welcomeColumn}>
+          <View style={column}>
             <View style={s.welcomeAccent} />
             <Text accessibilityRole="header" style={s.welcomeTitle}>Sẵn sàng ra sân?</Text>
             <Text style={s.welcomeSubtitle}>Đặt sân dễ dàng, tận hưởng từng trận cầu.</Text>
-            <View style={s.welcomeActions}>
+            <View style={[s.welcomeActions, { marginTop: gutter }]}>
               <Button mode="contained" buttonColor="#17674F" textColor="white" onPress={onLogin}
                 style={s.welcomeButton} contentStyle={s.welcomeTouch} labelStyle={s.actionLabel}>Đăng nhập</Button>
               <Button mode="outlined" textColor="#103C30" onPress={onRegister}
@@ -160,16 +161,15 @@ const s = StyleSheet.create({
   button: { borderRadius: 14 }, touch: { minHeight: 50 },
   welcome: { flex: 1, backgroundColor: '#103C30' },
   welcomeHero: { flexGrow: 1, paddingTop: 40, paddingBottom: 16 },
-  welcomeColumn: { width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: 24 },
   artwork: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 },
-  artworkFrame: { width: '100%', maxWidth: 384, aspectRatio: 1200 / 896, borderRadius: 24, overflow: 'hidden' },
+  artworkFrame: { width: '100%', aspectRatio: 1200 / 896, borderRadius: 24, overflow: 'hidden' },
   illustration: { width: '100%', height: '100%' },
   sheet: { backgroundColor: '#F8F9F3', borderTopLeftRadius: 28, borderTopRightRadius: 28,
     paddingTop: 32, paddingBottom: 24 },
   welcomeAccent: { width: 32, height: 4, borderRadius: 2, backgroundColor: '#D5F478', marginBottom: 8 },
   welcomeTitle: { fontSize: 32, lineHeight: 38, fontWeight: '700', letterSpacing: -0.3, color: '#103C30' },
   welcomeSubtitle: { marginTop: 4, fontSize: 15, lineHeight: 22, color: '#3F4945' },
-  welcomeActions: { marginTop: 24, gap: 8 },
+  welcomeActions: { gap: 8 },
   welcomeButton: { borderRadius: 12 },
   outline: { borderColor: '#17674F' },
   welcomeTouch: { minHeight: 52 },

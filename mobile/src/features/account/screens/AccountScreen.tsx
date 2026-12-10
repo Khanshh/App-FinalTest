@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: 16, overflow: 'hidden' },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   profileInfo: { flex: 1, gap: 2 },
-  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 4 },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, marginTop: 4 },
   roleBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
   statsRow: { flexDirection: 'row', gap: spacing.sm },
   statBox: {

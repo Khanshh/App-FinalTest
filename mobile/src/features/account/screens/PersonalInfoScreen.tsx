@@ -16,6 +16,7 @@ import {
 import { Screen } from '@/components/Screen';
 import { spacing } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
+import { parseBirthday } from '../birthday';
 import type { Gender } from '../types';
 
 const SAMPLE_AVATARS = [
@@ -60,20 +61,25 @@ export function PersonalInfoScreen() {
       setError(t('profile.invalidError'));
       return;
     }
+    const birthday = parseBirthday(dateOfBirth);
+    if (dateOfBirth.trim() && !birthday) {
+      setError(t('profile.invalidBirthday'));
+      return;
+    }
     setError('');
     setSaving(true);
     try {
       await saveProfile({
         fullName: cleanedName,
-        phone: phone.trim(),
+        phone: cleanedPhone,
         avatarUrl,
-        dateOfBirth: dateOfBirth.trim(),
+        dateOfBirth: birthday ?? '',
         area: area.trim(),
         gender,
       });
       setToast(t('profile.savedToast'));
-    } catch {
-      setError(t('common.error'));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setSaving(false);
     }
@@ -164,7 +170,7 @@ export function PersonalInfoScreen() {
             label={t('profile.dob')}
             value={dateOfBirth}
             onChangeText={setDateOfBirth}
-            placeholder="YYYY-MM-DD"
+            placeholder="dd/mm/yyyy"
           />
           <TextInput
             mode="flat"

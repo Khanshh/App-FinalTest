@@ -11,6 +11,7 @@ from sqlalchemy import create_engine, delete, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.account.models import UserProfile
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.identity import otp
@@ -57,6 +58,7 @@ def auth_flow(test_database_url, monkeypatch):
     finally:
         with engine.begin() as connection:
             users = select(User.id).where(User.email == address)
+            connection.execute(delete(UserProfile).where(UserProfile.user_id.in_(users)))
             connection.execute(delete(AuthSession).where(AuthSession.user_id.in_(users)))
             connection.execute(delete(OtpChallenge).where(OtpChallenge.target_email == address))
             connection.execute(delete(UserRole).where(UserRole.user_id.in_(users)))
@@ -85,6 +87,12 @@ def test_registration_password_login_and_session_lifecycle(auth_flow):
     assert registered.headers["Cache-Control"] == "no-store"
     data = registered.json()
     assert data["email"] == address
+    headers = {"Authorization": "Bearer " + data["accessToken"]}
+    profile = {"fullName": "Mai Anh", "phone": "0912345678", "dateOfBirth": "2000-02-29"}
+    assert client.patch("/api/v1/account/profile", headers=headers, json=profile).status_code == 200
+    saved = client.get("/api/v1/account/profile", headers=headers).json()
+    assert {key: saved[key] for key in profile} == profile
+    assert saved["gender"] is None and saved["email"] == address
     assert verify_register(client, address, codes[-1]).status_code == 401
     with Session(engine) as db:
         user = db.scalar(select(User).where(User.email == address))

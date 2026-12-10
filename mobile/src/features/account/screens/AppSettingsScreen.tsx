@@ -229,6 +229,6 @@ const styles = StyleSheet.create({
   blockRow: { paddingVertical: 14, paddingHorizontal: spacing.md, gap: spacing.sm },
   rowLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  permissionActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  permissionActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   logoutBtn: { borderRadius: 12, marginTop: spacing.xs },
 });

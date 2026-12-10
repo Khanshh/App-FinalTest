@@ -6,11 +6,13 @@ import { Screen } from '@/components/Screen';
 import { ApiError } from '@/lib/http';
 import { queryClient } from '@/lib/queryClient';
 import { renewSession, revokeSession, type LoginSession } from './api';
+import { RegistrationProfile } from './RegistrationProfile';
 
 const key = 'shuttle.refreshToken';
+const pendingProfileKey = (userId: string) => `shuttle.pendingProfile.${userId}`;
 const Context = createContext<{
   session: LoginSession | null;
-  signIn: (value: LoginSession) => Promise<void>;
+  signIn: (value: LoginSession, source?: 'registration') => Promise<void>;
   signOut: () => Promise<void>;
 } | null>(null);
 
@@ -23,6 +25,7 @@ export function useSession() {
 export function SessionProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<LoginSession | null>(null);
   const [loading, setLoading] = useState(true);
+  const [needsProfile, setNeedsProfile] = useState(false);
   const [error, setError] = useState('');
   const restoring = useRef<Promise<void> | null>(null);
   const generation = useRef(0);
@@ -36,7 +39,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
       try {
         const token = await SecureStore.getItemAsync(key);
         const next = token ? await renewSession(token) : null;
-        if (generation.current === version) setSession(next);
+        const pending = next && await SecureStore.getItemAsync(pendingProfileKey(next.userId));
+        if (generation.current === version) {
+          setNeedsProfile(pending === '1');
+          setSession(next);
+        }
       } catch (err) {
         if (generation.current !== version) return;
         if (err instanceof ApiError && err.status === 401) {
@@ -68,9 +75,13 @@ export function SessionProvider({ children }: PropsWithChildren) {
     return () => { clearTimeout(timer); sub.remove(); };
   }, [session, restore, error, loading]);
 
-  async function signIn(next: LoginSession) {
+  async function signIn(next: LoginSession, source?: 'registration') {
     try {
+      const profileKey = pendingProfileKey(next.userId);
+      if (source === 'registration') await SecureStore.setItemAsync(profileKey, '1');
+      const pending = source === 'registration' || await SecureStore.getItemAsync(profileKey) === '1';
       await SecureStore.setItemAsync(key, next.refreshToken);
+      setNeedsProfile(pending);
     } catch {
       await revokeSession(next.refreshToken).catch(() => undefined);
       throw new Error('Không thể lưu phiên an toàn trên thiết bị. Vui lòng đăng nhập lại.');
@@ -100,5 +111,10 @@ export function SessionProvider({ children }: PropsWithChildren) {
   if (loading) return <Screen><ActivityIndicator accessibilityLabel="Đang tải phiên" /></Screen>;
   if (error) return <Screen><Text>{error}</Text><Button onPress={restore}>Thử khôi phục phiên</Button>
     <Button onPress={signOut}>Thử đăng xuất</Button></Screen>;
+  if (session && needsProfile) return <RegistrationProfile key={session.userId} session={session}
+    onComplete={async () => {
+      await SecureStore.deleteItemAsync(pendingProfileKey(session.userId));
+      setNeedsProfile(false);
+    }} />;
   return <Context.Provider value={{ session, signIn, signOut }}>{children}</Context.Provider>;
 }

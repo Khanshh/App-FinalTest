@@ -13,7 +13,7 @@ function authHeader(accessToken?: string) {
 }
 
 export async function fetchAccountProfile(accessToken: string): Promise<UserProfile> {
-  const { data } = await http.get('/api/v1/account/profile', {
+  const { data } = await http.get('/account/profile', {
     headers: authHeader(accessToken),
   });
   return {
@@ -37,12 +37,12 @@ export async function updateAccountProfile(
     fullName: string;
     phone: string;
     avatarUrl: string | null;
-    dateOfBirth: string;
+    dateOfBirth: string | null;
     area: string;
     gender: 'MALE' | 'FEMALE' | 'OTHER';
   }>,
 ): Promise<UserProfile> {
-  const { data } = await http.patch('/api/v1/account/profile', payload, {
+  const { data } = await http.patch('/account/profile', payload, {
     headers: authHeader(accessToken),
   });
   return {

@@ -74,7 +74,7 @@ export function BottomNav({ active, isGuest = false }: { active: MainTab; isGues
 const styles = StyleSheet.create({
   wrapper: { borderTopWidth: 1 },
   row: { flexDirection: 'row', paddingTop: 10, paddingBottom: 6 },
-  item: { flex: 1, alignItems: 'center', gap: 4 },
-  label: { fontSize: 10 },
+  item: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  label: { fontSize: 10, textAlign: 'center' },
   activeLabel: { fontWeight: '700' },
 });

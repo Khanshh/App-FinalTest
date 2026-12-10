@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
   cardContent: { gap: spacing.xs },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   progress: { height: 6, borderRadius: 999, marginVertical: 4 },
-  cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  cardFooter: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'space-between', alignItems: 'center' },
   emptyBox: { paddingVertical: spacing.lg, alignItems: 'center' },
   noteBox: { padding: spacing.md, borderRadius: 12 },
   cta: { borderRadius: 12, paddingVertical: 4 },

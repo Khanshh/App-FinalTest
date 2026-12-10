@@ -154,8 +154,8 @@ def update_profile(db: Session, user: User, body: ProfileUpdateRequest) -> Profi
         raise ValidationRuleError("Cần cung cấp ít nhất một trường để cập nhật.")
 
     now = utc_now()
-    with db.begin():
-        db_user = db.get(User, user.id)
+    try:
+        db_user = db.get(User, user.id, with_for_update=True)
         if db_user is None:
             raise ResourceNotFoundError
         profile = db.get(UserProfile, user.id)
@@ -180,6 +180,10 @@ def update_profile(db: Session, user: User, body: ProfileUpdateRequest) -> Profi
         profile.updated_at = now
         roles = get_user_roles(db, user.id)
         dto = _to_profile_dto(db_user, profile, roles)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     return dto
 
 

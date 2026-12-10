@@ -223,15 +223,13 @@ export function AccountProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     let active = true;
     void (async () => {
-      const [savedPrefs, savedProfile, savedQr, savedPromos] = await Promise.all([
+      const [savedPrefs, savedQr, savedPromos] = await Promise.all([
         readJsonStorage<PersistedPreferences>(PREFS_KEY),
-        readJsonStorage<UserProfile>(PROFILE_KEY),
         readJsonStorage<OwnerPaymentQr>(QR_KEY),
         readJsonStorage<OwnerPromotion[]>(PROMOS_KEY),
       ]);
       if (!active) return;
       if (savedPrefs) setPreferences({ ...DEFAULT_PREFS, ...savedPrefs });
-      if (savedProfile) setProfile({ ...DEFAULT_PROFILE, ...savedProfile });
       if (savedQr) setOwnerQr(savedQr);
       if (savedPromos && savedPromos.length > 0) setPromotions(savedPromos);
     })();
@@ -246,8 +244,13 @@ export function AccountProvider({ children }: PropsWithChildren) {
   }, [refreshPermissions]);
 
   useEffect(() => {
-    if (!session?.accessToken) return;
     let active = true;
+    if (!session?.accessToken) {
+      void readJsonStorage<UserProfile>(PROFILE_KEY).then(saved => {
+        if (active) setProfile(saved ? { ...DEFAULT_PROFILE, ...saved } : DEFAULT_PROFILE);
+      });
+      return () => { active = false; };
+    }
     void (async () => {
       try {
         const remote = await fetchAccountProfile(session.accessToken);
@@ -264,7 +267,10 @@ export function AccountProvider({ children }: PropsWithChildren) {
         }
       } catch {
         if (active && session.email) {
-          setProfile((prev) => ({ ...prev, email: session.email, userId: session.userId }));
+          setProfile(prev => prev.userId === session.userId ? prev : {
+            userId: session.userId, email: session.email, fullName: '', phone: '', phoneVerified: false,
+            avatarUrl: null, dateOfBirth: '', area: '', gender: 'MALE', roles: [], isOwner: false,
+          });
         }
       }
     })();
@@ -339,21 +345,16 @@ export function AccountProvider({ children }: PropsWithChildren) {
         email: profile.email,
       };
       if (session?.accessToken) {
-        try {
           const remote = await updateAccountProfile(session.accessToken, {
             fullName: merged.fullName,
             phone: merged.phone,
             avatarUrl: merged.avatarUrl,
-            dateOfBirth: merged.dateOfBirth || undefined,
+            dateOfBirth: merged.dateOfBirth || null,
             area: merged.area,
             gender: merged.gender,
           });
           setProfile(remote);
-          await writeJsonStorage(PROFILE_KEY, remote);
           return;
-        } catch {
-          // Lưu tạm local khi chưa kết nối được backend
-        }
       }
       setProfile(merged);
       await writeJsonStorage(PROFILE_KEY, merged);

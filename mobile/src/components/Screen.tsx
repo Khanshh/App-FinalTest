@@ -3,7 +3,6 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { useTheme } from 'react-native-paper';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
-import { spacing } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 
 interface ScreenProps {
@@ -12,7 +11,7 @@ interface ScreenProps {
 }
 
 export function Screen({ children, footer, safeTop = false }: PropsWithChildren<ScreenProps>) {
-  const { column, gutter } = usePageLayout();
+  const { column, gutter, gap } = usePageLayout();
   const paperTheme = useTheme();
   const edges: Edge[] = safeTop ? ['top', 'left', 'right', 'bottom'] : ['left', 'right', 'bottom'];
 
@@ -23,7 +22,9 @@ export function Screen({ children, footer, safeTop = false }: PropsWithChildren<
     >
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[column, { paddingVertical: gutter, gap: spacing.md }]}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={[column, { paddingVertical: gutter, gap }]}
       >
         {children}
       </ScrollView>

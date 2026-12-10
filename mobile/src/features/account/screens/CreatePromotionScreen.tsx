@@ -263,9 +263,9 @@ export function CreatePromotionScreen() {
 const styles = StyleSheet.create({
   card: { borderRadius: 16 },
   formGap: { gap: spacing.sm },
-  twoCols: { flexDirection: 'row', gap: spacing.sm },
-  flexOne: { flex: 1 },
-  stepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  twoCols: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  flexOne: { flexBasis: 145, flexGrow: 1, flexShrink: 1 },
+  stepperRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
   stepperControls: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   qtyText: { minWidth: 44, textAlign: 'center', fontWeight: '700' },
   noteBox: { padding: spacing.md, borderRadius: 12 },

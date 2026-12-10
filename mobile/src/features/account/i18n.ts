@@ -95,6 +95,7 @@ const vi: TranslationDict = {
   'profile.securityNote': 'Email đăng nhập là cố định. Mọi thay đổi họ tên hoặc số điện thoại sẽ không ảnh hưởng các đơn đã đặt trước đó.',
   'profile.saveButton': 'Lưu thay đổi',
   'profile.savedToast': 'Đã cập nhật thông tin cá nhân.',
+  'profile.invalidBirthday': 'Vui lòng nhập ngày sinh hợp lệ theo dạng dd/mm/yyyy.',
   'profile.invalidError': 'Vui lòng nhập họ tên hợp lệ và số điện thoại gồm 9–15 chữ số.',
 
   'promo.listTitle': 'Ưu đãi của sân',
@@ -248,6 +249,7 @@ const en: TranslationDict = {
   'profile.securityNote': 'Login email is fixed. Updating profile info does not alter existing bookings.',
   'profile.saveButton': 'Save Changes',
   'profile.savedToast': 'Profile updated successfully.',
+  'profile.invalidBirthday': 'Enter a valid birth date in dd/mm/yyyy format.',
   'profile.invalidError': 'Please enter a valid name and 9–15 digit phone number.',
 
   'promo.listTitle': 'Venue Promotions',

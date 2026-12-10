@@ -3,6 +3,7 @@ import { AppState, Pressable, Text } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { queryClient } from '@/lib/queryClient';
 import { ApiError } from '@/lib/http';
+import { updateAccountProfile } from '@/features/account/api';
 import { renewSession, revokeSession, type LoginSession } from './api';
 import { SessionProvider, useSession } from './SessionProvider';
 
@@ -10,6 +11,7 @@ jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn(), setItemAsync: jest.fn(), deleteItemAsync: jest.fn(),
 }));
 jest.mock('./api', () => ({ renewSession: jest.fn(), revokeSession: jest.fn() }));
+jest.mock('@/features/account/api', () => ({ updateAccountProfile: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 
 const login: LoginSession = {
@@ -58,6 +60,34 @@ it('restores a saved session after a temporary connection failure', async () => 
   await fireEvent.press(await screen.findByText('Thử khôi phục phiên'));
   expect(await screen.findByText(login.email)).toBeTruthy();
   expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
+});
+
+it('resumes unfinished registration and continues only after the profile is saved', async () => {
+  jest.mocked(SecureStore.getItemAsync).mockImplementation(async key =>
+    key === 'shuttle.refreshToken' ? 'refresh' : key === 'shuttle.pendingProfile.id1' ? '1' : null);
+  jest.mocked(renewSession).mockResolvedValue(login);
+  jest.mocked(updateAccountProfile).mockRejectedValueOnce(new Error('Mất kết nối'));
+  await render(<SessionProvider><Account /></SessionProvider>);
+  await screen.findByText('Hoàn thiện hồ sơ');
+  expect(screen.getByText(login.email)).toBeTruthy();
+  await fireEvent.press(screen.getByText('Lưu và tiếp tục'));
+  expect(updateAccountProfile).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByLabelText('Họ và tên'), ' Mai Anh ');
+  await fireEvent.changeText(screen.getByLabelText('Số điện thoại'), '0912 345 678');
+  await fireEvent.changeText(screen.getByLabelText('Ngày sinh'), '31/02/2000');
+  await fireEvent.press(screen.getByText('Lưu và tiếp tục'));
+  expect(updateAccountProfile).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByLabelText('Ngày sinh'), '29/02/2000');
+  await fireEvent.press(screen.getByText('Nữ'));
+  await fireEvent.press(screen.getByText('Lưu và tiếp tục'));
+  expect(await screen.findByText('Mất kết nối')).toBeTruthy();
+  expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByText('Lưu và tiếp tục'));
+  expect(updateAccountProfile).toHaveBeenLastCalledWith('access', {
+    fullName: 'Mai Anh', phone: '0912345678', dateOfBirth: '2000-02-29', gender: 'FEMALE',
+  });
+  expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('shuttle.pendingProfile.id1');
+  expect(screen.queryByText('Hoàn thiện hồ sơ')).toBeNull();
 });
 
 it('returns to login and clears private cache after server revocation', async () => {

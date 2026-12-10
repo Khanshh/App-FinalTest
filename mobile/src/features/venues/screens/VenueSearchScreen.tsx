@@ -20,6 +20,7 @@ import { BottomNav } from '@/components/BottomNav';
 import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
 import { spacing } from '@/theme/theme';
+import { usePageLayout } from '@/theme/usePageLayout';
 import { searchVenues } from '../api';
 import { countActiveFilters, formatVnd } from '../searchLogic';
 import { venueImageFor } from '../venueImages';
@@ -74,6 +75,7 @@ function courtTypeLabel(type: CourtType): string {
 }
 
 export function VenueSearchScreen() {
+  const { height } = usePageLayout();
   const router = useRouter();
   const theme = useTheme();
   const { session } = useSession();
@@ -362,7 +364,7 @@ export function VenueSearchScreen() {
       <Portal>
         <Dialog visible={filterModalOpen} onDismiss={() => setFilterModalOpen(false)}>
           <Dialog.Title>Bộ lọc tìm sân</Dialog.Title>
-          <Dialog.ScrollArea style={styles.dialogScroll}>
+          <Dialog.ScrollArea style={{ maxHeight: Math.min(420, height * 0.55), flexShrink: 1 }}>
             <ScrollView contentContainerStyle={styles.dialogBody}>
               <Text variant="labelLarge" style={styles.bold}>
                 Khoảng cách
@@ -506,7 +508,6 @@ const styles = StyleSheet.create({
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   flexOne: { flex: 1 },
   bold: { fontWeight: '700' },
-  dialogScroll: { maxHeight: 420 },
   dialogBody: { gap: spacing.sm, paddingVertical: spacing.sm },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   switchRow: {

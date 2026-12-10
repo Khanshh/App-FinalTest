@@ -174,7 +174,7 @@ export function VenueDetailScreen() {
 const styles = StyleSheet.create({
   centerState: { alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
   card: { borderRadius: 16, overflow: 'hidden' },
-  heroImage: { width: '100%', height: 170 },
+  heroImage: { width: '100%', aspectRatio: 2 },
   contentGap: { gap: spacing.sm, paddingTop: spacing.md },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

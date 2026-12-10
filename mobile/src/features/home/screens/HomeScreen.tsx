@@ -1,4 +1,3 @@
-import type { PropsWithChildren } from 'react';
 import { router } from 'expo-router';
 import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Icon } from 'react-native-paper';
@@ -24,7 +23,7 @@ const tabs = [
   ['chat-outline', 'Tin nhắn'], ['account-outline', 'Tài khoản'],
 ];
 
-export function HomeScreen({ children, onGuestLogin }: PropsWithChildren<{ onGuestLogin?: () => void }>) {
+export function HomeScreen({ fullName, onGuestLogin }: { fullName?: string; onGuestLogin?: () => void }) {
   const { column, gap, pageWidth } = usePageLayout();
   const press = usePressScale();
   const thumbnail = Math.round(pageWidth * 0.19);
@@ -35,7 +34,7 @@ export function HomeScreen({ children, onGuestLogin }: PropsWithChildren<{ onGue
           <Image source={require('../../../../assets/home-demo/avatar.jpg')} style={styles.avatar} />
           <View style={styles.greeting}>
             <Text style={styles.subtle}>Chào buổi sáng</Text>
-            {!onGuestLogin && <Text style={styles.bold}>{__DEV__ ? 'Nguyễn Minh' : 'Chào mừng bạn'}</Text>}
+            {!onGuestLogin && fullName ? <Text style={styles.bold}>{fullName}</Text> : null}
           </View>
           {onGuestLogin ? <View style={styles.guestBadge}>
             <Icon source="account-outline" size={14} color={green} /><Text style={styles.guestLabel}>Khách</Text>
@@ -97,7 +96,6 @@ export function HomeScreen({ children, onGuestLogin }: PropsWithChildren<{ onGue
             <View style={styles.promoButton}><Text style={styles.promoButtonText}>Dùng ngay  →</Text></View>
           </View>
         </> : <Text style={styles.empty}>Chưa có dữ liệu sân</Text>}
-        {children}
       </ScrollView>
       <BottomNav active="home" isGuest={Boolean(onGuestLogin)} />
     </SafeAreaView>

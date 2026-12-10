@@ -102,6 +102,7 @@ function RegisterScreen() {
   const [digits, setDigits] = useState(emptyCode);
   const otp = digits.join('');
   const [step, setStep] = useState<'details' | 'otp'>('details');
+  const [rejectedOtp, setRejectedOtp] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [locked, setLocked] = useState(false);
@@ -116,6 +117,7 @@ function RegisterScreen() {
     setBusy(true); setError('');
     try {
       const result = await requestRegistration(address, password);
+      setRejectedOtp(null);
       setEmail(address); setStep('otp'); setDigits(emptyCode()); setLocked(false); countdown.wait(result.resendAfterSeconds);
     } catch (err) {
       if (err instanceof ApiError && err.problem?.code === 'OTP_RESEND_WAIT' && err.retryAfter) {
@@ -131,8 +133,11 @@ function RegisterScreen() {
     if (otp.length !== 6) return;
     setBusy(true); setError('');
     try {
-      await signIn(await verifyRegistration(email, otp));
+      await signIn(await verifyRegistration(email, otp), 'registration');
     } catch (err) {
+      if (err instanceof ApiError && ['OTP_INVALID', 'OTP_LOCKED'].includes(err.problem?.code ?? '')) {
+        setRejectedOtp(otp);
+      }
       if (err instanceof ApiError && err.problem?.code === 'OTP_LOCKED' && err.retryAfter) {
         setLocked(true); countdown.wait(err.retryAfter);
       }
@@ -140,7 +145,7 @@ function RegisterScreen() {
     } finally { setBusy(false); }
   }
 
-  return <AuthPage key={step} onBack={() => go('login')} progress={step === 'details' ? [1, 2] : [2, 2]} title={step === 'details' ? 'Đăng ký' : 'Xác minh Gmail'}
+  return <AuthPage key={step} onBack={() => go('login')} progress={step === 'details' ? [1, 3] : [2, 3]} title={step === 'details' ? 'Đăng ký' : 'Xác minh Gmail'}
     subtitle={step === 'details' ? 'Dùng Gmail và mật khẩu có ít nhất 8 ký tự.' : `Nhập mã 6 số đã gửi đến ${email}.`}>
     {step === 'details' ? <>
       <Field label="Gmail" value={email} onChangeText={setEmail} email />
@@ -162,7 +167,7 @@ function RegisterScreen() {
         </View>
       </TouchableRipple>
     </> : <>
-      <OtpField digits={digits} onChange={setDigits} />
+      <OtpField registration invalid={otp === rejectedOtp} digits={digits} onChange={setDigits} />
       <ErrorMessage value={error} />
       <PrimaryButton disabled={busy || otp.length !== 6 || (locked && countdown.seconds > 0)} loading={busy} onPress={verify}>
         Xác nhận đăng ký
