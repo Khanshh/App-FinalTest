@@ -1,14 +1,14 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { LoginPage } from './features/auth/LoginPage';
+import { AppRouter } from './app/router';
 import { AppProviders } from './providers/AppProviders';
 import './theme/styles.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppProviders>
-      <LoginPage />
+      <AppRouter />
     </AppProviders>
   </StrictMode>,
 );

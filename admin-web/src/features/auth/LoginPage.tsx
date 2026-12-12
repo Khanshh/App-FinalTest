@@ -30,12 +30,7 @@ export function LoginPage() {
           <Typography.Title id="login-title" level={1}>Đăng nhập quản trị</Typography.Title>
           <p className="login-subtitle">Nhập Gmail và mật khẩu của bạn.</p>
           {error && <Alert className="login-alert" type="error" title={error} showIcon role="alert" />}
-          {status === 'authenticated' ? (
-            <Space vertical>
-              <Typography.Text role="status">Đã xác minh quyền quản trị.</Typography.Text>
-              <Button onClick={() => void signOut()}>Đăng xuất</Button>
-            </Space>
-          ) : status === 'error' ? (
+          {status === 'error' ? (
             <Space wrap>
               <Button type="primary" onClick={retryVerification}>Thử xác minh lại</Button>
               <Button onClick={() => void signOut()}>Dùng tài khoản khác</Button>
