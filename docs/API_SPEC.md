@@ -33,6 +33,16 @@ Chỉ nhận địa chỉ `@gmail.com`, chuẩn hóa chữ thường, dấu ch�
 
 Phiên trả `{userId, email, accessToken, refreshToken, tokenType, accessTokenExpiresAt, refreshTokenExpiresAt}`. Access token có hạn 15 phút, refresh token tối đa 7 ngày. Tài khoản có sẵn từ luồng OTP cũ giữ `password_hash = NULL`; người dùng xác minh Gmail qua quên mật khẩu để đặt mật khẩu lần đầu. Các endpoint OTP đăng nhập cũ `/auth/otp/request` và `/auth/otp/verify` không còn được đăng ký.
 
+### Admin Web
+
+Admin Web dùng các endpoint đăng nhập, làm mới phiên và đăng xuất Identity ở trên. Sau đăng nhập, web gọi endpoint này để backend xác minh phiên và quyền hiện tại:
+
+| Endpoint | Request | Thành công |
+|---|---|---|
+| `GET /api/v1/admin/me` | Bearer access token | `200 {userId, email, roles}`; phản hồi có `Cache-Control: no-store`. |
+
+Endpoint yêu cầu role `ADMIN`, được đọc từ database trên mỗi request. Thiếu token hoặc phiên sai/hết hạn nhận `401 SESSION_INVALID`. Phiên hợp lệ nhưng thiếu `ADMIN` nhận `403 FORBIDDEN`. Lỗi database khi xác minh nhận `503 SESSION_UNAVAILABLE`. Tài khoản nhiều role được phép nếu có `ADMIN`. `ADMIN` không tự cấp `OWNER`.
+
 Lỗi chính: `409 ACCOUNT_EXISTS`, `401 OTP_INVALID`, `401 INVALID_CREDENTIALS`, `401 RESET_INVALID`, `429 OTP_RESEND_WAIT`/`OTP_LOCKED` kèm `Retry-After`, và `503 OTP_UNAVAILABLE`. Validation dùng `422 VALIDATION_ERROR`. Hợp đồng lỗi nghiệp vụ khác vẫn phải chốt theo feature.
 
 ### Notifications trong app
