@@ -166,6 +166,7 @@ const styles = StyleSheet.create({
   statsRow: { flexDirection: 'row', gap: spacing.sm },
   statBox: {
     flex: 1,
+    minWidth: 0,
     borderRadius: 14,
     borderWidth: 1,
     paddingVertical: spacing.md,
@@ -175,7 +176,7 @@ const styles = StyleSheet.create({
   bold: { fontWeight: '700' },
   card: { borderRadius: 16 },
   cardContent: { gap: spacing.xs },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  cardHeader: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'space-between', alignItems: 'center' },
   progress: { height: 6, borderRadius: 999, marginVertical: 4 },
   cardFooter: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'space-between', alignItems: 'center' },
   emptyBox: { paddingVertical: spacing.lg, alignItems: 'center' },

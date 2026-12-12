@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Icon, Text, useTheme } from 'react-native-paper';
 
+import { MotionPressable } from '@/components/Motion';
+import { fontFamily } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 
 export type MainTab = 'home' | 'venues' | 'bookings' | 'messages' | 'account';
@@ -16,7 +18,7 @@ const TABS: { key: MainTab; icon: string; label: string; route?: '/home' | '/ven
 
 export function BottomNav({ active, isGuest = false }: { active: MainTab; isGuest?: boolean }) {
   const theme = useTheme();
-  const { column } = usePageLayout();
+  const { column } = usePageLayout({ inset: 12 });
 
   function handlePress(tab: (typeof TABS)[number]) {
     if (tab.key === active || !tab.route) return;
@@ -36,7 +38,7 @@ export function BottomNav({ active, isGuest = false }: { active: MainTab; isGues
       style={[
         styles.wrapper,
         {
-          backgroundColor: theme.colors.surface,
+          backgroundColor: theme.colors.background,
           borderTopColor: theme.colors.outlineVariant,
         },
       ]}
@@ -46,11 +48,12 @@ export function BottomNav({ active, isGuest = false }: { active: MainTab; isGues
           const isActive = tab.key === active;
           const available = Boolean(tab.route);
           return (
-            <Pressable
+            <MotionPressable
               key={tab.key}
               style={styles.item}
               accessibilityRole="button"
               accessibilityLabel={`${tab.label}${available ? '' : ', chưa khả dụng'}`}
+              accessibilityState={{ selected: isActive }}
               onPress={() => handlePress(tab)}
             >
               <Icon
@@ -67,7 +70,7 @@ export function BottomNav({ active, isGuest = false }: { active: MainTab; isGues
               >
                 {tab.label}
               </Text>
-            </Pressable>
+            </MotionPressable>
           );
         })}
       </View>
@@ -78,7 +81,7 @@ export function BottomNav({ active, isGuest = false }: { active: MainTab; isGues
 const styles = StyleSheet.create({
   wrapper: { borderTopWidth: 1 },
   row: { flexDirection: 'row', paddingTop: 10, paddingBottom: 6 },
-  item: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  label: { fontSize: 10, textAlign: 'center' },
-  activeLabel: { fontWeight: '700' },
+  item: { flex: 1, minWidth: 0, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 5 },
+  label: { fontFamily: fontFamily.medium, fontSize: 10, textAlign: 'center' },
+  activeLabel: { fontFamily: fontFamily.semibold },
 });

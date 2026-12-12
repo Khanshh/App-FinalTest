@@ -1,14 +1,10 @@
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { StyleSheet, useWindowDimensions, Text as NativeText, type TextProps } from 'react-native';
+import { StyleSheet, Text as NativeText, type TextProps } from 'react-native';
 
-export const colors = {
-  ink: '#0E1613', accent: '#0E7A5A', accentSoft: '#E9F5F0', muted: '#6D7A75',
-  faint: '#9DA9A4', surface: '#F5F7F6', background: '#FFFFFF', line: '#E7EBE9',
-};
+import { fontFamily } from '@/theme/theme';
 
 export function Text({ style, ...props }: TextProps) {
   const weight = StyleSheet.flatten(style)?.fontWeight;
-  const family = weight === '600' ? 'BeVietnamSemiBold' : weight === '500' ? 'BeVietnamMedium' : 'BeVietnamRegular';
+  const family = weight === '600' ? fontFamily.semibold : weight === '500' ? fontFamily.medium : fontFamily.regular;
   return <NativeText {...props} style={[style, { fontFamily: family, fontWeight: 'normal', includeFontPadding: false }]} />;
 }
 
@@ -35,12 +31,4 @@ export function Icon({ source, size, color }: { source: IconName; size: number; 
       {glyphs[source]}
     </NativeText>
   );
-}
-
-export function useMessageLayout() {
-  const window = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const width = window.width - insets.left - insets.right;
-  const gutter = Math.max(width < 360 ? 12 : 20, (width - 760) / 2);
-  return { width, gutter };
 }

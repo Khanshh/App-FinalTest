@@ -12,6 +12,14 @@ import { getAppTheme } from '@/theme/theme';
 export { ErrorBoundary } from 'expo-router';
 
 export default function RootLayout() {
+  const [fontsReady, fontError] = useFonts({
+    LucideMessages: require('../../assets/fonts/LucideMessages.ttf'),
+    BeVietnamRegular: require('../../assets/fonts/BeVietnamPro-Regular.ttf'),
+    BeVietnamMedium: require('../../assets/fonts/BeVietnamPro-Medium.ttf'),
+    BeVietnamSemiBold: require('../../assets/fonts/BeVietnamPro-SemiBold.ttf'),
+  });
+
+  if (!fontsReady && !fontError) return null;
   return (
     <AppProviders>
       <Navigation />
@@ -24,14 +32,6 @@ function Navigation() {
   const { preferences, t } = useAccount();
   const { session } = useSession();
   const activeTheme = getAppTheme(preferences.themeMode);
-  const [fontsReady, fontError] = useFonts({
-    LucideMessages: require('../../assets/fonts/LucideMessages.ttf'),
-    BeVietnamRegular: require('../../assets/fonts/BeVietnamPro-Regular.ttf'),
-    BeVietnamMedium: require('../../assets/fonts/BeVietnamPro-Medium.ttf'),
-    BeVietnamSemiBold: require('../../assets/fonts/BeVietnamPro-SemiBold.ttf'),
-  });
-
-  if (!fontsReady && !fontError) return null;
   return (
     <ReducedMotion.Provider value={reduced}>
       <StatusBar style={preferences.themeMode === 'dark' ? 'light' : 'dark'} />

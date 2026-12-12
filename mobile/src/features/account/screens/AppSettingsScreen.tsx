@@ -225,10 +225,10 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: spacing.md,
   },
-  rowInline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  rowInline: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   blockRow: { paddingVertical: 14, paddingHorizontal: spacing.md, gap: spacing.sm },
-  rowLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  rowRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  rowLeft: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0, gap: spacing.md },
+  rowRight: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: spacing.xs },
   permissionActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   logoutBtn: { borderRadius: 12, marginTop: spacing.xs },
 });

@@ -7,13 +7,16 @@ import { IconButton } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FeedbackState } from '@/components/FeedbackState';
+import { MotionPressable } from '@/components/Motion';
 import { useSession } from '@/features/auth/SessionProvider';
 import { ApiError, http } from '@/lib/http';
 import type { Page } from '@/lib/apiTypes';
+import { fontFamily, useDesignColors } from '@/theme/theme';
+import { usePageLayout } from '@/theme/usePageLayout';
 import { messageInboxKey, messagesApi, type ChatMessage, type Conversation } from '../api';
 import { getPreviewThread } from '../previewData';
 
-import { colors, Icon, Text, useMessageLayout } from '../presentation';
+import { Icon, Text } from '../presentation';
 
 function makeMessageId() {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
@@ -46,7 +49,9 @@ function initials(name: string) {
 export function ChatScreen() {
   const [availableHeight, setAvailableHeight] = useState(0);
   const compact = availableHeight > 0 && availableHeight < 440;
-  const { width, gutter } = useMessageLayout();
+  const { contentWidth, horizontalInset: gutter } = usePageLayout({ spacing: 12 });
+  const colors = useDesignColors();
+  const styles = makeStyles(colors);
   const { conversationId } = useLocalSearchParams<{ conversationId: string }>();
   const id = Array.isArray(conversationId) ? conversationId[0] : conversationId;
   const { session } = useSession();
@@ -272,7 +277,7 @@ export function ChatScreen() {
                   {item.type === 'IMAGE' && item.attachments.map(attachment => (
                     <Image key={attachment.mediaAssetId}
                       source={{ uri: mediaUrl(attachment.url), headers: { Authorization: `Bearer ${session?.accessToken ?? ''}` } }}
-                      style={[styles.messageImage, { width: Math.max(1, Math.min(220, width - 2 * gutter - 32)) }]} resizeMode="cover" />
+                      style={[styles.messageImage, { width: Math.max(1, Math.min(220, contentWidth - 32)) }]} resizeMode="cover" />
                   ))}
                   {item.type === 'ACTION' ? <Text style={styles.messageText}>Nội dung cuộc trò chuyện được chia sẻ.</Text> : null}
                   {item.text ? <Text style={[styles.messageText, own && styles.messageTextOwn]}>{item.text}</Text> : null}
@@ -314,25 +319,25 @@ export function ChatScreen() {
               style={[styles.input, { maxHeight: compact ? 56 : 100 }]}
             />}
           </View>
-          <Pressable accessibilityRole="button" style={styles.sendButton}
+          <MotionPressable accessibilityRole="button" style={styles.sendButton}
             accessibilityLabel={pendingImage ? 'Gửi ảnh' : 'Gửi tin nhắn'}
             disabled={(!pendingImage && !text.trim()) || send.isPending || (!session && !isPreview)}
             onPress={pendingImage ? sendImage : sendText}>
-            <Icon source="send" size={18} color="#FFFFFF" />
-          </Pressable>
+            <Icon source="send" size={18} color={colors.onAccent} />
+          </MotionPressable>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   header: { marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
   backButton: { width: 38, height: 38, margin: 0 },
   avatar: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   avatarText: { color: colors.muted, fontSize: 11, fontWeight: '600' },
-  headerCopy: { flex: 1, gap: 1 },
+  headerCopy: { flex: 1, minWidth: 0, gap: 1 },
   headerTitle: { color: colors.ink, fontSize: 13.5, fontWeight: '600' },
   headerSubtitle: { color: colors.muted, fontSize: 10.5 },
   context: { marginVertical: 12, paddingHorizontal: 11, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.surface, borderRadius: 12 },
@@ -349,7 +354,7 @@ const styles = StyleSheet.create({
   bubbleOther: { backgroundColor: colors.surface, borderBottomLeftRadius: 4 },
   bubbleOwn: { backgroundColor: colors.accent, borderBottomRightRadius: 4 },
   messageText: { color: colors.ink, fontSize: 12.5, lineHeight: 17 },
-  messageTextOwn: { color: '#FFFFFF' },
+  messageTextOwn: { color: colors.onAccent },
   messageImage: { aspectRatio: 22 / 17, borderRadius: 10, backgroundColor: colors.line },
   messageTime: { color: colors.faint, fontSize: 9.5 },
   quickReplies: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 12, gap: 6 },
@@ -357,8 +362,8 @@ const styles = StyleSheet.create({
   quickReplyText: { color: colors.muted, fontSize: 10.5, fontWeight: '500' },
   composer: { paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
   inputPill: { flex: 1, minHeight: 44, borderRadius: 22, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.surface },
-  attachButton: { width: 16, height: 32, margin: 0 },
-  input: { flex: 1, padding: 0, fontSize: 12.5, fontFamily: 'BeVietnamRegular', color: colors.ink },
+  attachButton: { width: 26, height: 40, margin: 0 },
+  input: { flex: 1, minWidth: 0, padding: 0, fontSize: 12.5, fontFamily: fontFamily.regular, color: colors.ink },
   sendButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   pendingImageWrap: { position: 'relative', width: 43, height: 43, marginHorizontal: 5 },
   pendingImage: { width: 43, height: 43, borderRadius: 8 },

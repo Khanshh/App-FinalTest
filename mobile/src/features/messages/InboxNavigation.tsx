@@ -1,12 +1,19 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { MotionPressable } from '@/components/Motion';
 import { useSession } from '@/features/auth/SessionProvider';
-import { colors, Icon, Text, type IconName } from './presentation';
+import { useDesignColors } from '@/theme/theme';
+import { usePageLayout } from '@/theme/usePageLayout';
+import { Icon, Text, type IconName } from './presentation';
 
-export function InboxNavigation({ gutter, onSwitchBox }: { gutter: number; onSwitchBox: () => void }) {
+export function InboxNavigation({ onSwitchBox }: { onSwitchBox: () => void }) {
   const { session } = useSession();
+  const { horizontalInset } = usePageLayout({ inset: 12 });
+  const colors = useDesignColors();
   return (
-    <View style={[styles.bottomNav, { paddingHorizontal: Math.max(8, gutter - 8) }]}>
+    <View style={[styles.bottomNav, {
+      paddingHorizontal: horizontalInset, borderTopColor: colors.line, backgroundColor: colors.background,
+    }]}>
       <NavItem icon="house" highlighted label="Trang chủ" onPress={() => router.replace(
         session ? '/home' : { pathname: '/', params: { screen: 'guest' } },
       )} />
@@ -33,27 +40,29 @@ function NavItem({
   highlighted?: boolean;
   onPress?: () => void;
 }) {
+  const colors = useDesignColors();
+  const color = highlighted ? colors.accent : colors.muted;
   const content = (
     <>
-      <Icon source={icon} size={21} color={highlighted ? colors.accent : colors.muted} />
-      <Text style={[styles.navLabel, highlighted && styles.navLabelActive]}>{label}</Text>
+      <Icon source={icon} size={21} color={color} />
+      <Text style={[styles.navLabel, { color }, highlighted && styles.navLabelActive]}>{label}</Text>
     </>
   );
   if (!onPress) return <View style={styles.navItem} accessibilityLabel={`${label}, chưa khả dụng`}>{content}</View>;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={active ? "Chuyển hộp thư khách hàng hoặc chủ sân" : label} onPress={onPress} style={styles.navItem}>
+    <MotionPressable accessibilityRole="button" accessibilityLabel={active ? 'Chuyển hộp thư khách hàng hoặc chủ sân' : label}
+      onPress={onPress} style={styles.navItem}>
       {content}
-    </Pressable>
+    </MotionPressable>
   );
 }
 
 const styles = StyleSheet.create({
   bottomNav: {
-    paddingTop: 11, paddingBottom: 5,
-    borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.background,
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingTop: 10, paddingBottom: 6, borderTopWidth: 1,
+    flexDirection: 'row', justifyContent: 'space-between',
   },
-  navItem: { flex: 1, alignItems: 'center', gap: 5 },
-  navLabel: { textAlign: 'center', color: colors.muted, fontSize: 9.5, fontWeight: '500' },
-  navLabelActive: { color: colors.accent, fontWeight: '600' },
+  navItem: { flex: 1, minWidth: 0, minHeight: 48, justifyContent: 'center', alignItems: 'center', gap: 5 },
+  navLabel: { textAlign: 'center', fontSize: 10, fontWeight: '500' },
+  navLabelActive: { fontWeight: '600' },
 });

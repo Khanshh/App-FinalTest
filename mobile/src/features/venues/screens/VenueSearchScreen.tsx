@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   ActivityIndicator,
@@ -17,9 +17,10 @@ import {
 } from 'react-native-paper';
 
 import { BottomNav } from '@/components/BottomNav';
+import { MotionPressable } from '@/components/Motion';
 import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
-import { spacing } from '@/theme/theme';
+import { fontFamily, spacing } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { searchVenues } from '../api';
 import { countActiveFilters, formatVnd } from '../searchLogic';
@@ -75,7 +76,7 @@ function courtTypeLabel(type: CourtType): string {
 }
 
 export function VenueSearchScreen() {
-  const { height } = usePageLayout();
+  const { compact, height } = usePageLayout();
   const router = useRouter();
   const theme = useTheme();
   const { session } = useSession();
@@ -146,7 +147,7 @@ export function VenueSearchScreen() {
 
   return (
     <Screen safeTop footer={<BottomNav active="venues" isGuest={!session} />}>
-      <Text variant="headlineSmall" style={[styles.bold, { color: theme.colors.onBackground }]}>
+      <Text style={[styles.heading, { color: theme.colors.onBackground }]}>
         Tìm sân
       </Text>
 
@@ -155,16 +156,16 @@ export function VenueSearchScreen() {
           placeholder="Tìm tên sân, cơ sở, địa chỉ..."
           value={filters.query}
           onChangeText={(text) => setFilters((prev) => ({ ...prev, query: text }))}
-          style={[styles.searchbar, { backgroundColor: theme.colors.surface }]}
+          style={[styles.searchbar, { backgroundColor: theme.colors.surfaceVariant }]}
+          inputStyle={styles.searchInput}
         />
-        <Pressable
+        <MotionPressable
           onPress={openFilterModal}
           accessibilityLabel="Mở bộ lọc"
           style={[
             styles.filterBtn,
             {
-              backgroundColor:
-                activeFilterCount > 0 ? theme.colors.primaryContainer : theme.colors.surface,
+              backgroundColor: theme.colors.primaryContainer,
               borderColor:
                 activeFilterCount > 0 ? theme.colors.primary : theme.colors.outlineVariant,
             },
@@ -173,14 +174,14 @@ export function VenueSearchScreen() {
           <Icon
             source="tune-variant"
             size={20}
-            color={activeFilterCount > 0 ? theme.colors.primary : theme.colors.onSurface}
+            color={theme.colors.primary}
           />
           {activeFilterCount > 0 ? (
             <View style={[styles.badge, { backgroundColor: theme.colors.primary }]}>
-              <Text style={styles.badgeText}>{activeFilterCount}</Text>
+              <Text style={[styles.badgeText, { color: theme.colors.onPrimary }]}>{activeFilterCount}</Text>
             </View>
           ) : null}
-        </Pressable>
+        </MotionPressable>
       </View>
 
       <ScrollView
@@ -272,10 +273,10 @@ export function VenueSearchScreen() {
             >
               <Card.Content style={styles.cardContent}>
                 <View style={styles.venueTopRow}>
-                  <Image source={venueImageFor(venue.id)} style={styles.thumb} />
+                  <Image source={venueImageFor(venue.id)} style={[styles.thumb, compact && styles.smallThumb]} />
                   <View style={styles.flexOne}>
                     <View style={styles.rowBetween}>
-                      <Text variant="titleMedium" style={[styles.bold, styles.flexOne]} numberOfLines={1}>
+                      <Text variant="titleMedium" style={[styles.bold, styles.venueName]}>
                         {venue.name}
                       </Text>
                       <View style={styles.ratingBadge}>
@@ -293,7 +294,6 @@ export function VenueSearchScreen() {
                       <Icon source="map-marker-outline" size={14} color={theme.colors.onSurfaceVariant} />
                       <Text
                         variant="bodySmall"
-                        numberOfLines={1}
                         style={[styles.flexOne, { color: theme.colors.onSurfaceVariant }]}
                       >
                         {venue.address}
@@ -339,7 +339,7 @@ export function VenueSearchScreen() {
                 <Divider />
 
                 <View style={styles.rowBetween}>
-                  <View>
+                  <View style={styles.flexOne}>
                     <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
                       {venue.activeCourtCount} sân · {venue.openingTime} – {venue.closingTime}
                     </Text>
@@ -472,8 +472,10 @@ export function VenueSearchScreen() {
 }
 
 const styles = StyleSheet.create({
+  heading: { fontFamily: fontFamily.semibold, fontSize: 26, lineHeight: 34, letterSpacing: -0.6 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  searchbar: { flex: 1, borderRadius: 14, elevation: 0 },
+  searchbar: { flex: 1, minWidth: 0, borderRadius: 14, elevation: 0 },
+  searchInput: { minHeight: 48, fontSize: 13.5 },
   filterBtn: {
     width: 48,
     height: 48,
@@ -493,21 +495,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 4,
   },
-  badgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '700' },
+  badgeText: { fontSize: 10, fontFamily: fontFamily.semibold },
   chipRow: { flexDirection: 'row', gap: spacing.xs, paddingVertical: 2 },
-  summaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   centerState: { alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
   listGap: { gap: spacing.md },
   card: { borderRadius: 16 },
   cardContent: { gap: spacing.sm },
   venueTopRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   thumb: { width: 68, height: 68, borderRadius: 14 },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  smallThumb: { width: 54, height: 54 },
+  rowBetween: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   ratingBadge: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  flexOne: { flex: 1 },
-  bold: { fontWeight: '700' },
+  flexOne: { flex: 1, minWidth: 0 },
+  venueName: { flexGrow: 1, flexShrink: 1, flexBasis: 95 },
+  bold: { fontFamily: fontFamily.semibold },
   dialogBody: { gap: spacing.sm, paddingVertical: spacing.sm },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   switchRow: {

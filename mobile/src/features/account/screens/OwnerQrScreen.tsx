@@ -234,10 +234,11 @@ const styles = StyleSheet.create({
   formGap: { gap: spacing.sm },
   softInput: { borderRadius: 12, borderTopLeftRadius: 12, borderTopRightRadius: 12, overflow: 'hidden' },
   qrSection: { alignItems: 'center', gap: spacing.md },
-  qrHeader: { width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  qrHeader: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'space-between', alignItems: 'center' },
   qrFrame: {
-    width: 180,
-    height: 180,
+    width: '100%',
+    maxWidth: 180,
+    aspectRatio: 1,
     borderRadius: 12,
     borderWidth: 1,
     padding: spacing.sm,
@@ -245,7 +246,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  qrImage: { width: 160, height: 160 },
+  qrImage: { width: '100%', height: '100%' },
   qrEmpty: {
     width: '100%',
     padding: spacing.lg,
@@ -255,7 +256,7 @@ const styles = StyleSheet.create({
   },
   qrActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, width: '100%' },
   flexOne: { flexGrow: 1, flexShrink: 1, flexBasis: 140 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  switchRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   noteBox: { padding: spacing.md, borderRadius: 12 },
   cta: { borderRadius: 12, paddingVertical: 4 },
 });

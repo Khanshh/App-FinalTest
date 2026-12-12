@@ -1,9 +1,10 @@
 import { useFocusEffect } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useState, type ComponentProps, type PropsWithChildren } from 'react';
-import { AccessibilityInfo, Animated, Easing, type ViewStyle, type StyleProp } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Pressable, type PressableProps, type ViewStyle, type StyleProp } from 'react-native';
 import { Button } from 'react-native-paper';
 
 export const ReducedMotion = createContext(false);
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function useSystemReducedMotion() {
   const [reduced, setReduced] = useState(true);
@@ -46,20 +47,6 @@ export function MotionPage({ children }: PropsWithChildren) {
   }}>{children}</Animated.View>;
 }
 
-export function SlideUpSheet({ children }: PropsWithChildren) {
-  const [height, setHeight] = useState(0);
-  const { progress, enter } = useEntrance(460, 0);
-  const measured = height > 0;
-  useEffect(() => {
-    if (measured) return enter();
-  }, [enter, measured]);
-
-  return <Animated.View onLayout={event => setHeight(event.nativeEvent.layout.height)} style={{
-    opacity: measured ? 1 : 0,
-    transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }],
-  }}>{children}</Animated.View>;
-}
-
 export function Reveal({ children, order = 0, style }: PropsWithChildren<{
   order?: number; style?: StyleProp<ViewStyle>;
 }>) {
@@ -96,6 +83,15 @@ export function usePressScale() {
 export function MotionButton({ style, onPressIn, onPressOut, ...props }: ComponentProps<typeof Button>) {
   const press = usePressScale();
   return <Button {...props} style={[style, press.style]}
+    onPressIn={event => { press.onPressIn(); onPressIn?.(event); }}
+    onPressOut={event => { press.onPressOut(); onPressOut?.(event); }} />;
+}
+
+export function MotionPressable({ style, onPressIn, onPressOut, ...props }: Omit<PressableProps, 'style'> & {
+  style?: StyleProp<ViewStyle>;
+}) {
+  const press = usePressScale();
+  return <AnimatedPressable {...props} style={[style, press.style]}
     onPressIn={event => { press.onPressIn(); onPressIn?.(event); }}
     onPressOut={event => { press.onPressOut(); onPressOut?.(event); }} />;
 }

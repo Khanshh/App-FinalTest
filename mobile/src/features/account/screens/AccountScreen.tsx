@@ -18,7 +18,7 @@ import {
 import { BottomNav } from '@/components/BottomNav';
 import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
-import { spacing } from '@/theme/theme';
+import { fontFamily, spacing } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
 import type { AccountRoleView } from '../types';
 
@@ -70,6 +70,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
   const theme = useTheme();
   const { session, signOut } = useSession();
   const { profile, stats, roleView, setRoleView, t } = useAccount();
+  const statDivider = { borderEndWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.outlineVariant };
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [notice, setNotice] = useState('');
 
@@ -84,7 +85,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
   return (
     <Screen safeTop={!forcedRole} footer={!forcedRole ? <BottomNav active="account" isGuest={!session} /> : undefined}>
       <View style={styles.topHeader}>
-        <Text variant="headlineSmall" style={[styles.bold, { color: theme.colors.onBackground }]}>
+        <Text variant="headlineSmall" style={[styles.heading, { color: theme.colors.onBackground }]}>
           {t('account.title')}
         </Text>
         <View style={styles.topActions}>
@@ -147,10 +148,10 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
         </Card.Content>
       </Card>
 
-      <View style={styles.statsRow}>
+      <View style={[styles.statsRow, { backgroundColor: theme.colors.surfaceVariant }]}>
         {isOwnerView ? (
           <>
-            <View style={[styles.statBox, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
+            <View style={[styles.statBox, statDivider]}>
               <Text variant="titleLarge" style={[styles.bold, { color: theme.colors.onSurface }]}>
                 {stats.ownerBookingsCount}
               </Text>
@@ -158,7 +159,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
                 {t('account.statOwnerBookings')}
               </Text>
             </View>
-            <View style={[styles.statBox, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
+            <View style={[styles.statBox, statDivider]}>
               <Text variant="titleLarge" style={[styles.bold, { color: theme.colors.primary }]}>
                 {stats.ownerRevenueLabel}
               </Text>
@@ -166,7 +167,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
                 {t('account.statOwnerRevenue')}
               </Text>
             </View>
-            <View style={[styles.statBox, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
+            <View style={styles.statBox}>
               <Text variant="titleLarge" style={[styles.bold, { color: theme.colors.onSurface }]}>
                 {stats.occupancyPercent}%
               </Text>
@@ -177,7 +178,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
           </>
         ) : (
           <>
-            <View style={[styles.statBox, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
+            <View style={[styles.statBox, statDivider]}>
               <Text variant="titleLarge" style={[styles.bold, { color: theme.colors.onSurface }]}>
                 {stats.bookingsCount}
               </Text>
@@ -185,7 +186,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
                 {t('account.statBookings')}
               </Text>
             </View>
-            <View style={[styles.statBox, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
+            <View style={[styles.statBox, statDivider]}>
               <Text variant="titleLarge" style={[styles.bold, { color: theme.colors.primary }]}>
                 {stats.playHours}g
               </Text>
@@ -193,7 +194,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
                 {t('account.statHours')}
               </Text>
             </View>
-            <View style={[styles.statBox, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
+            <View style={styles.statBox}>
               <Text variant="titleLarge" style={[styles.bold, { color: theme.colors.onSurface }]}>
                 {stats.favoriteVenues}
               </Text>
@@ -320,22 +321,21 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
 }
 
 const styles = StyleSheet.create({
-  topHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  topActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  iconButton: { padding: spacing.xs },
-  bold: { fontWeight: '700' },
+  topHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
+  topActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  iconButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  heading: { fontFamily: fontFamily.semibold, fontSize: 24, flexShrink: 1 },
+  bold: { fontFamily: fontFamily.semibold },
   card: { borderRadius: 16, overflow: 'hidden' },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  profileInfo: { flex: 1, gap: 2 },
+  profileInfo: { flex: 1, minWidth: 0, gap: 3 },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, marginTop: 4 },
   roleBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
-  statsRow: { flexDirection: 'row', gap: spacing.sm },
+  statsRow: { flexDirection: 'row', borderRadius: 16, paddingVertical: 14 },
   statBox: {
     flex: 1,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
+    minWidth: 0,
+    paddingHorizontal: spacing.xs,
     alignItems: 'center',
     gap: 2,
   },
@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: spacing.md,
   },
-  menuLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1 },
-  menuTextGroup: { flex: 1, gap: 2 },
-  logoutBtn: { borderRadius: 12, marginTop: spacing.xs },
+  menuLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1, minWidth: 0 },
+  menuTextGroup: { flex: 1, minWidth: 0, gap: 2 },
+  logoutBtn: { borderRadius: 16, marginTop: spacing.xs },
 });

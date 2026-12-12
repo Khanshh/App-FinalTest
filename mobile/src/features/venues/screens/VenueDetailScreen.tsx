@@ -16,7 +16,7 @@ import {
 import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
 import { messageInboxKey, messagesApi } from '@/features/messages/api';
-import { spacing } from '@/theme/theme';
+import { fontFamily, spacing } from '@/theme/theme';
 import { fetchVenueDetail } from '../api';
 import { formatVnd } from '../searchLogic';
 import { venueImageFor } from '../venueImages';
@@ -84,15 +84,15 @@ export function VenueDetailScreen() {
   }
 
   return (
-    <Screen>
+    <Screen spacing={11}>
+      <Image source={venueImageFor(venue.id)} style={styles.heroImage} resizeMode="cover" />
       <Card
-        mode="outlined"
-        style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
+        mode="contained"
+        style={[styles.card, { backgroundColor: theme.colors.background }]}
       >
-        <Image source={venueImageFor(venue.id)} style={styles.heroImage} resizeMode="cover" />
         <Card.Content style={styles.contentGap}>
           <View style={styles.rowBetween}>
-            <Text variant="headlineSmall" style={[styles.bold, styles.flexOne]}>
+            <Text style={[styles.title, styles.flexOne]}>
               {venue.name}
             </Text>
             <View style={styles.ratingRow}>
@@ -161,6 +161,7 @@ export function VenueDetailScreen() {
             </Text>
           ) : null}
 
+          <Text style={styles.sectionTitle}>Tiện ích</Text>
           <View style={styles.wrapRow}>
             {venue.amenities.map((amenity) => (
               <Chip key={amenity} compact>
@@ -207,10 +208,10 @@ export function VenueDetailScreen() {
 const styles = StyleSheet.create({
   centerState: { alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
   card: { borderRadius: 16, overflow: 'hidden' },
-  heroImage: { width: '100%', aspectRatio: 2 },
-  contentGap: { gap: spacing.sm, paddingTop: spacing.md },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  heroImage: { width: '100%', aspectRatio: 2, borderRadius: 18 },
+  contentGap: { gap: spacing.sm, paddingHorizontal: 0, paddingVertical: spacing.sm },
+  rowBetween: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   courtRow: {
@@ -220,6 +221,8 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.sm,
   },
-  flexOne: { flex: 1 },
-  bold: { fontWeight: '700' },
+  flexOne: { flex: 1, minWidth: 0 },
+  title: { fontSize: 23, lineHeight: 30, fontFamily: fontFamily.semibold },
+  sectionTitle: { fontSize: 13.5, fontFamily: fontFamily.semibold },
+  bold: { fontFamily: fontFamily.semibold },
 });

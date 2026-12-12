@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
   flexOne: { flexBasis: 145, flexGrow: 1, flexShrink: 1 },
   stepperRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
   stepperControls: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  qtyText: { minWidth: 44, textAlign: 'center', fontWeight: '700' },
+  qtyText: { minWidth: 44, flexShrink: 1, textAlign: 'center', fontWeight: '700' },
   noteBox: { padding: spacing.md, borderRadius: 12 },
-  cta: { borderRadius: 12, paddingVertical: 4 },
+  cta: { borderRadius: 14, paddingVertical: 4 },
 });

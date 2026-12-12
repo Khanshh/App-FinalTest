@@ -7,12 +7,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { FeedbackState } from '@/components/FeedbackState';
 import { ApiError } from '@/lib/http';
 import { useSession } from '@/features/auth/SessionProvider';
-import { spacing } from '@/theme/theme';
+import { MotionPressable } from '@/components/Motion';
+import { spacing, useDesignColors } from '@/theme/theme';
+import { usePageLayout } from '@/theme/usePageLayout';
 import { messageInboxKey, messagesApi, type Conversation } from '../api';
 import { ownerPreviewConversations } from '../previewData';
 
 import { InboxNavigation } from '../InboxNavigation';
-import { colors, Icon, Text, useMessageLayout } from '../presentation';
+import { Icon, Text } from '../presentation';
 
 type OwnerFilter = 'all' | 'pending' | 'replied';
 const filters: { key: OwnerFilter; label: string }[] = [
@@ -50,7 +52,9 @@ function errorText(error: Error) {
 }
 
 export function OwnerInboxScreen() {
-  const { gutter } = useMessageLayout();
+  const { horizontalInset: gutter } = usePageLayout({ spacing: 14 });
+  const colors = useDesignColors();
+  const styles = makeStyles(colors);
   const { session, signInDevelopment } = useSession();
   const isPreview = __DEV__ && !session?.accessToken;
   const [filter, setFilter] = useState<OwnerFilter>('all');
@@ -142,6 +146,7 @@ export function OwnerInboxScreen() {
         )}
         renderItem={({ item }) => (
           <OwnerConversationRow
+            styles={styles}
             item={item}
             onPress={() => router.push(`/messages/${item.id}`)}
           />
@@ -159,16 +164,18 @@ export function OwnerInboxScreen() {
         refreshing={inbox.isRefetching && !inbox.isFetchingNextPage}
         onRefresh={() => void inbox.refetch()}
       />
-      <InboxNavigation gutter={gutter} onSwitchBox={() => void openCustomerInbox()} />
+      <InboxNavigation onSwitchBox={() => void openCustomerInbox()} />
     </SafeAreaView>
   );
 }
 
-function OwnerConversationRow({ item, onPress }: { item: Conversation; onPress: () => void }) {
+function OwnerConversationRow({ item, onPress, styles }: {
+  item: Conversation; onPress: () => void; styles: ReturnType<typeof makeStyles>;
+}) {
   const name = conversationName(item);
   const unread = item.unreadCount > 0;
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="button"
       accessibilityLabel={`${name}, ${item.lastMessage?.preview ?? 'Chưa có tin nhắn'}, ${item.needsReply ? 'cần phản hồi' : 'đã phản hồi'}`}
       onPress={onPress}
@@ -193,18 +200,18 @@ function OwnerConversationRow({ item, onPress }: { item: Conversation; onPress: 
           </View>
         )}
       </View>
-    </Pressable>
+    </MotionPressable>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   header: { marginTop: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { color: colors.ink, letterSpacing: -0.6, fontSize: 24, fontWeight: '600' },
   replyNotice: { marginTop: 14, paddingHorizontal: 12, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.accentSoft, borderRadius: 14 },
   noticeTitle: { flex: 1, color: colors.accent, fontSize: 12, fontWeight: '600' },
   segments: { marginTop: 14, marginBottom: 14, flexDirection: 'row', gap: 4, padding: 4, backgroundColor: colors.surface, borderRadius: 14 },
-  segment: { flex: 1, minHeight: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderRadius: 10 },
+  segment: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderRadius: 10 },
   segmentSelected: { backgroundColor: colors.background },
   filterText: { textAlign: 'center', color: colors.muted, fontSize: 11.5, fontWeight: '500' },
   filterTextSelected: { color: colors.ink, fontWeight: '600' },
@@ -213,7 +220,7 @@ const styles = StyleSheet.create({
   row: { minHeight: 64, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   avatarText: { color: colors.muted, fontSize: 13, fontWeight: '600' },
-  rowCopy: { flex: 1, gap: 3 },
+  rowCopy: { flex: 1, minWidth: 0, gap: 3 },
   rowHeading: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rowTitle: { flexShrink: 1, color: colors.ink, fontSize: 13.5, fontWeight: '600' },
   preview: { color: colors.muted, fontSize: 11.5 },
@@ -221,7 +228,7 @@ const styles = StyleSheet.create({
   rowRight: { minWidth: 52, alignItems: 'flex-end', gap: 5 },
   time: { color: colors.faint, fontSize: 10.5 },
   unreadBadge: { minWidth: 18, minHeight: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  unreadBadgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '600' },
+  unreadBadgeText: { color: colors.onAccent, fontSize: 10, fontWeight: '600' },
   divider: { height: 1, backgroundColor: colors.line },
   footer: { paddingVertical: spacing.sm },
 });

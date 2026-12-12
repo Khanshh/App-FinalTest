@@ -8,12 +8,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { FeedbackState } from '@/components/FeedbackState';
 import { ApiError } from '@/lib/http';
 import { useSession } from '@/features/auth/SessionProvider';
-import { spacing } from '@/theme/theme';
+import { MotionPressable } from '@/components/Motion';
+import { fontFamily, spacing, useDesignColors } from '@/theme/theme';
+import { usePageLayout } from '@/theme/usePageLayout';
 import { messageInboxKey, messagesApi, type Conversation } from '../api';
 import { customerPreviewConversations } from '../previewData';
 
 import { InboxNavigation } from '../InboxNavigation';
-import { colors, Icon, Text, useMessageLayout } from '../presentation';
+import { Icon, Text } from '../presentation';
 
 type InboxFilter = 'all' | 'unread' | 'venue' | 'support';
 const filters: { key: InboxFilter; label: string }[] = [
@@ -56,7 +58,9 @@ function errorText(error: Error) {
 }
 
 export function CustomerInboxScreen() {
-  const { gutter } = useMessageLayout();
+  const { horizontalInset: gutter } = usePageLayout({ spacing: 14 });
+  const colors = useDesignColors();
+  const styles = makeStyles(colors);
   const { session, signInDevelopment } = useSession();
   const isPreview = __DEV__ && !session?.accessToken;
   const client = useQueryClient();
@@ -185,7 +189,7 @@ export function CustomerInboxScreen() {
             )}
           </>
         )}
-        renderItem={({ item, index }) => <ConversationRow tinted={index < 4} item={item} onPress={() => openConversation(item)} />}
+        renderItem={({ item, index }) => <ConversationRow styles={styles} tinted={index < 4} item={item} onPress={() => openConversation(item)} />}
         ItemSeparatorComponent={({ leadingItem }) => !isPreview || customerPreviewConversations.indexOf(leadingItem) < 3 ? <View style={styles.divider} /> : null}
         onEndReached={loadMore}
         onEndReachedThreshold={0.25}
@@ -200,16 +204,18 @@ export function CustomerInboxScreen() {
         onRefresh={() => void inbox.refetch()}
       />
 
-      <InboxNavigation gutter={gutter} onSwitchBox={() => void openOwnerInbox()} />
+      <InboxNavigation onSwitchBox={() => void openOwnerInbox()} />
     </SafeAreaView>
   );
 }
 
-function ConversationRow({ item, onPress, tinted }: { tinted: boolean; item: Conversation; onPress: () => void }) {
+function ConversationRow({ item, onPress, tinted, styles }: {
+  tinted: boolean; item: Conversation; onPress: () => void; styles: ReturnType<typeof makeStyles>;
+}) {
   const name = conversationName(item);
   const unread = item.unreadCount > 0;
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="button"
       accessibilityLabel={`${name}, ${item.lastMessage?.preview ?? 'Chưa có tin nhắn'}, ${item.unreadCount} tin chưa đọc`}
       onPress={onPress}
@@ -232,11 +238,11 @@ function ConversationRow({ item, onPress, tinted }: { tinted: boolean; item: Con
           </View>
         )}
       </View>
-    </Pressable>
+    </MotionPressable>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   header: { marginTop: 2, marginBottom: 14, minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { flex: 1, letterSpacing: -0.6, color: colors.ink, fontSize: 24, fontWeight: '600' },
@@ -245,7 +251,7 @@ const styles = StyleSheet.create({
     minHeight: 42, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center',
     gap: 9, backgroundColor: colors.surface, borderRadius: 12,
   },
-  searchInput: { flex: 1, minHeight: 42, padding: 0, color: colors.ink, fontFamily: 'BeVietnamRegular', fontSize: 12.5 },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 42, padding: 0, color: colors.ink, fontFamily: fontFamily.regular, fontSize: 12.5 },
   filterStrip: { flexGrow: 0, flexShrink: 0, marginVertical: 14 },
   filters: { gap: 8 },
   filterChip: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 9, backgroundColor: colors.surface },
@@ -261,7 +267,7 @@ const styles = StyleSheet.create({
   },
   avatarVenue: { backgroundColor: colors.surface },
   avatarText: { color: colors.accent, fontSize: 13, fontWeight: '600' },
-  rowCopy: { flex: 1, gap: 3 },
+  rowCopy: { flex: 1, minWidth: 0, gap: 3 },
   rowTitle: { color: colors.ink, fontSize: 13.5, fontWeight: '600' },
   preview: { color: colors.muted, fontSize: 11.5 },
   previewUnread: { color: colors.ink },
@@ -271,7 +277,7 @@ const styles = StyleSheet.create({
     minWidth: 18, minHeight: 18, paddingHorizontal: 4, borderRadius: 9,
     backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center',
   },
-  unreadBadgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '600' },
+  unreadBadgeText: { color: colors.onAccent, fontSize: 10, fontWeight: '600' },
   divider: { height: 1, backgroundColor: colors.line },
   footer: { paddingVertical: spacing.sm },
 });
