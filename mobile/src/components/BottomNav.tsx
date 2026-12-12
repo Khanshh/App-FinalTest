@@ -6,11 +6,11 @@ import { usePageLayout } from '@/theme/usePageLayout';
 
 export type MainTab = 'home' | 'venues' | 'bookings' | 'messages' | 'account';
 
-const TABS: { key: MainTab; icon: string; label: string; route?: '/home' | '/venues' | '/account' }[] = [
+const TABS: { key: MainTab; icon: string; label: string; route?: '/home' | '/venues' | '/messages' | '/account' }[] = [
   { key: 'home', icon: 'home-outline', label: 'Trang chủ', route: '/home' },
   { key: 'venues', icon: 'magnify', label: 'Tìm sân', route: '/venues' },
   { key: 'bookings', icon: 'calendar-check-outline', label: 'Lịch đặt' },
-  { key: 'messages', icon: 'chat-outline', label: 'Tin nhắn' },
+  { key: 'messages', icon: 'chat-outline', label: 'Tin nhắn', route: '/messages' },
   { key: 'account', icon: 'account-outline', label: 'Tài khoản', route: '/account' },
 ];
 
@@ -22,6 +22,10 @@ export function BottomNav({ active, isGuest = false }: { active: MainTab; isGues
     if (tab.key === active || !tab.route) return;
     if (tab.key === 'home' && isGuest) {
       router.replace({ pathname: '/', params: { screen: 'guest' } });
+      return;
+    }
+    if (tab.key === 'messages' && isGuest && !__DEV__) {
+      router.replace({ pathname: '/', params: { screen: 'login' } });
       return;
     }
     router.replace(tab.route);

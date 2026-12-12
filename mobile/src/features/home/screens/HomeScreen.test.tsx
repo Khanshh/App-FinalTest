@@ -1,10 +1,12 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import HomeRoute from '@/app/home';
 import { HomeScreen } from './HomeScreen';
 
+jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
 jest.mock('@/features/notifications/NotificationBell', () => ({ NotificationBell: () => null }));
 const mockProfile = { userId: 'current', fullName: 'Mai Anh' };
 jest.mock('@/features/account/AccountProvider', () => ({
@@ -43,4 +45,10 @@ it('greets the signed-in profile and omits another account’s cached name', asy
   } finally {
     mockProfile.userId = 'current';
   }
+});
+
+it('opens the inbox from the signed-in home', async () => {
+  await render(<SafeAreaProvider><PaperProvider><HomeRoute /></PaperProvider></SafeAreaProvider>);
+  await fireEvent.press(screen.getByLabelText('Tin nhắn'));
+  expect(router.replace).toHaveBeenCalledWith('/messages');
 });

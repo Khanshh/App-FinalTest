@@ -1,6 +1,7 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Linking, StyleSheet, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import {
   ActivityIndicator,
   Button,
@@ -13,6 +14,8 @@ import {
 } from 'react-native-paper';
 
 import { Screen } from '@/components/Screen';
+import { useSession } from '@/features/auth/SessionProvider';
+import { messageInboxKey, messagesApi } from '@/features/messages/api';
 import { spacing } from '@/theme/theme';
 import { fetchVenueDetail } from '../api';
 import { formatVnd } from '../searchLogic';
@@ -25,6 +28,12 @@ export function VenueDetailScreen() {
   const [venue, setVenue] = useState<VenueDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const { session } = useSession();
+  const queryClient = useQueryClient();
+  const openChat = useMutation({
+    mutationFn: ({ accessToken, venueId }: { accessToken: string; venueId: string }) =>
+      messagesApi.openVenue(accessToken, venueId),
+  });
 
   const loadDetail = useCallback(async () => {
     if (!id) {
@@ -121,6 +130,30 @@ export function VenueDetailScreen() {
               Gọi sân
             </Button>
           </View>
+
+          <Button
+            mode="outlined"
+            icon="chat-outline"
+            loading={openChat.isPending}
+            disabled={openChat.isPending}
+            onPress={() => {
+              if (!session) {
+                router.push({ pathname: '/', params: { screen: 'login' } });
+                return;
+              }
+              openChat.mutate({ accessToken: session.accessToken, venueId: venue.id }, {
+                onSuccess: ({ id: conversationId }) => {
+                  void queryClient.invalidateQueries({ queryKey: messageInboxKey(session.userId, 'customer') });
+                  router.push({ pathname: '/messages/[conversationId]', params: { conversationId } });
+                },
+              });
+            }}
+          >
+            Nhắn tin cho chủ sân
+          </Button>
+          {openChat.error && <Text accessibilityRole="alert" style={{ color: theme.colors.error }}>
+            {openChat.error.message}
+          </Text>}
 
           {venue.description ? (
             <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>

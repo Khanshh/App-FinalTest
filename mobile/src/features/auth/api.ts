@@ -34,6 +34,10 @@ export async function completePasswordReset(resetToken: string, newPassword: str
   await http.post('/auth/password/forgot/complete', { resetToken, newPassword });
 }
 
+export async function createDevelopmentSession(role: 'CUSTOMER' | 'OWNER') {
+  return (await http.post<LoginSession>('/auth/dev/session', { role })).data;
+}
+
 export async function renewSession(refreshToken: string) {
   return (await http.post<LoginSession>('/auth/refresh', { refreshToken })).data;
 }

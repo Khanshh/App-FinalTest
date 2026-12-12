@@ -1,10 +1,21 @@
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 CourtType = Literal["INDOOR", "OUTDOOR", "MIXED"]
 VenueSort = Literal["relevance", "price_asc", "price_desc", "rating_desc", "distance_asc"]
+
+
+class VenueCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=100)
+
+
+class VenueResponse(BaseModel):
+    id: UUID
+    name: str
 
 
 class PublicCourtDto(BaseModel):

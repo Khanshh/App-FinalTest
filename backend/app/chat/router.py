@@ -1,0 +1,125 @@
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Query, Response
+
+from app.chat.schemas import (
+    ConversationClaimResponse,
+    ConversationCreateRequest,
+    ConversationCreateResponse,
+    ConversationListResponse,
+    MarkReadRequest,
+    MessageCreateRequest,
+    MessageHistoryResponse,
+    MessageResponse,
+    ReadCursorResponse,
+)
+from app.chat.service import (
+    claim_support_conversation,
+    create_support_conversation,
+    create_venue_conversation,
+    get_message_history,
+    list_conversations,
+    mark_conversation_read,
+)
+from app.chat.service import (
+    send_message as send_chat_message,
+)
+from app.core.problems import ApiProblem
+from app.identity.dependencies import CurrentUser, Database
+
+router = APIRouter(prefix="/conversations")
+
+
+@router.get("", response_model=ConversationListResponse)
+def conversations(
+    user: CurrentUser,
+    db: Database,
+    page: Annotated[int, Query(ge=0)] = 0,
+    size: Annotated[int, Query(ge=1, le=100)] = 20,
+    kind: Annotated[Literal["VENUE", "SUPPORT"] | None, Query()] = None,
+    box: Annotated[Literal["customer", "owner", "support"] | None, Query()] = None,
+) -> ConversationListResponse:
+    items, total = list_conversations(db, user, page=page, size=size, kind=kind, box=box)
+    return ConversationListResponse(items=items, page=page, size=size, total_elements=total)
+
+
+@router.post("", response_model=ConversationCreateResponse, status_code=201)
+def create_conversation(
+    body: ConversationCreateRequest,
+    response: Response,
+    user: CurrentUser,
+    db: Database,
+) -> ConversationCreateResponse:
+    if body.kind == "VENUE":
+        conversation, created = create_venue_conversation(db, user, body.venue_id)
+    else:
+        conversation, created = create_support_conversation(db, user)
+    if not created:
+        response.status_code = 200
+    return conversation
+
+
+@router.get("/{conversation_id}/messages", response_model=MessageHistoryResponse)
+def message_history(
+    conversation_id: UUID,
+    user: CurrentUser,
+    db: Database,
+    after_sequence: Annotated[int | None, Query(ge=0)] = None,
+    before_sequence: Annotated[int | None, Query(gt=0)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> MessageHistoryResponse:
+    if after_sequence is not None and before_sequence is not None:
+        raise ApiProblem(
+            422,
+            "VALIDATION_ERROR",
+            "Chỉ được truyền một trong afterSequence hoặc beforeSequence.",
+        )
+    result = get_message_history(
+        db,
+        user,
+        conversation_id,
+        after_sequence=after_sequence,
+        before_sequence=before_sequence,
+        limit=limit,
+    )
+    return MessageHistoryResponse(
+        items=result.items,
+        has_more_before=result.has_more_before,
+        has_more_after=result.has_more_after,
+        oldest_sequence=result.oldest_sequence,
+        latest_sequence=result.latest_sequence,
+    )
+
+
+@router.post("/{conversation_id}/messages", response_model=MessageResponse, status_code=201)
+def send_message(
+    conversation_id: UUID,
+    body: MessageCreateRequest,
+    response: Response,
+    user: CurrentUser,
+    db: Database,
+) -> MessageResponse:
+    message, created = send_chat_message(db, user, conversation_id, body)
+    if not created:
+        response.status_code = 200
+    return message
+
+
+@router.patch("/{conversation_id}/read", response_model=ReadCursorResponse)
+def mark_read(
+    conversation_id: UUID,
+    body: MarkReadRequest,
+    user: CurrentUser,
+    db: Database,
+) -> ReadCursorResponse:
+    return mark_conversation_read(db, user, conversation_id, body)
+
+
+@router.post("/{conversation_id}/claim", response_model=ConversationClaimResponse)
+def claim_conversation(
+    conversation_id: UUID,
+    user: CurrentUser,
+    db: Database,
+) -> ConversationClaimResponse:
+    return claim_support_conversation(db, user, conversation_id)

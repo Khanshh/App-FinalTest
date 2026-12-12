@@ -21,7 +21,6 @@ from app.identity.otp import (
     InvalidCredentials,
     InvalidOtp,
     InvalidReset,
-    LoginSession,
     MailboxLocked,
     OtpUnavailable,
     ResendTooSoon,
@@ -32,6 +31,7 @@ from app.identity.otp import (
     verify_registration,
     verify_reset_code,
 )
+from app.identity.sessions import LoginSession
 
 router = APIRouter(prefix="/auth")
 Database = Annotated[Session, Depends(get_db)]

@@ -38,6 +38,7 @@ class Venue(Base):
             name="ck_venues_operating_hours",
         ),
         Index("ix_venues_owner_id", "owner_id"),
+        Index("ix_venues_owner_created", "owner_id", "created_at", "id"),
     )
 
     id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
@@ -45,8 +46,8 @@ class Venue(Base):
         PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
     name: Mapped[str] = mapped_column(String(150), nullable=False)
-    address: Mapped[str] = mapped_column(Text, nullable=False)
-    contact_phone: Mapped[str] = mapped_column(String(20), nullable=False)
+    address: Mapped[str | None] = mapped_column(Text)
+    contact_phone: Mapped[str | None] = mapped_column(String(20))
     description: Mapped[str | None] = mapped_column(Text)
     amenities: Mapped[str | None] = mapped_column(Text)
     court_type: Mapped[str] = mapped_column(

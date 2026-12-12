@@ -1,9 +1,11 @@
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import '@/config/env';
 import { MotionPage, ReducedMotion, useSystemReducedMotion } from '@/components/Motion';
 import { useAccount } from '@/features/account/AccountProvider';
+import { useSession } from '@/features/auth/SessionProvider';
 import { AppProviders } from '@/providers/AppProviders';
 import { getAppTheme } from '@/theme/theme';
 
@@ -20,8 +22,16 @@ export default function RootLayout() {
 function Navigation() {
   const reduced = useSystemReducedMotion();
   const { preferences, t } = useAccount();
+  const { session } = useSession();
   const activeTheme = getAppTheme(preferences.themeMode);
+  const [fontsReady, fontError] = useFonts({
+    LucideMessages: require('../../assets/fonts/LucideMessages.ttf'),
+    BeVietnamRegular: require('../../assets/fonts/BeVietnamPro-Regular.ttf'),
+    BeVietnamMedium: require('../../assets/fonts/BeVietnamPro-Medium.ttf'),
+    BeVietnamSemiBold: require('../../assets/fonts/BeVietnamPro-SemiBold.ttf'),
+  });
 
+  if (!fontsReady && !fontError) return null;
   return (
     <ReducedMotion.Provider value={reduced}>
       <StatusBar style={preferences.themeMode === 'dark' ? 'light' : 'dark'} />
@@ -50,6 +60,11 @@ function Navigation() {
         <Stack.Screen name="account/help" options={{ title: t('help.title') }} />
         <Stack.Screen name="venues/index" options={{ headerShown: false }} />
         <Stack.Screen name="venues/[id]" options={{ title: 'Chi tiết cơ sở' }} />
+        <Stack.Protected guard={Boolean(session) || __DEV__}>
+          <Stack.Screen name="messages/index" options={{ headerShown: false }} />
+          <Stack.Screen name="messages/owner" options={{ headerShown: false }} />
+          <Stack.Screen name="messages/[conversationId]" options={{ headerShown: false }} />
+        </Stack.Protected>
         <Stack.Screen name="+not-found" options={{ title: 'Không tìm thấy' }} />
       </Stack>
     </ReducedMotion.Provider>

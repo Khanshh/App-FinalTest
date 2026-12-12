@@ -25,7 +25,7 @@ const clients: QueryClient[] = [];
 async function openInbox(loggedIn = true) {
   jest.mocked(useSession).mockReturnValue({
     session: loggedIn ? { userId: 'user-a', accessToken: 'token-a' } as ReturnType<typeof useSession>['session'] : null,
-    signIn: jest.fn(), signOut: jest.fn(),
+    signIn: jest.fn(), signInDevelopment: jest.fn(), signOut: jest.fn(),
   });
   const client = new QueryClient({ defaultOptions: {
     queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity },
@@ -86,7 +86,7 @@ it('isolates cached inbox data when switching accounts', async () => {
   expect(await screen.findByText('Nhắc lịch chơi')).toBeTruthy();
   jest.mocked(useSession).mockReturnValue({
     session: { userId: 'user-b', accessToken: 'token-b' } as ReturnType<typeof useSession>['session'],
-    signIn: jest.fn(), signOut: jest.fn(),
+    signIn: jest.fn(), signInDevelopment: jest.fn(), signOut: jest.fn(),
   });
   await rerender(<QueryClientProvider client={client}>
     <SafeAreaProvider><PaperProvider theme={theme} settings={{ icon: () => null }}>

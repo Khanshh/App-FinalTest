@@ -5,7 +5,7 @@ import { ActivityIndicator, Button, Text } from 'react-native-paper';
 import { Screen } from '@/components/Screen';
 import { ApiError } from '@/lib/http';
 import { queryClient } from '@/lib/queryClient';
-import { renewSession, revokeSession, type LoginSession } from './api';
+import { createDevelopmentSession, renewSession, revokeSession, type LoginSession } from './api';
 import { RegistrationProfile } from './RegistrationProfile';
 
 const key = 'shuttle.refreshToken';
@@ -13,6 +13,7 @@ const pendingProfileKey = (userId: string) => `shuttle.pendingProfile.${userId}`
 const Context = createContext<{
   session: LoginSession | null;
   signIn: (value: LoginSession, source?: 'registration') => Promise<void>;
+  signInDevelopment: (role: 'CUSTOMER' | 'OWNER') => Promise<void>;
   signOut: () => Promise<void>;
 } | null>(null);
 
@@ -91,6 +92,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
     setSession(next);
   }
 
+  async function signInDevelopment(role: 'CUSTOMER' | 'OWNER') {
+    if (!__DEV__) throw new Error('Phiên thử nghiệm chỉ dùng trong bản phát triển.');
+    await signIn(await createDevelopmentSession(role));
+  }
+
   async function signOut() {
     generation.current++;
     setLoading(true);
@@ -116,5 +122,5 @@ export function SessionProvider({ children }: PropsWithChildren) {
       await SecureStore.deleteItemAsync(pendingProfileKey(session.userId));
       setNeedsProfile(false);
     }} />;
-  return <Context.Provider value={{ session, signIn, signOut }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ session, signIn, signInDevelopment, signOut }}>{children}</Context.Provider>;
 }

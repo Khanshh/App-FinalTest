@@ -1,16 +1,31 @@
 import hashlib
 import secrets
-from datetime import timedelta
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.identity.models import AuthSession, User
-from app.identity.otp import LoginSession, utc_now
 
 
 class InvalidSession(Exception):
     pass
+
+
+@dataclass
+class LoginSession:
+    user_id: UUID
+    email: str
+    access_token: str
+    refresh_token: str
+    access_expires_at: datetime
+    refresh_expires_at: datetime
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
 
 
 def refresh_session(db: Session, token: str) -> LoginSession:

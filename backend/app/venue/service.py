@@ -20,6 +20,40 @@ class VenueNotFoundError(Exception):
 
 
 @dataclass(frozen=True)
+class VenueChatTarget:
+    id: UUID
+    owner_id: UUID
+    name: str
+
+
+def create_venue(db: Session, *, owner_id: UUID, name: str) -> Venue:
+    venue = Venue(owner_id=owner_id, name=name)
+    db.add(venue)
+    db.flush()
+    return venue
+
+
+def get_chat_target(db: Session, venue_id: UUID, *, lock: bool = False) -> VenueChatTarget | None:
+    query = select(Venue).where(Venue.id == venue_id)
+    if lock:
+        query = query.with_for_update()
+    venue = db.scalar(query)
+    if venue is None:
+        return None
+    return VenueChatTarget(id=venue.id, owner_id=venue.owner_id, name=venue.name)
+
+
+def get_chat_targets(db: Session, venue_ids: set[UUID]) -> dict[UUID, VenueChatTarget]:
+    if not venue_ids:
+        return {}
+    venues = db.scalars(select(Venue).where(Venue.id.in_(venue_ids))).all()
+    return {
+        venue.id: VenueChatTarget(id=venue.id, owner_id=venue.owner_id, name=venue.name)
+        for venue in venues
+    }
+
+
+@dataclass(frozen=True)
 class VenueSearchParams:
     q: str = ""
     max_distance_km: float | None = None
@@ -49,7 +83,7 @@ def _relevance_score(venue: Venue, court_names: list[str], query: str) -> int:
         return 0
     score = 0
     name_l = venue.name.lower()
-    addr_l = venue.address.lower()
+    addr_l = (venue.address or "").lower()
     if name_l == query:
         score += 100
     elif name_l.startswith(query):
@@ -71,8 +105,8 @@ def _build_summary(venue: Venue, courts: list[Court], query: str) -> PublicVenue
     return PublicVenueSummaryDto(
         id=venue.id,
         name=venue.name,
-        address=venue.address,
-        contactPhone=venue.contact_phone,
+        address=venue.address or "",
+        contactPhone=venue.contact_phone or "",
         description=venue.description,
         courtType=venue.court_type,  # type: ignore[arg-type]
         amenities=_parse_amenities(venue.amenities),
@@ -92,7 +126,12 @@ def _build_summary(venue: Venue, courts: list[Court], query: str) -> PublicVenue
 def search_public_venues(db: Session, params: VenueSearchParams) -> VenueSearchPageDto:
     # Chỉ lấy cơ sở đã cấu hình giờ mở cửa hợp lệ và có ít nhất một sân đang hoạt động
     venues = db.scalars(
-        select(Venue).where(Venue.opening_hour.is_not(None), Venue.closing_hour.is_not(None))
+        select(Venue).where(
+            Venue.opening_hour.is_not(None),
+            Venue.closing_hour.is_not(None),
+            Venue.address.is_not(None),
+            Venue.contact_phone.is_not(None),
+        )
     ).all()
     if not venues:
         return VenueSearchPageDto(items=[], page=params.page, size=params.size, totalElements=0)
@@ -121,7 +160,7 @@ def search_public_venues(db: Session, params: VenueSearchParams) -> VenueSearchP
         if query:
             matches_text = (
                 query in venue.name.lower()
-                or query in venue.address.lower()
+                or query in (venue.address or "").lower()
                 or any(query in cname.lower() for cname in court_names)
             )
             if not matches_text:
@@ -156,15 +195,28 @@ def search_public_venues(db: Session, params: VenueSearchParams) -> VenueSearchP
 
     if params.sort == "price_asc":
         candidates.sort(
-            key=lambda item: (min(c.hourly_price_vnd for c in item[1]), item[0].name.lower(), item[0].id)
+            key=lambda item: (
+                min(c.hourly_price_vnd for c in item[1]),
+                item[0].name.lower(),
+                item[0].id,
+            )
         )
     elif params.sort == "price_desc":
         candidates.sort(
-            key=lambda item: (-min(c.hourly_price_vnd for c in item[1]), item[0].name.lower(), item[0].id)
+            key=lambda item: (
+                -min(c.hourly_price_vnd for c in item[1]),
+                item[0].name.lower(),
+                item[0].id,
+            )
         )
     elif params.sort == "rating_desc":
         candidates.sort(
-            key=lambda item: (-item[0].rating, -item[0].review_count, item[0].name.lower(), item[0].id)
+            key=lambda item: (
+                -item[0].rating,
+                -item[0].review_count,
+                item[0].name.lower(),
+                item[0].id,
+            )
         )
     elif params.sort == "distance_asc":
         candidates.sort(key=lambda item: (item[0].distance_km, item[0].name.lower(), item[0].id))
@@ -185,12 +237,20 @@ def search_public_venues(db: Session, params: VenueSearchParams) -> VenueSearchP
     page_items = [
         _build_summary(venue, courts, query) for venue, courts, _ in candidates[start:end]
     ]
-    return VenueSearchPageDto(items=page_items, page=params.page, size=params.size, totalElements=total)
+    return VenueSearchPageDto(
+        items=page_items, page=params.page, size=params.size, totalElements=total
+    )
 
 
 def get_public_venue_detail(db: Session, venue_id: UUID) -> PublicVenueDetailDto:
     venue = db.get(Venue, venue_id)
-    if venue is None or venue.opening_hour is None or venue.closing_hour is None:
+    if (
+        venue is None
+        or venue.opening_hour is None
+        or venue.closing_hour is None
+        or venue.address is None
+        or venue.contact_phone is None
+    ):
         raise VenueNotFoundError
 
     courts = db.scalars(

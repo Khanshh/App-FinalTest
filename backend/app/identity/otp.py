@@ -6,8 +6,7 @@ import math
 import secrets
 import smtplib
 import ssl
-from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from email.message import EmailMessage
 from uuid import UUID, uuid4
 
@@ -16,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.identity.models import AuthSession, OtpChallenge, User, UserRole
+from app.identity.sessions import LoginSession, utc_now
 
 TTL_SECONDS = 300
 RESEND_SECONDS = 60
@@ -50,20 +50,6 @@ class AccountExists(Exception):
 
 class InvalidReset(Exception):
     pass
-
-
-@dataclass
-class LoginSession:
-    user_id: UUID
-    email: str
-    access_token: str
-    refresh_token: str
-    access_expires_at: datetime
-    refresh_expires_at: datetime
-
-
-def utc_now() -> datetime:
-    return datetime.now(UTC)
 
 
 def gmail_mailbox(address: str) -> str:
