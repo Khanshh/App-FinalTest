@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { LoginPage } from '../features/auth/LoginPage';
 import { AdminLayout } from '../components/layout/AdminLayout';
 import { useSession } from '../features/auth/SessionProvider';
+import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { ProtectedRoute } from './ProtectedRoute';
 
 export function AppRouter() {
@@ -15,7 +16,7 @@ export function AppRouter() {
         } />
         <Route path="/admin" element={<ProtectedRoute />}>
           <Route element={<AdminLayout />}>
-            <Route index element={<p role="status">Đã xác minh quyền quản trị.</p>} />
+            <Route index element={<DashboardPage />} />
           </Route>
         </Route>
         <Route path="*" element={<Navigate to={status === 'authenticated' ? '/admin' : '/login'} replace />} />

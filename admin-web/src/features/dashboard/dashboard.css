@@ -1,0 +1,17 @@
+.dashboard { max-width: 840px; }
+.dashboard h1.ant-typography { margin: 0 0 4px; font-size: clamp(26px, 3vw, 34px); }
+.dashboard .ant-card { margin-top: 24px; }
+.dashboard-profile {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 18px 32px;
+  margin: 0;
+}
+.dashboard-profile dt { color: var(--ant-color-text-secondary); }
+.dashboard-profile dd { margin: 0; overflow-wrap: anywhere; }
+.dashboard-roles { display: flex; flex-wrap: wrap; gap: 6px; }
+
+@media (max-width: 540px) {
+  .dashboard-profile { grid-template-columns: 1fr; gap: 4px; }
+  .dashboard-profile dd + dt { margin-top: 12px; }
+}
