@@ -5,7 +5,9 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.api.admin_auth import AdminAccessError
 from app.api.router import api_router
+from app.api.routes.otp import problem
 from app.core.config import get_settings
 from app.core.database import get_engine
 
@@ -30,6 +32,10 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     application.include_router(api_router)
+
+    @application.exception_handler(AdminAccessError)
+    async def admin_access_error(_: Request, exc: AdminAccessError) -> JSONResponse:
+        return problem(exc.status, exc.code, exc.detail)
 
     @application.exception_handler(RequestValidationError)
     async def invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:
