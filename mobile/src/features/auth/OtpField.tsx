@@ -24,7 +24,8 @@ export function OtpField({ digits, onChange, registration = false, invalid = fal
     if (!count) next[start] = '';
     for (let i = 0; i < count; i++) next[start + i] = numbers[i];
     onChange(next);
-    if (count) inputs.current[Math.min(start + count, 5)]?.focus();
+    const nextFocus = count ? Math.min(start + count, 5) : Math.max(start - 1, 0);
+    inputs.current[nextFocus]?.focus();
   }
 
   return <View style={styles.field}>
@@ -38,7 +39,9 @@ export function OtpField({ digits, onChange, registration = false, invalid = fal
         onFocus={() => setFocused(i)} onBlur={() => setFocused(null)}
         onKeyPress={({ nativeEvent }) => {
           if (nativeEvent.key === 'Backspace' && !digit && i > 0) {
-            edit(i - 1, '');
+            const next = [...digits];
+            next[i - 1] = '';
+            onChange(next);
             inputs.current[i - 1]?.focus();
           }
         }}

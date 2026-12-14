@@ -4,12 +4,14 @@ from sqlalchemy import Table, create_engine, event, pool
 
 from alembic import context
 from app.account import models as account_models  # noqa: F401
+from app.booking import models as booking_models  # noqa: F401
 from app.chat import models as chat_models  # noqa: F401
 from app.core.config import get_settings
 from app.core.database import Base
 from app.identity import models  # noqa: F401 — register model metadata
 from app.media import models as media_models  # noqa: F401
 from app.notifications import models as notification_models  # noqa: F401
+from app.reviews import models as review_models  # noqa: F401
 from app.venue import models as venue_models  # noqa: F401
 
 config = context.config

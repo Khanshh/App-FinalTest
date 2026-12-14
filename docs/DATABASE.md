@@ -1,5 +1,21 @@
 # DATABASE — Thiết kế PostgreSQL cho ứng dụng đặt sân cầu lông
 
+## Lịch đặt cá nhân và đánh giá — revision `0010_booking_reviews`
+
+Migration kế thừa `0009_chat_deletion`. Lịch cá nhân dùng lại users, courts và venues. Khóa định danh dùng UUID, thời điểm dùng timestamptz.
+
+| Bảng | Cột | Ràng buộc chính |
+|---|---|---|
+| `bookings` | id, booking_code, customer_id, court_id, start_at, end_at, status, cancelled_at, created_at, updated_at | Mã đơn duy nhất, kết thúc sau bắt đầu. Trạng thái PENDING_PAYMENT, CONFIRMED hoặc CANCELLED. Chỉ đơn đã hủy có thời điểm hủy. Index theo khách, giờ bắt đầu và ID. |
+| `reviews` | id, booking_id, author_id, rating, comment, is_anonymous, created_at | Một đánh giá mỗi đơn, tác giả khớp khách đứng tên đơn, 1–5 sao, nhận xét tùy chọn tối đa 500 ký tự. |
+| `review_tags` | id, label, sort_order, is_active | Danh mục thẻ có thứ tự, nhãn duy nhất. |
+| `review_tag_links` | review_id, tag_id | Khóa chính ghép, mỗi đánh giá chọn được nhiều thẻ. |
+| `review_media` | review_id, media_id, sort_order | Tham chiếu media_assets. Vị trí 1–5 duy nhất trong mỗi đánh giá, mỗi tệp xuất hiện tối đa một lần trong cùng đánh giá. |
+
+Bảng `media_assets` lưu metadata ảnh JPEG/PNG/WebP đến 5 MiB và video MP4 đến 30 MiB. API tải video thuộc bước triển khai backend tiếp theo.
+
+Các tab được tính khi đọc lịch. Đơn đã hủy luôn vào Đã hủy. Các đơn còn lại vào Đã qua khi đến giờ kết thúc, giữ nguyên trạng thái thanh toán. Service đánh giá cần kiểm tra đơn đã xác nhận, thời điểm kết thúc và quyền sử dụng tệp khi xử lý yêu cầu. Tạo đơn, chiếm sân, thu tiền và hủy đơn thuộc luồng riêng.
+
 ## Identity hiện hành — revision 0005
 
 Migration `0005_password_auth` tiếp nối revision merge `0004_merge_otp_notifications`, giữ nguyên tài khoản, phiên và thông báo hiện có. `users.password_hash varchar(256) NULL` lưu hash scrypt; `NULL` nhận diện tài khoản từ luồng OTP cũ cần đặt mật khẩu qua quên mật khẩu. `otp_challenges.pending_password_hash varchar(256) NULL` chỉ giữ hash chờ xác minh đăng ký; `reset_token_hash bytea UNIQUE NULL` và `reset_expires_at timestamptz NULL` giữ quyền đặt lại mật khẩu sau khi OTP hợp lệ. Không lưu mật khẩu, OTP hay reset token rõ trong DB. Có bảng `notifications` từ nhánh migration `0003_notifications`; `0004` merge với `0003_otp_sessions`.
