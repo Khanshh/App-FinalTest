@@ -1,26 +1,36 @@
 import hashlib
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 from uuid import uuid4
 
+import av
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app.booking.models import Booking
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.identity.models import AuthSession, User
 from app.identity.sessions import utc_now
 from app.main import create_app
+from app.media.models import MediaAsset
 from app.reviews.models import Review
 from app.venue.models import Court, Venue
 
 
 @pytest.mark.integration
-def test_my_bookings_tabs_counts_and_ownership(test_database_url):
+def test_my_bookings_tabs_counts_and_ownership(test_database_url, tmp_path, monkeypatch):
+    monkeypatch.setattr(get_settings(), "media_storage_dir", tmp_path)
     engine = create_engine(test_database_url)
     try:
-        with Session(engine) as db:
+        with (
+            engine.connect() as connection,
+            connection.begin() as transaction,
+            Session(connection, join_transaction_mode="create_savepoint") as db,
+        ):
 
             def add(model, **values):
                 obj = model(**values)
@@ -63,7 +73,14 @@ def test_my_bookings_tabs_counts_and_ownership(test_database_url):
             reviewed = book("CONFIRMED", -2)
             review = add(Review, booking_id=reviewed, author_id=customer, rating=4, comment="Good")
             cancelled = book("CANCELLED", 3600)
-            book("CONFIRMED", -5, other)
+            foreign_booking = book("CONFIRMED", -5, other)
+            foreign_asset = add(
+                MediaAsset,
+                uploaded_by=other,
+                storage_key=uuid4().hex,
+                mime_type="image/png",
+                size_bytes=88,
+            )
             app = create_app()
             app.dependency_overrides[get_db] = lambda: db
             app.dependency_overrides[utc_now] = lambda: now
@@ -109,5 +126,67 @@ def test_my_bookings_tabs_counts_and_ownership(test_database_url):
                     invalid = client.get(path, params=params)
                     assert invalid.status_code == 422
                     assert invalid.headers["content-type"] == "application/problem+json"
+
+                review_path = f"{path}/{eligible}/review"
+                assert client.get(review_path).status_code == 404
+                for unavailable in (cancelled, ongoing, unpaid, reviewed):
+                    assert (
+                        client.post(f"{path}/{unavailable}/review", json={"rating": 5}).status_code
+                        == 409
+                    )
+                assert (
+                    client.post(f"{path}/{foreign_booking}/review", json={"rating": 5}).status_code
+                    == 404
+                )
+                for body in (
+                    {"rating": 0},
+                    {"rating": 3, "comment": "a" * 501},
+                    {"rating": 4, "mediaIds": [str(foreign_asset)]},
+                    {"rating": 3, "tagIds": [str(uuid4())]},
+                    {"rating": 2, "mediaIds": [str(uuid4()) for _ in range(6)]},
+                ):
+                    assert client.post(review_path, json=body).status_code == 422
+                tags = client.get("/api/v1/review-tags").json()
+                assert any(t["label"] == "Đèn sáng tốt" for t in tags)
+                png = BytesIO()
+                Image.new("RGB", (8, 8)).save(png, format="PNG")
+                mp4 = BytesIO()
+                with av.open(mp4, "w", format="mp4") as container:
+                    stream = container.add_stream("mpeg4", rate=1)
+                    stream.width = stream.height = 16
+                    for packet in stream.encode(av.VideoFrame(16, 16, "yuv420p")):
+                        container.mux(packet)
+                    for packet in stream.encode():
+                        container.mux(packet)
+
+                def upload(data):
+                    return client.post(
+                        "/api/v1/media",
+                        files={"file": ("upload", data, "application/octet-stream")},
+                    )
+
+                assert upload(mp4.getvalue()[:32]).status_code == 400
+                files = []
+                for contents in (mp4.getvalue(), png.getvalue()):
+                    uploaded = upload(contents)
+                    assert uploaded.status_code == 201, uploaded.text
+                    files.append(uploaded.json())
+                    assert client.get(files[-1]["url"]).content == contents
+                body = {
+                    "rating": 5,
+                    "isAnonymous": True,
+                    "comment": "Sân tốt",
+                    "tagIds": [tags[0]["id"]],
+                    "mediaIds": [f["id"] for f in files],
+                }
+                submitted = client.post(review_path, json=body)
+                assert submitted.status_code == 201, submitted.text
+                result = submitted.json()
+                assert result["tags"] == [tags[0]] and result["media"] == files
+                assert result["isAnonymous"] and result["comment"] == body["comment"]
+                assert client.get(review_path).json() == result
+                assert client.post(review_path, json=body).status_code == 409
+                assert fetch(tab="past", reviewStatus="pending")["pendingReviewCount"] == 0
+            transaction.rollback()
     finally:
         engine.dispose()

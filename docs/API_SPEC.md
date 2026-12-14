@@ -15,6 +15,17 @@
 
 ### Lịch đặt sân cá nhân
 
+**Đánh giá lượt chơi** dùng cùng Bearer token với lịch cá nhân.
+
+| Endpoint | Hành vi |
+|---|---|
+| `GET /api/v1/review-tags` | Trả mảng thẻ đang hoạt động theo thứ tự hiển thị, mỗi thẻ gồm `id` và `label`. |
+| `POST /api/v1/media` | Gửi một tệp qua multipart `file`. Hỗ trợ JPEG, PNG, WebP đến 5 MiB hoặc video MP4 đến 30 MiB. Giữ `id` trả về để gắn vào đánh giá. |
+| `POST /api/v1/me/bookings/{bookingId}/review` | Bắt buộc `rating` nguyên 1–5. Các trường tùy chọn gồm `comment` tối đa 500 ký tự, `isAnonymous` mặc định false, `tagIds` và `mediaIds` mặc định rỗng. Tối đa 5 tệp tổng cộng, thuộc tài khoản đang đăng nhập, được hiển thị theo thứ tự gửi. |
+| `GET /api/v1/me/bookings/{bookingId}/review` | Đọc lại đánh giá của khách đang đăng nhập. Cả kết quả gửi (201) và xem lại (200) có `id`, `bookingId`, `rating`, `comment`, `isAnonymous`, `createdAt`, `tags` và `media`. |
+
+Chỉ khách đứng tên đơn CONFIRMED được gửi một lần từ thời điểm kết thúc. Lỗi 404 khi đơn thuộc khách khác hoặc chưa có đánh giá để xem, 409 khi chưa đủ điều kiện hoặc đã gửi, 422 khi dữ liệu đánh giá không hợp lệ. Chế độ ẩn danh vẫn lưu liên kết tác giả trong DB.
+
 `GET /api/v1/me/bookings` dùng Bearer token. Tham số `tab` nhận `upcoming` (mặc định), `past` hoặc `cancelled`. Đơn đã hủy luôn thuộc `cancelled`. Các đơn còn lại chuyển sang `past` ngay tại thời điểm kết thúc, kể cả đơn chờ thanh toán. Tab sắp tới xếp theo giờ bắt đầu tăng dần, tab đã qua theo giờ bắt đầu giảm dần, tab đã hủy theo thời điểm hủy giảm dần. Khi trùng thời điểm, xếp theo ID tăng dần.
 
 Phản hồi gồm `items`, `page` (từ 0), `size` (1–100, mặc định 20), `totalElements` theo bộ lọc và `pendingReviewCount` trên toàn bộ lịch cá nhân. Mỗi dòng có ID và mã đơn, ID và tên sân/cơ sở, `startAt`, `endAt`, `status`, `cancelledAt`, `canReview` và `review` (null hoặc id, rating, comment). Chỉ đơn CONFIRMED đã kết thúc và chưa được đánh giá mới có `canReview=true`. Dùng `tab=past&reviewStatus=pending` để lọc các đơn này. Trả 401 khi thiếu phiên hợp lệ, 422 khi bộ lọc hoặc phân trang sai.

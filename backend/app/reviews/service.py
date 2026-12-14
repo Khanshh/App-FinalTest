@@ -1,8 +1,14 @@
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from app.reviews.models import Review
+from app.booking.eligibility import lock_reviewable_booking
+from app.core.problems import ApiProblem
+from app.media.service import owned_media
+from app.reviews.models import Review, ReviewMedia, ReviewTag, ReviewTagLink
+from app.reviews.schemas import ReviewInput, ReviewResponse, TagResponse
 
 
 def customer_review_summaries(customer_id: UUID):
@@ -11,3 +17,80 @@ def customer_review_summaries(customer_id: UUID):
         .where(Review.author_id == customer_id)
         .subquery()
     )
+
+
+def active_tags(db: Session) -> list[TagResponse]:
+    tags = db.scalars(
+        select(ReviewTag).where(ReviewTag.is_active).order_by(ReviewTag.sort_order, ReviewTag.id)
+    )
+    return [TagResponse.model_validate(tag) for tag in tags]
+
+
+def read_review(db: Session, customer_id: UUID, booking_id: UUID) -> ReviewResponse:
+    review = db.scalar(
+        select(Review).where(Review.booking_id == booking_id, Review.author_id == customer_id)
+    )
+    if review is None:
+        raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy đánh giá.")
+    tags = db.scalars(
+        select(ReviewTag)
+        .join(ReviewTagLink)
+        .where(ReviewTagLink.review_id == review.id)
+        .order_by(ReviewTag.sort_order, ReviewTag.id)
+    )
+    ids = list(
+        db.scalars(
+            select(ReviewMedia.media_id)
+            .where(ReviewMedia.review_id == review.id)
+            .order_by(ReviewMedia.sort_order)
+        )
+    )
+    assets = owned_media(db, customer_id, ids)
+    return ReviewResponse(
+        id=review.id,
+        booking_id=booking_id,
+        rating=review.rating,
+        comment=review.comment,
+        is_anonymous=review.is_anonymous,
+        created_at=review.created_at,
+        tags=[TagResponse.model_validate(tag) for tag in tags],
+        media=[assets[i] for i in ids],
+    )
+
+
+def submit_review(
+    db: Session, customer_id: UUID, booking_id: UUID, body: ReviewInput, now: datetime
+) -> ReviewResponse:
+    lock_reviewable_booking(db, customer_id, booking_id, now)
+    if db.scalar(select(Review.id).where(Review.booking_id == booking_id)) is not None:
+        raise ApiProblem(409, "ALREADY_REVIEWED", "Lượt chơi này đã được đánh giá.")
+    if body.tag_ids:
+        active = set(
+            db.scalars(
+                select(ReviewTag.id)
+                .where(ReviewTag.id.in_(body.tag_ids), ReviewTag.is_active)
+                .with_for_update(read=True)
+            )
+        )
+        if active != set(body.tag_ids):
+            raise ApiProblem(422, "INVALID_REVIEW_TAG", "Thẻ đánh giá không hợp lệ.")
+    if set(owned_media(db, customer_id, body.media_ids)) != set(body.media_ids):
+        raise ApiProblem(422, "INVALID_REVIEW_MEDIA", "Tệp đính kèm không hợp lệ.")
+    review = Review(
+        booking_id=booking_id,
+        author_id=customer_id,
+        rating=body.rating,
+        comment=body.comment,
+        is_anonymous=body.is_anonymous,
+        created_at=now,
+    )
+    db.add(review)
+    db.flush()
+    db.add_all(ReviewTagLink(review_id=review.id, tag_id=i) for i in body.tag_ids)
+    db.add_all(
+        ReviewMedia(review_id=review.id, media_id=i, sort_order=n)
+        for n, i in enumerate(body.media_ids, 1)
+    )
+    result = read_review(db, customer_id, booking_id)
+    db.commit()
+    return result

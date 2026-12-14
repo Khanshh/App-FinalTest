@@ -12,7 +12,7 @@ Migration kế thừa `0009_chat_deletion`. Lịch cá nhân dùng lại users, 
 | `review_tag_links` | review_id, tag_id | Khóa chính ghép, mỗi đánh giá chọn được nhiều thẻ. |
 | `review_media` | review_id, media_id, sort_order | Tham chiếu media_assets. Vị trí 1–5 duy nhất trong mỗi đánh giá, mỗi tệp xuất hiện tối đa một lần trong cùng đánh giá. |
 
-Bảng `media_assets` lưu metadata ảnh JPEG/PNG/WebP đến 5 MiB và video MP4 đến 30 MiB. API tải video thuộc bước triển khai backend tiếp theo.
+Bảng `media_assets` lưu metadata ảnh JPEG/PNG/WebP đến 5 MiB và video MP4 đến 30 MiB. Revision `0011_review_tags` bổ sung sáu thẻ nhận xét theo màn đánh giá. API tải tệp và đánh giá được mô tả trong [API_SPEC.md](API_SPEC.md).
 
 Các tab được tính khi đọc lịch. Đơn đã hủy luôn vào Đã hủy. Các đơn còn lại vào Đã qua khi đến giờ kết thúc, giữ nguyên trạng thái thanh toán. Service đánh giá cần kiểm tra đơn đã xác nhận, thời điểm kết thúc và quyền sử dụng tệp khi xử lý yêu cầu. Tạo đơn, chiếm sân, thu tiền và hủy đơn thuộc luồng riêng.
 

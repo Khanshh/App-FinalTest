@@ -340,6 +340,7 @@ def send_message(
                             .where(
                                 MediaAsset.id.in_(body.media_asset_ids),
                                 MediaAsset.uploaded_by == user.id,
+                                MediaAsset.mime_type.in_(("image/jpeg", "image/png", "image/webp")),
                             )
                             .order_by(MediaAsset.id)
                             .with_for_update()

@@ -3,11 +3,13 @@ import warnings
 from io import BytesIO
 from pathlib import Path
 
+import av
 from PIL import Image
 
 from app.core.config import PROJECT_DIR, get_settings
 
 MAX_IMAGE_BYTES = 5_242_880
+MAX_VIDEO_BYTES = 30 * 1024**2
 MAX_IMAGE_PIXELS = 25_000_000
 IMAGE_SIGNATURES = {
     "jpeg": (b"\xff\xd8\xff", "JPEG", "image/jpeg"),
@@ -61,6 +63,34 @@ def validate_image(data: bytes) -> str:
         raise InvalidImage from exc
 
     return IMAGE_SIGNATURES[signature_format.lower()][2]
+
+
+def valid_mp4_video(data: bytes) -> bool:
+    # The MOV demuxer also accepts QuickTime, AVIF and HEIF; require an MP4 brand.
+    length = int.from_bytes(data[:4], "big")
+    if not (16 <= length <= len(data)) or (length - 16) % 4:
+        return False
+    brands = [data[8:12], *(data[i : i + 4] for i in range(16, min(length, 4096), 4))]
+    if not any(
+        b in {b"mp41", b"mp42", b"isom", b"avc1", b"M4V "} or b.startswith(b"iso") for b in brands
+    ):
+        return False
+    try:
+        with av.open(
+            BytesIO(data), format="mov", options={"enable_drefs": "0", "use_absolute_path": "0"}
+        ) as video:
+            for stream in video.streams.video:
+                if stream.disposition & av.stream.Disposition.attached_pic:
+                    continue
+                if (
+                    stream.width > 0
+                    and stream.height > 0
+                    and any(packet.size > 0 for packet in video.demux(stream))
+                ):
+                    return True
+    except (av.FFmpegError, ValueError, EOFError):
+        pass
+    return False
 
 
 def asset_path(storage_key: str) -> Path:

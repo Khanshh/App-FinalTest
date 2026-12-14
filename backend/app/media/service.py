@@ -9,7 +9,23 @@ from app.chat.models import Conversation, ConversationMember, Message, MessageAt
 from app.core.problems import ApiProblem
 from app.identity.models import User, UserRole
 from app.media.models import MediaAsset
+from app.media.schemas import MediaResponse
 from app.media.storage import asset_path, persist_image
+from app.reviews.access import reviewed_media_ids
+
+
+def owned_media(db: Session, user_id: UUID, ids: list[UUID]) -> dict[UUID, MediaResponse]:
+    if not ids:
+        return {}
+    assets = db.scalars(
+        select(MediaAsset).where(MediaAsset.uploaded_by == user_id, MediaAsset.id.in_(ids))
+    )
+    return {
+        a.id: MediaResponse(
+            id=a.id, url=f"/api/v1/media/{a.id}", mime_type=a.mime_type, size_bytes=a.size_bytes
+        )
+        for a in assets
+    }
 
 
 def create_image_asset(db: Session, user: User, data: bytes, mime_type: str) -> MediaAsset:
@@ -85,6 +101,7 @@ def get_image_asset(db: Session, user: User, asset_id: UUID) -> tuple[MediaAsset
                 MediaAsset.id == asset_id,
                 or_(
                     and_(MediaAsset.uploaded_by == user.id, ~is_attached),
+                    MediaAsset.id.in_(reviewed_media_ids(user.id)),
                     conversation_access,
                     support_queue_access,
                 ),

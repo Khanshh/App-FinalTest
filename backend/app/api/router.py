@@ -10,6 +10,7 @@ from app.booking.router import router as bookings_router
 from app.chat.router import router as conversations_router
 from app.media.router import router as media_router
 from app.notifications.router import router as notifications_router
+from app.reviews.router import router as reviews_router
 from app.venue.router import router as owner_venues_router
 
 api_router = APIRouter(prefix="/api/v1")
@@ -18,6 +19,7 @@ api_router.include_router(otp_router, tags=["identity"])
 api_router.include_router(session_router, tags=["identity"])
 api_router.include_router(notifications_router)
 api_router.include_router(bookings_router)
+api_router.include_router(reviews_router)
 api_router.include_router(account_router, tags=["account"])
 api_router.include_router(venues_router, tags=["venues"])
 api_router.include_router(dev_session_router, tags=["development"])
