@@ -53,6 +53,11 @@ Thông báo được tạo bởi service backend trong transaction của nghiệ
 
 Lỗi hộp thư dùng `application/problem+json` với `type`, `title`, `status`, `detail`, `instance`, `code` và `requestId`. Mã lỗi gồm `401 AUTHENTICATION_REQUIRED` (kèm `WWW-Authenticate: Bearer`), `404 RESOURCE_NOT_FOUND` và `422 VALIDATION_ERROR` cho tham số phân trang hoặc UUID sai định dạng.
 
+### Xóa đoạn chat và thu hồi tin nhắn
+
+- `DELETE /api/v1/conversations/{conversationId}?throughSequence=N` trả `204`. Thành viên xóa các tin đến số thứ tự `N` khỏi lịch sử của mình. Hộp thư hiện lại đoạn chat khi có tin sau mốc đó. Dùng `0` cho đoạn chat trống. Gửi lại cùng mốc giữ nguyên các tin mới hơn.
+- `DELETE /api/v1/conversations/{conversationId}/messages/{messageId}` trả `204` nếu thành công. Chỉ người gửi được thu hồi tin. Lịch sử giữ vị trí tin và trả `deletedAt`, `text: null`, `action: null`, `attachments: []`. API ảnh từ chối tải ảnh đã thu hồi.
+
 ## Cần đặc tả
 
 Các phần Identity ngoài luồng đã liệt kê, hồ sơ/xét duyệt, cơ sở/sân/lịch, booking/hủy/giữ chỗ, thanh toán/ưu đãi, ảnh và giấy tờ, chat, đánh giá, thông báo/push cần đặc tả tiếp. Mỗi hợp đồng cần xác định status, auth/ownership, validation, privacy, retry, idempotency và dữ liệu lỗi. Theo [PRD](PRD.md), [DESIGN](DESIGN.md) và [DATABASE](DATABASE.md).

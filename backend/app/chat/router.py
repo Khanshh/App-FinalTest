@@ -18,6 +18,8 @@ from app.chat.service import (
     claim_support_conversation,
     create_support_conversation,
     create_venue_conversation,
+    delete_conversation,
+    delete_message,
     get_message_history,
     list_conversations,
     mark_conversation_read,
@@ -58,6 +60,16 @@ def create_conversation(
     if not created:
         response.status_code = 200
     return conversation
+
+
+@router.delete("/{conversation_id}", status_code=204)
+def remove_conversation(
+    conversation_id: UUID,
+    through_sequence: Annotated[int, Query(ge=0, alias="throughSequence")],
+    user: CurrentUser,
+    db: Database,
+) -> None:
+    delete_conversation(db, user, conversation_id, through_sequence)
 
 
 @router.get("/{conversation_id}/messages", response_model=MessageHistoryResponse)
@@ -104,6 +116,13 @@ def send_message(
     if not created:
         response.status_code = 200
     return message
+
+
+@router.delete("/{conversation_id}/messages/{message_id}", status_code=204)
+def remove_message(
+    conversation_id: UUID, message_id: UUID, user: CurrentUser, db: Database
+) -> None:
+    delete_message(db, user, conversation_id, message_id)
 
 
 @router.patch("/{conversation_id}/read", response_model=ReadCursorResponse)

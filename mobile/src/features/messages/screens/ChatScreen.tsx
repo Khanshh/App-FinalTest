@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { IconButton } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,7 +13,7 @@ import { ApiError, http } from '@/lib/http';
 import type { Page } from '@/lib/apiTypes';
 import { fontFamily, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
-import { messageInboxKey, messagesApi, type ChatMessage, type Conversation } from '../api';
+import { messageInboxKey, messagesApi, type ChatMessage, type Conversation, type MessageHistory } from '../api';
 import { getPreviewThread } from '../previewData';
 
 import { Icon, Text } from '../presentation';
@@ -60,31 +60,27 @@ export function ChatScreen() {
   const client = useQueryClient();
   const [text, setText] = useState('');
   const [pendingImage, setPendingImage] = useState<{ uri: string; mediaAssetId: string } | null>(null);
-  const [previewMessages, setPreviewMessages] = useState<ChatMessage[]>(preview?.messages ?? []);
-  const [olderMessages, setOlderMessages] = useState<ChatMessage[]>([]);
-  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [previewDraft, setPreviewDraft] = useState<{ id: string; messages: ChatMessage[] }>();
   const readThrough = useRef(0);
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const historyKey = ['messages', 'history', session?.userId, id] as const;
 
-  const history = useQuery({
+  const history = useInfiniteQuery({
     queryKey: historyKey,
     enabled: Boolean(id && session?.accessToken),
-    queryFn: ({ signal }) => messagesApi.history(session!.accessToken, id!, { limit: 50 }, signal),
+    initialPageParam: undefined as number | undefined,
+    queryFn: ({ pageParam, signal }) => messagesApi.history(session!.accessToken, id!, {
+      beforeSequence: pageParam,
+      limit: 50,
+    }, signal),
+    getNextPageParam: page => page.hasMoreBefore ? page.oldestSequence ?? undefined : undefined,
     refetchInterval: 5_000,
     refetchIntervalInBackground: false,
   });
 
   useEffect(() => {
-    setOlderMessages([]);
-    setHasOlderMessages(false);
-    setPreviewMessages(preview?.messages ?? []);
     readThrough.current = 0;
-  }, [id, preview]);
-
-  useEffect(() => {
-    if (history.data && olderMessages.length === 0) setHasOlderMessages(history.data.hasMoreBefore);
-  }, [history.data, olderMessages.length]);
+  }, [id, session?.userId]);
 
   const inboxConversation = useMemo(() => {
     if (preview) return preview.conversation;
@@ -97,8 +93,12 @@ export function ChatScreen() {
     return undefined;
   }, [client, id, preview, session]);
 
-  const loadedMessages = history.data?.items ?? (isPreview ? previewMessages : []);
-  const messages = useMemo(() => mergeMessages(olderMessages, loadedMessages), [olderMessages, loadedMessages]);
+  const previewMessages = previewDraft?.id === id ? previewDraft?.messages : preview?.messages;
+  const messages = useMemo(() => history.data
+    ? mergeMessages(...history.data.pages.map(page => page.items))
+    : isPreview ? previewMessages ?? [] : [], [history.data, isPreview, previewMessages]);
+  const latestVisibleSequence = messages.at(-1)?.sequence;
+  const latestHistorySequence = history.data?.pages[0]?.latestSequence;
   const previewUserId = isPreview ? 'preview-owner' : undefined;
   const currentUserId = session?.userId ?? previewUserId;
   const counterpart = messages.find(message => message.sender.id !== currentUserId)?.sender.displayName;
@@ -117,40 +117,62 @@ export function ChatScreen() {
     : inboxConversation?.venue?.name || 'Trao đổi về đặt sân';
   const imageBase = http.defaults.baseURL ?? '';
 
+  const invalidateInboxes = (userId: string) => Promise.all([
+    client.invalidateQueries({ queryKey: messageInboxKey(userId, 'customer') }),
+    client.invalidateQueries({ queryKey: messageInboxKey(userId, 'owner') }),
+  ]);
+
+  const removeConversation = useMutation({
+    mutationFn: (throughSequence: number) => messagesApi.deleteConversation(session!.accessToken, id!, throughSequence),
+    onSuccess: async () => {
+      await client.resetQueries({ queryKey: historyKey });
+      await invalidateInboxes(session!.userId);
+      if (router.canGoBack()) router.back();
+      else router.replace('/messages');
+    },
+    onError: error => Alert.alert('Không thể xóa đoạn chat', errorText(error)),
+  });
+
+  const removeMessage = useMutation({
+    mutationFn: (messageId: string) => messagesApi.deleteMessage(session!.accessToken, id!, messageId),
+    onSuccess: async (_, messageId) => {
+      await client.cancelQueries({ queryKey: historyKey });
+      client.setQueryData<InfiniteData<MessageHistory>>(historyKey, previous => previous && ({
+        ...previous,
+        pages: previous.pages.map(page => ({
+          ...page,
+          items: page.items.map(message => message.id === messageId
+            ? { ...message, text: null, attachments: [], action: null, deletedAt: new Date().toISOString() }
+            : message),
+        })),
+      }));
+      await Promise.all([
+        client.invalidateQueries({ queryKey: historyKey }),
+        invalidateInboxes(session!.userId),
+      ]);
+    },
+    onError: error => Alert.alert('Không thể thu hồi tin nhắn', errorText(error)),
+  });
+
   const send = useMutation({
     mutationFn: (body: { clientMessageId: string; type: 'TEXT' | 'IMAGE'; text?: string; mediaAssetIds?: string[] }) =>
       messagesApi.send(session!.accessToken, id!, body),
     onSuccess: async message => {
-      client.setQueryData(historyKey, (previous: typeof history.data) => previous
-        ? { ...previous, items: mergeMessages(previous.items, [message]) }
+      client.setQueryData<InfiniteData<MessageHistory>>(historyKey, previous => previous
+        ? { ...previous, pages: previous.pages.map((page, index) => index === 0
+          ? { ...page, items: mergeMessages(page.items, [message]) }
+          : page) }
         : previous);
       setText('');
       if (message.type === 'IMAGE') setPendingImage(null);
-      await Promise.all([
-        client.invalidateQueries({ queryKey: messageInboxKey(session!.userId, 'customer') }),
-        client.invalidateQueries({ queryKey: messageInboxKey(session!.userId, 'owner') }),
-      ]);
+      await invalidateInboxes(session!.userId);
     },
   });
 
   const markRead = useMutation({
     mutationFn: (sequence: number) => messagesApi.markRead(session!.accessToken, id!, sequence),
     onSuccess: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: messageInboxKey(session!.userId, 'customer') }),
-        client.invalidateQueries({ queryKey: messageInboxKey(session!.userId, 'owner') }),
-      ]);
-    },
-  });
-
-  const loadOlder = useMutation({
-    mutationFn: () => messagesApi.history(session!.accessToken, id!, {
-      beforeSequence: messages[0]?.sequence,
-      limit: 50,
-    }),
-    onSuccess: result => {
-      setOlderMessages(current => mergeMessages(result.items, current));
-      setHasOlderMessages(result.hasMoreBefore);
+      await invalidateInboxes(session!.userId);
     },
   });
 
@@ -160,21 +182,23 @@ export function ChatScreen() {
   });
 
   useEffect(() => {
-    const latest = history.data?.latestSequence;
-    if (!latest || latest <= readThrough.current || !session?.accessToken || !id) return;
-    readThrough.current = latest;
-    markRead.mutate(latest);
-  }, [history.data?.latestSequence, id, markRead, session?.accessToken]);
+    if (!latestHistorySequence || latestHistorySequence <= readThrough.current || !session?.accessToken || !id) return;
+    readThrough.current = latestHistorySequence;
+    markRead.mutate(latestHistorySequence);
+  }, [latestHistorySequence, id, markRead, session?.accessToken]);
 
   useEffect(() => {
-    if (messages.length) requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
-  }, [messages.length]);
+    if (latestVisibleSequence === undefined) return;
+    const frame = requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [latestVisibleSequence]);
 
   function sendText() {
     const value = text.trim();
     if (!value || !id || send.isPending) return;
     if (isPreview) {
-      setPreviewMessages(current => mergeMessages(current, [{
+      const current = previewMessages ?? [];
+      setPreviewDraft({ id, messages: mergeMessages(current, [{
         id: makeMessageId(),
         sequence: current.reduce((latest, message) => Math.max(latest, message.sequence), 0) + 1,
         type: 'TEXT',
@@ -183,7 +207,7 @@ export function ChatScreen() {
         attachments: [],
         action: null,
         createdAt: new Date().toISOString(),
-      }]));
+      }]) });
       setText('');
       return;
     }
@@ -206,6 +230,23 @@ export function ChatScreen() {
   function sendImage() {
     if (!pendingImage || !id || !session?.accessToken || send.isPending) return;
     send.mutate({ type: 'IMAGE', mediaAssetIds: [pendingImage.mediaAssetId], clientMessageId: makeMessageId() });
+  }
+
+  function confirmConversationDeletion() {
+    const latestPage = history.data?.pages[0];
+    if (!latestPage || removeConversation.isPending) return;
+    Alert.alert('Xóa đoạn chat?', 'Lịch sử đến thời điểm này sẽ biến mất ở phía bạn. Đoạn chat sẽ hiện lại khi có tin nhắn mới.', [
+      { text: 'Hủy', style: 'cancel' },
+      { text: 'Xóa đoạn chat', style: 'destructive', onPress: () => removeConversation.mutate(latestPage.latestSequence ?? 0) },
+    ]);
+  }
+
+  function confirmMessageDeletion(messageId: string) {
+    if (removeMessage.isPending || removeConversation.isPending) return;
+    Alert.alert('Thu hồi tin nhắn?', 'Cả hai bên sẽ thấy thông báo tin nhắn đã được thu hồi.', [
+      { text: 'Hủy', style: 'cancel' },
+      { text: 'Thu hồi', style: 'destructive', onPress: () => removeMessage.mutate(messageId) },
+    ]);
   }
 
   const context = (
@@ -239,6 +280,11 @@ export function ChatScreen() {
           <Text numberOfLines={1} style={styles.headerTitle}>{title}</Text>
           <Text numberOfLines={1} style={styles.headerSubtitle}>{subtitle}</Text>
         </View>
+        {session && history.data && (
+          <IconButton icon="delete-outline" size={20} iconColor={colors.ink}
+            accessibilityLabel="Xóa đoạn chat" disabled={removeConversation.isPending || removeMessage.isPending || send.isPending}
+            onPress={confirmConversationDeletion} />
+        )}
       </View>
 
       {!compact && context}
@@ -255,13 +301,14 @@ export function ChatScreen() {
           keyExtractor={item => item.id}
           contentContainerStyle={[styles.messageList, { paddingHorizontal: gutter }]}
           inverted={false}
+          maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
           ListHeaderComponent={(
             <View>
               {compact && context}
-              {hasOlderMessages && (
-                <Pressable accessibilityRole="button" disabled={loadOlder.isPending}
-                  onPress={() => loadOlder.mutate()} style={styles.loadOlder}>
-                  <Text style={styles.loadOlderText}>{loadOlder.isPending ? 'Đang tải…' : 'Tải tin nhắn trước'}</Text>
+              {history.hasNextPage && (
+                <Pressable accessibilityRole="button" disabled={history.isFetching}
+                  onPress={() => void history.fetchNextPage()} style={styles.loadOlder}>
+                  <Text style={styles.loadOlderText}>{history.isFetchingNextPage ? 'Đang tải…' : 'Tải tin nhắn trước'}</Text>
                 </Pressable>
               )}
               {isPreview && <Text style={styles.dateLabel}>Hôm nay</Text>}
@@ -270,19 +317,28 @@ export function ChatScreen() {
           ListEmptyComponent={<FeedbackState kind="empty" message="Bắt đầu cuộc trò chuyện bằng một tin nhắn." />}
           renderItem={({ item }) => {
             const own = item.sender.id === currentUserId;
+            const canDelete = own && Boolean(session) && !item.deletedAt;
             const mediaUrl = (url: string) => new URL(url, imageBase).toString();
             return (
               <View style={[styles.messageLine, own && styles.messageLineOwn]}>
                 <View style={[styles.bubble, own ? styles.bubbleOwn : styles.bubbleOther]}>
-                  {item.type === 'IMAGE' && item.attachments.map(attachment => (
+                  {item.deletedAt && <Text style={[styles.messageText, own && styles.messageTextOwn]}>Tin nhắn đã được thu hồi</Text>}
+                  {!item.deletedAt && item.type === 'IMAGE' && item.attachments.map(attachment => (
                     <Image key={attachment.mediaAssetId}
                       source={{ uri: mediaUrl(attachment.url), headers: { Authorization: `Bearer ${session?.accessToken ?? ''}` } }}
                       style={[styles.messageImage, { width: Math.max(1, Math.min(220, contentWidth - 32)) }]} resizeMode="cover" />
                   ))}
-                  {item.type === 'ACTION' ? <Text style={styles.messageText}>Nội dung cuộc trò chuyện được chia sẻ.</Text> : null}
-                  {item.text ? <Text style={[styles.messageText, own && styles.messageTextOwn]}>{item.text}</Text> : null}
+                  {!item.deletedAt && item.type === 'ACTION' ? <Text style={styles.messageText}>Nội dung cuộc trò chuyện được chia sẻ.</Text> : null}
+                  {!item.deletedAt && item.text ? <Text style={[styles.messageText, own && styles.messageTextOwn]}>{item.text}</Text> : null}
                 </View>
-                <Text style={styles.messageTime}>{formatTime(item.createdAt)}</Text>
+                <View style={styles.messageMeta}>
+                  <Text style={styles.messageTime}>{formatTime(item.createdAt)}</Text>
+                  {canDelete && <Pressable accessibilityRole="button" accessibilityLabel="Thu hồi tin nhắn"
+                    hitSlop={8} disabled={removeMessage.isPending || removeConversation.isPending}
+                    onPress={() => confirmMessageDeletion(item.id)}>
+                    <Text style={styles.messageTime}>Thu hồi</Text>
+                  </Pressable>}
+                </View>
               </View>
             );
           }}
@@ -321,7 +377,7 @@ export function ChatScreen() {
           </View>
           <MotionPressable accessibilityRole="button" style={styles.sendButton}
             accessibilityLabel={pendingImage ? 'Gửi ảnh' : 'Gửi tin nhắn'}
-            disabled={(!pendingImage && !text.trim()) || send.isPending || (!session && !isPreview)}
+            disabled={(!pendingImage && !text.trim()) || send.isPending || removeConversation.isPending || (!session && !isPreview)}
             onPress={pendingImage ? sendImage : sendText}>
             <Icon source="send" size={18} color={colors.onAccent} />
           </MotionPressable>
@@ -351,6 +407,7 @@ const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.cr
   messageLine: { width: '100%', alignItems: 'flex-start', gap: 4 },
   messageLineOwn: { alignItems: 'flex-end' },
   bubble: { maxWidth: '100%', paddingHorizontal: 13, paddingVertical: 10, borderRadius: 14 },
+  messageMeta: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   bubbleOther: { backgroundColor: colors.surface, borderBottomLeftRadius: 4 },
   bubbleOwn: { backgroundColor: colors.accent, borderBottomRightRadius: 4 },
   messageText: { color: colors.ink, fontSize: 12.5, lineHeight: 17 },

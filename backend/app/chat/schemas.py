@@ -104,6 +104,7 @@ class MessageResponse(ApiSchema):
     attachments: list[AttachmentResponse]
     action: ActionResponse | None
     created_at: datetime
+    deleted_at: datetime | None = None
 
 
 class MessageHistoryResponse(ApiSchema):

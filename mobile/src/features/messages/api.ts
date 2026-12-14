@@ -28,6 +28,7 @@ export interface ChatMessage {
   attachments: { mediaAssetId: string; position: number; url: string }[];
   action: { kind: string; payload: Record<string, unknown>; validUntil: string | null } | null;
   createdAt: string;
+  deletedAt?: string | null;
 }
 
 export interface MessageHistory {
@@ -112,6 +113,19 @@ export const messagesApi = {
       { lastReadSequence },
       { headers: { Authorization: `Bearer ${accessToken}` } },
     )).data;
+  },
+
+  async deleteConversation(accessToken: string, conversationId: string, throughSequence: number): Promise<void> {
+    await http.delete(`/conversations/${conversationId}`, {
+      params: { throughSequence },
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+  },
+
+  async deleteMessage(accessToken: string, conversationId: string, messageId: string): Promise<void> {
+    await http.delete(`/conversations/${conversationId}/messages/${messageId}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
   },
 
   async uploadImage(

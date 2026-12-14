@@ -34,6 +34,27 @@ from app.identity.models import User, UserRole
 from app.media.models import MediaAsset
 from app.venue.service import get_chat_target, get_chat_targets
 
+DELETED_MESSAGE_PREVIEW = "Tin nhắn đã được thu hồi"
+
+
+def _last_message_response(message: Message | None) -> LastMessageResponse | None:
+    if message is None:
+        return None
+    message_type = message.message_type if message.message_type in ("TEXT", "IMAGE") else "ACTION"
+    if message.deleted_at is not None:
+        preview = DELETED_MESSAGE_PREVIEW
+    elif message_type == "TEXT":
+        preview = message.body or ""
+    else:
+        preview = "Ảnh" if message_type == "IMAGE" else "Nội dung được chia sẻ"
+    return LastMessageResponse(
+        id=message.id,
+        sequence=message.sequence,
+        type=message_type,
+        preview=preview,
+        created_at=message.created_at,
+    )
+
 
 def _message_response(
     db: Session,
@@ -62,10 +83,11 @@ def _message_response(
             display_name=user.full_name or user.email,
             member_kind=member_kind,
         ),
-        text=message.body,
-        attachments=attachments,
+        text=message.body if message.deleted_at is None else None,
+        attachments=attachments if message.deleted_at is None else [],
         action=None,
         created_at=message.created_at,
+        deleted_at=message.deleted_at,
     )
 
 
@@ -375,6 +397,55 @@ def send_message(
         raise ApiProblem(503, "CHAT_UNAVAILABLE", "Tạm thời chưa thể gửi tin nhắn.") from None
 
 
+def delete_conversation(
+    db: Session, user: User, conversation_id: UUID, through_sequence: int
+) -> None:
+    try:
+        db.commit()
+        with db.begin():
+            conversation = db.scalar(
+                select(Conversation).where(Conversation.id == conversation_id).with_for_update()
+            )
+            member = db.scalar(
+                select(ConversationMember)
+                .where(
+                    ConversationMember.conversation_id == conversation_id,
+                    ConversationMember.user_id == user.id,
+                )
+                .with_for_update()
+            )
+            if conversation is None or member is None:
+                raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy hội thoại.")
+            if through_sequence > conversation.last_message_seq:
+                raise ApiProblem(422, "VALIDATION_ERROR", "Mốc xóa vượt quá tin nhắn mới nhất.")
+            member.cleared_through_seq = max(member.cleared_through_seq or 0, through_sequence)
+            member.last_read_seq = max(member.last_read_seq, through_sequence)
+    except SQLAlchemyError:
+        raise ApiProblem(503, "CHAT_UNAVAILABLE", "Tạm thời chưa thể xóa đoạn chat.") from None
+
+
+def delete_message(db: Session, user: User, conversation_id: UUID, message_id: UUID) -> None:
+    try:
+        db.commit()
+        with db.begin():
+            member = db.get(ConversationMember, (conversation_id, user.id))
+            if member is None:
+                raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy hội thoại.")
+            message = db.scalar(
+                select(Message)
+                .where(Message.id == message_id, Message.conversation_id == conversation_id)
+                .with_for_update()
+            )
+            if message is None or message.sequence <= (member.cleared_through_seq or 0):
+                raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy tin nhắn.")
+            if message.sender_id != user.id:
+                raise ApiProblem(403, "FORBIDDEN", "Chỉ người gửi được thu hồi tin nhắn.")
+            if message.deleted_at is None:
+                message.deleted_at = datetime.now(UTC)
+    except SQLAlchemyError:
+        raise ApiProblem(503, "CHAT_UNAVAILABLE", "Tạm thời chưa thể thu hồi tin nhắn.") from None
+
+
 def mark_conversation_read(
     db: Session,
     user: User,
@@ -429,6 +500,7 @@ def mark_conversation_read(
                         Message.conversation_id == conversation_id,
                         Message.sequence > current_cursor,
                         Message.sender_id != user.id,
+                        Message.deleted_at.is_(None),
                     )
                 )
                 or 0
@@ -459,13 +531,20 @@ def list_conversations(
         return list_support_queue(db, user, page=page, size=size)
 
     try:
+        inbox_filter = and_(
+            ConversationMember.user_id == user.id,
+            or_(
+                ConversationMember.cleared_through_seq.is_(None),
+                Conversation.last_message_seq > ConversationMember.cleared_through_seq,
+            ),
+        )
         query = (
             select(Conversation)
             .join(
                 ConversationMember,
                 ConversationMember.conversation_id == Conversation.id,
             )
-            .where(ConversationMember.user_id == user.id)
+            .where(inbox_filter)
         )
         count_query = (
             select(func.count())
@@ -474,7 +553,7 @@ def list_conversations(
                 ConversationMember,
                 ConversationMember.conversation_id == Conversation.id,
             )
-            .where(ConversationMember.user_id == user.id)
+            .where(inbox_filter)
         )
         if box == "customer":
             query = query.where(
@@ -548,7 +627,8 @@ def list_conversations(
                 Message,
                 (Message.conversation_id == ConversationMember.conversation_id)
                 & (Message.sequence > ConversationMember.last_read_seq)
-                & (Message.sender_id != user.id),
+                & (Message.sender_id != user.id)
+                & Message.deleted_at.is_(None),
             )
             .where(
                 ConversationMember.conversation_id.in_(conversation_ids),
@@ -571,15 +651,6 @@ def list_conversations(
             latest = latest_messages.get(conversation.id)
             participant_pair = others.get(conversation.id, [])
             other = participant_pair[0] if participant_pair else None
-            preview = None
-            if latest is not None:
-                preview = (
-                    latest.body
-                    if latest.message_type == "TEXT"
-                    else "Ảnh"
-                    if latest.message_type == "IMAGE"
-                    else "Nội dung được chia sẻ"
-                )
             items.append(
                 ConversationResponse(
                     id=conversation.id,
@@ -605,24 +676,11 @@ def list_conversations(
                         if other
                         else None
                     ),
-                    last_message=(
-                        LastMessageResponse(
-                            id=latest.id,
-                            sequence=latest.sequence,
-                            type=(
-                                latest.message_type
-                                if latest.message_type in ("TEXT", "IMAGE")
-                                else "ACTION"
-                            ),
-                            preview=preview or "",
-                            created_at=latest.created_at,
-                        )
-                        if latest and preview is not None
-                        else None
-                    ),
+                    last_message=_last_message_response(latest),
                     unread_count=unread_counts.get(conversation.id, 0),
                     needs_reply=(
                         latest is not None
+                        and latest.deleted_at is None
                         and own_memberships[conversation.id].member_kind == "OWNER"
                         and latest.sender_id != user.id
                     ),
@@ -667,6 +725,13 @@ def list_support_queue(
             or_(
                 Conversation.assigned_admin_id.is_(None), Conversation.assigned_admin_id == user.id
             ),
+            ~select(ConversationMember.user_id)
+            .where(
+                ConversationMember.conversation_id == Conversation.id,
+                ConversationMember.user_id == user.id,
+                ConversationMember.cleared_through_seq >= Conversation.last_message_seq,
+            )
+            .exists(),
         )
         total = db.scalar(select(func.count()).select_from(Conversation).where(queue_filter)) or 0
         conversations = list(
@@ -733,6 +798,7 @@ def list_support_queue(
                 Message.conversation_id.in_(conversation_ids),
                 Message.sender_id != user.id,
                 Message.sequence > func.coalesce(admin_cursors.c.last_read_seq, 0),
+                Message.deleted_at.is_(None),
             )
             .group_by(Message.conversation_id)
         ).all()
@@ -742,15 +808,6 @@ def list_support_queue(
         for conversation in conversations:
             latest = latest_messages.get(conversation.id)
             requester = requester_by_conversation.get(conversation.id)
-            preview = (
-                latest.body
-                if latest and latest.message_type == "TEXT"
-                else "Ảnh"
-                if latest and latest.message_type == "IMAGE"
-                else "Nội dung được chia sẻ"
-                if latest
-                else None
-            )
             items.append(
                 ConversationResponse(
                     id=conversation.id,
@@ -765,23 +822,13 @@ def list_support_queue(
                         if requester
                         else None
                     ),
-                    last_message=(
-                        LastMessageResponse(
-                            id=latest.id,
-                            sequence=latest.sequence,
-                            type=(
-                                latest.message_type
-                                if latest.message_type in ("TEXT", "IMAGE")
-                                else "ACTION"
-                            ),
-                            preview=preview or "",
-                            created_at=latest.created_at,
-                        )
-                        if latest and preview is not None
-                        else None
-                    ),
+                    last_message=_last_message_response(latest),
                     unread_count=unread_counts.get(conversation.id, 0),
-                    needs_reply=latest is not None and latest.sender_id != user.id,
+                    needs_reply=(
+                        latest is not None
+                        and latest.deleted_at is None
+                        and latest.sender_id != user.id
+                    ),
                     updated_at=conversation.last_message_at or conversation.created_at,
                     support_assignment=(
                         "ASSIGNED_TO_ME"
@@ -807,13 +854,8 @@ def get_message_history(
     limit: int,
 ) -> MessageHistoryResponseData:
     try:
-        is_member = db.scalar(
-            select(ConversationMember.conversation_id).where(
-                ConversationMember.conversation_id == conversation_id,
-                ConversationMember.user_id == user.id,
-            )
-        )
-        if is_member is None:
+        member = db.get(ConversationMember, (conversation_id, user.id))
+        if member is None:
             is_admin = db.scalar(
                 select(UserRole.user_id).where(
                     UserRole.user_id == user.id,
@@ -833,7 +875,9 @@ def get_message_history(
             if is_admin is None or shared_support_access is None:
                 raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy hội thoại.")
 
-        query = select(Message).where(Message.conversation_id == conversation_id)
+        cleared_through = (member.cleared_through_seq or 0) if member else 0
+        visible = (Message.conversation_id == conversation_id, Message.sequence > cleared_through)
+        query = select(Message).where(*visible)
         if after_sequence is not None:
             query = query.where(Message.sequence > after_sequence).order_by(Message.sequence.asc())
             selected = list(db.scalars(query.limit(limit + 1)))
@@ -846,7 +890,7 @@ def get_message_history(
                     select(func.count())
                     .select_from(Message)
                     .where(
-                        Message.conversation_id == conversation_id,
+                        *visible,
                         Message.sequence < before_cursor,
                     )
                 )
@@ -858,9 +902,7 @@ def get_message_history(
             selected = list(db.scalars(query.limit(limit + 1)))
             has_more_before = len(selected) > limit
             messages = list(reversed(selected[:limit]))
-            latest_sequence = db.scalar(
-                select(func.max(Message.sequence)).where(Message.conversation_id == conversation_id)
-            )
+            latest_sequence = db.scalar(select(func.max(Message.sequence)).where(*visible))
             has_more_after = bool(
                 messages and latest_sequence is not None and latest_sequence > messages[-1].sequence
             )
@@ -874,7 +916,7 @@ def get_message_history(
             if before_sequence is not None:
                 latest_sequence = db.scalar(
                     select(func.max(Message.sequence)).where(
-                        Message.conversation_id == conversation_id
+                        *visible,
                     )
                 )
                 has_more_after = bool(
@@ -920,7 +962,8 @@ def get_message_history(
         response_items = []
         for message in messages:
             sender, member_kind = senders[message.id]
-            action = actions.get(message.id)
+            deleted = message.deleted_at is not None
+            action = None if deleted else actions.get(message.id)
             response_items.append(
                 MessageResponse(
                     id=message.id,
@@ -935,8 +978,8 @@ def get_message_history(
                         display_name=sender.full_name or sender.email,
                         member_kind=member_kind,
                     ),
-                    text=message.body,
-                    attachments=attachments.get(message.id, []),
+                    text=None if deleted else message.body,
+                    attachments=[] if deleted else attachments.get(message.id, []),
                     action=(
                         ActionResponse(
                             kind=action.action_kind,
@@ -947,6 +990,7 @@ def get_message_history(
                         else None
                     ),
                     created_at=message.created_at,
+                    deleted_at=message.deleted_at,
                 )
             )
         return MessageHistoryResponseData(

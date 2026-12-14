@@ -87,6 +87,7 @@ class ConversationMember(Base):
             name="ck_conversation_members_member_kind",
         ),
         CheckConstraint("last_read_seq >= 0", name="ck_conversation_members_last_read_seq"),
+        CheckConstraint("cleared_through_seq >= 0", name="ck_conversation_members_cleared_seq"),
         Index("ix_conversation_members_user_conversation", "user_id", "conversation_id"),
     )
 
@@ -101,6 +102,7 @@ class ConversationMember(Base):
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )
     last_read_seq: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
+    cleared_through_seq: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class Message(Base):
@@ -137,6 +139,7 @@ class Message(Base):
     message_type: Mapped[str] = mapped_column(String(32), nullable=False)
     body: Mapped[str | None] = mapped_column(Text)
     client_message_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )
