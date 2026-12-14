@@ -36,19 +36,11 @@ import type {
   UserProfile,
 } from './types';
 
-const PREFS_KEY = 'shuttle.account.preferences';
+import { usePreferences } from './PreferencesProvider';
+
 const PROFILE_KEY = 'shuttle.account.profile';
 const QR_KEY = 'shuttle.account.ownerQr';
 const PROMOS_KEY = 'shuttle.account.ownerPromotions';
-
-const DEFAULT_PREFS: PersistedPreferences = {
-  language: 'vi',
-  themeMode: 'light',
-  notificationsEnabled: true,
-  dateFormat: 'dd/mm/yyyy',
-  currency: 'VND',
-  timezone: 'GMT+7 (Việt Nam)',
-};
 
 const DEFAULT_PROFILE: UserProfile = {
   userId: 'demo-user-001',
@@ -185,7 +177,7 @@ export function useAccount() {
 
 export function AccountProvider({ children }: PropsWithChildren) {
   const { session } = useSession();
-  const [preferences, setPreferences] = useState<PersistedPreferences>(DEFAULT_PREFS);
+  const { preferences, updatePreferences } = usePreferences();
   const [roleView, setRoleView] = useState<AccountRoleView>('CUSTOMER');
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_PROFILE);
   const [ownerQr, setOwnerQr] = useState<OwnerPaymentQr | null>(DEFAULT_QR);
@@ -223,13 +215,11 @@ export function AccountProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     let active = true;
     void (async () => {
-      const [savedPrefs, savedQr, savedPromos] = await Promise.all([
-        readJsonStorage<PersistedPreferences>(PREFS_KEY),
+      const [savedQr, savedPromos] = await Promise.all([
         readJsonStorage<OwnerPaymentQr>(QR_KEY),
         readJsonStorage<OwnerPromotion[]>(PROMOS_KEY),
       ]);
       if (!active) return;
-      if (savedPrefs) setPreferences({ ...DEFAULT_PREFS, ...savedPrefs });
       if (savedQr) setOwnerQr(savedQr);
       if (savedPromos && savedPromos.length > 0) setPromotions(savedPromos);
     })();
@@ -280,20 +270,12 @@ export function AccountProvider({ children }: PropsWithChildren) {
   }, [session]);
 
   const setLanguage = useCallback(async (language: AppLanguage) => {
-    setPreferences((prev) => {
-      const next = { ...prev, language };
-      void writeJsonStorage(PREFS_KEY, next);
-      return next;
-    });
-  }, []);
+    await updatePreferences({ language });
+  }, [updatePreferences]);
 
   const setThemeMode = useCallback(async (themeMode: ThemeMode) => {
-    setPreferences((prev) => {
-      const next = { ...prev, themeMode };
-      void writeJsonStorage(PREFS_KEY, next);
-      return next;
-    });
-  }, []);
+    await updatePreferences({ themeMode });
+  }, [updatePreferences]);
 
   const requestLocationPermission = useCallback(async (): Promise<PermissionState> => {
     if (Platform.OS !== 'android') {
@@ -326,12 +308,8 @@ export function AccountProvider({ children }: PropsWithChildren) {
         // Giữ lại lựa chọn của người dùng kể cả khi máy không hiện popup quyền
       }
     }
-    setPreferences((prev) => {
-      const next = { ...prev, notificationsEnabled: enabled };
-      void writeJsonStorage(PREFS_KEY, next);
-      return next;
-    });
-  }, []);
+    await updatePreferences({ notificationsEnabled: enabled });
+  }, [updatePreferences]);
 
   const openDeviceSettings = useCallback(async () => {
     await Linking.openSettings();

@@ -4,13 +4,14 @@ import { focusManager, QueryClientProvider } from '@tanstack/react-query';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { AccountProvider, useAccount } from '@/features/account/AccountProvider';
+import { AccountProvider } from '@/features/account/AccountProvider';
+import { PreferencesProvider, usePreferences } from '@/features/account/PreferencesProvider';
 import { SessionProvider } from '@/features/auth/SessionProvider';
 import { queryClient } from '@/lib/queryClient';
-import { getAppTheme, lightTheme } from '@/theme/theme';
+import { getAppTheme } from '@/theme/theme';
 
 function ThemedShell({ children }: PropsWithChildren) {
-  const { preferences } = useAccount();
+  const { preferences } = usePreferences();
   return <PaperProvider theme={getAppTheme(preferences.themeMode)}>{children}</PaperProvider>;
 }
 
@@ -26,13 +27,13 @@ export function AppProviders({ children }: PropsWithChildren) {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <PaperProvider theme={lightTheme}>
-          <SessionProvider>
-            <AccountProvider>
-              <ThemedShell>{children}</ThemedShell>
-            </AccountProvider>
-          </SessionProvider>
-        </PaperProvider>
+        <PreferencesProvider>
+          <ThemedShell>
+            <SessionProvider>
+              <AccountProvider>{children}</AccountProvider>
+            </SessionProvider>
+          </ThemedShell>
+        </PreferencesProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
   );

@@ -3,6 +3,8 @@ import { AppState, Pressable, Text } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { queryClient } from '@/lib/queryClient';
 import { ApiError } from '@/lib/http';
+import { AppProviders } from '@/providers/AppProviders';
+import { designColors } from '@/theme/theme';
 import { updateAccountProfile } from '@/features/account/api';
 import { renewSession, revokeSession, type LoginSession } from './api';
 import { SessionProvider, useSession } from './SessionProvider';
@@ -10,6 +12,21 @@ import { SessionProvider, useSession } from './SessionProvider';
 jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn(), setItemAsync: jest.fn(), deleteItemAsync: jest.fn(),
 }));
+jest.mock('react-native-paper-dates', () => {
+  const { Pressable, Text } = jest.requireActual('react-native');
+  return {
+    en: {}, registerTranslation: jest.fn(),
+    DatePickerModal: ({ date, onDismiss, onConfirm }: {
+      date: Date; onDismiss: () => void; onConfirm: (result: { date: Date }) => void;
+    }) => <>
+      <Pressable accessibilityLabel="Đóng" onPress={onDismiss} />
+      <Pressable onPress={() => onConfirm({ date: new Date(date.getFullYear(), date.getMonth(), 29) })}>
+        <Text>29</Text>
+      </Pressable>
+    </>,
+  };
+});
+
 jest.mock('./api', () => ({ renewSession: jest.fn(), revokeSession: jest.fn() }));
 jest.mock('@/features/account/api', () => ({ updateAccountProfile: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
@@ -63,12 +80,16 @@ it('restores a saved session after a temporary connection failure', async () => 
 });
 
 it('resumes unfinished registration and continues only after the profile is saved', async () => {
-  jest.mocked(SecureStore.getItemAsync).mockImplementation(async key =>
-    key === 'shuttle.refreshToken' ? 'refresh' : key === 'shuttle.pendingProfile.id1' ? '1' : null);
+  const stored: Record<string, string> = {
+    'shuttle.refreshToken': 'refresh',
+    'shuttle.pendingProfile.id1': '1',
+    'shuttle.account.preferences': JSON.stringify({ themeMode: 'dark' }),
+  };
+  jest.mocked(SecureStore.getItemAsync).mockImplementation(async key => stored[key] ?? null);
   jest.mocked(renewSession).mockResolvedValue(login);
   jest.mocked(updateAccountProfile).mockRejectedValueOnce(new Error('Mất kết nối'));
-  await render(<SessionProvider><Account /></SessionProvider>);
-  await screen.findByText('Hoàn thiện hồ sơ');
+  await render(<AppProviders><Account /></AppProviders>);
+  expect(await screen.findByText('Hoàn thiện hồ sơ')).toHaveStyle({ color: designColors.dark.ink });
   expect(screen.getByText(login.email)).toBeTruthy();
   await fireEvent.press(screen.getByText('Lưu và tiếp tục'));
   expect(updateAccountProfile).not.toHaveBeenCalled();
@@ -77,7 +98,13 @@ it('resumes unfinished registration and continues only after the profile is save
   await fireEvent.changeText(screen.getByLabelText('Ngày sinh'), '31/02/2000');
   await fireEvent.press(screen.getByText('Lưu và tiếp tục'));
   expect(updateAccountProfile).not.toHaveBeenCalled();
-  await fireEvent.changeText(screen.getByLabelText('Ngày sinh'), '29/02/2000');
+  await fireEvent.changeText(screen.getByLabelText('Ngày sinh'), '28/02/2000');
+  await fireEvent.press(screen.getByLabelText('Chọn ngày sinh'));
+  await fireEvent.press(await screen.findByLabelText('Đóng'));
+  expect(screen.getByLabelText('Ngày sinh')).toHaveDisplayValue('28/02/2000');
+  await fireEvent.press(screen.getByLabelText('Chọn ngày sinh'));
+  await fireEvent.press(await screen.findByText('29'));
+  expect(screen.getByLabelText('Ngày sinh')).toHaveDisplayValue('29/02/2000');
   await fireEvent.press(screen.getByText('Nữ'));
   await fireEvent.press(screen.getByText('Lưu và tiếp tục'));
   expect(await screen.findByText('Mất kết nối')).toBeTruthy();

@@ -1,12 +1,11 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Icon, Text, TouchableRipple } from 'react-native-paper';
+import { Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
 
 import { MotionButton as Button } from '@/components/Motion';
 import { HomeScreen } from '@/features/home/screens/HomeScreen';
 import { ApiError } from '@/lib/http';
-import { theme } from '@/theme/theme';
 import {
   completePasswordReset, login, requestPasswordReset, requestRegistration,
   verifyPasswordReset, verifyRegistration,
@@ -59,10 +58,12 @@ function go(screen: 'login' | 'register' | 'forgot' | 'guest') {
 }
 
 function ErrorMessage({ value }: { value: string }) {
-  return value ? <Text accessibilityRole="alert" style={styles.error}>{value}</Text> : null;
+  const { colors } = useTheme();
+  return value ? <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{value}</Text> : null;
 }
 
 function LoginScreen() {
+  const { colors } = useTheme();
   const { signIn } = useSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -89,13 +90,14 @@ function LoginScreen() {
     <PrimaryButton disabled={busy} loading={busy} onPress={submit}>Đăng nhập</PrimaryButton>
     <View style={styles.recovery}>
       <Button compact onPress={() => go('forgot')}>Quên mật khẩu?</Button>
-      <Text style={styles.hint}>Tài khoản OTP cũ cũng đặt mật khẩu tại đây.</Text>
+      <Text style={[styles.hint, { color: colors.onSurfaceVariant }]}>Tài khoản OTP cũ cũng đặt mật khẩu tại đây.</Text>
     </View>
     <Button mode="outlined" onPress={() => go('register')}>Tạo tài khoản mới</Button>
   </AuthPage>;
 }
 
 function RegisterScreen() {
+  const { colors } = useTheme();
   const { signIn } = useSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -154,16 +156,16 @@ function RegisterScreen() {
       <PrimaryButton disabled={busy} loading={busy} onPress={send}>Gửi mã OTP</PrimaryButton>
       <TouchableRipple accessibilityRole="button" accessibilityLabel="Đặt mật khẩu cho tài khoản cũ"
         accessibilityHint="Dành cho bạn từng đăng nhập bằng mã OTP."
-        onPress={() => go('forgot')} style={styles.legacyCard}>
+        onPress={() => go('forgot')} style={[styles.legacyCard, { backgroundColor: colors.surface, borderColor: colors.outlineVariant }]}>
         <View style={styles.legacyRow}>
-          <View style={styles.keyTile}>
-            <Icon source="key-outline" size={21} color={theme.colors.primary} />
+          <View style={[styles.keyTile, { backgroundColor: colors.primaryContainer }]}>
+            <Icon source="key-outline" size={21} color={colors.primary} />
           </View>
           <View style={styles.legacyCopy}>
-            <Text variant="titleSmall" style={styles.legacyTitle}>Đặt mật khẩu cho tài khoản cũ</Text>
-            <Text variant="bodySmall" style={styles.legacyHint}>Dành cho bạn từng đăng nhập bằng mã OTP.</Text>
+            <Text variant="titleSmall" style={[styles.legacyTitle, { color: colors.onSurface }]}>Đặt mật khẩu cho tài khoản cũ</Text>
+            <Text variant="bodySmall" style={{ color: colors.onSurfaceVariant }}>Dành cho bạn từng đăng nhập bằng mã OTP.</Text>
           </View>
-          <Icon source="chevron-right" size={20} color={theme.colors.primary} />
+          <Icon source="chevron-right" size={20} color={colors.primary} />
         </View>
       </TouchableRipple>
     </> : <>
@@ -262,15 +264,13 @@ function ForgotPasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  legacyCard: { backgroundColor: theme.colors.surface, borderWidth: 1,
-    borderColor: theme.colors.outlineVariant, borderRadius: 14, overflow: 'hidden' },
+  legacyCard: { borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
   legacyRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   keyTile: { width: 36, height: 36, borderRadius: 10, alignItems: 'center',
-    justifyContent: 'center', backgroundColor: theme.colors.primaryContainer },
+    justifyContent: 'center' },
   legacyCopy: { flex: 1, gap: 3 },
-  legacyTitle: { fontWeight: '600', color: theme.colors.onSurface },
-  legacyHint: { color: theme.colors.onSurfaceVariant },
-  error: { color: '#A33226', fontSize: 13, lineHeight: 19 },
+  legacyTitle: { fontWeight: '600' },
+  error: { fontSize: 13, lineHeight: 19 },
   recovery: { alignItems: 'center', gap: 2 },
-  hint: { color: '#526159', fontSize: 12, lineHeight: 18, textAlign: 'center' },
+  hint: { fontSize: 12, lineHeight: 18, textAlign: 'center' },
 });
