@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react-native';
 import { PaperProvider } from 'react-native-paper';
 
 import { lightTheme } from '@/theme/theme';
+import { PreferencesProvider } from '../PreferencesProvider';
 import { AccountProvider } from '../AccountProvider';
 import { AccountScreen } from './AccountScreen';
 
@@ -50,9 +51,9 @@ describe('AccountScreen', () => {
   it('renders customer overview with role badge and settings navigation', async () => {
     await render(
       <PaperProvider theme={lightTheme} settings={{ icon: () => null }}>
-        <AccountProvider>
+        <PreferencesProvider><AccountProvider>
           <AccountScreen />
-        </AccountProvider>
+        </AccountProvider></PreferencesProvider>
       </PaperProvider>,
     );
 
@@ -66,9 +67,9 @@ describe('AccountScreen', () => {
   it('renders owner overview when forcedRole is OWNER', async () => {
     await render(
       <PaperProvider theme={lightTheme} settings={{ icon: () => null }}>
-        <AccountProvider>
+        <PreferencesProvider><AccountProvider>
           <AccountScreen forcedRole="OWNER" />
-        </AccountProvider>
+        </AccountProvider></PreferencesProvider>
       </PaperProvider>,
     );
 

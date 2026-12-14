@@ -5,7 +5,7 @@ const config = {
   version: '0.1.0',
   scheme: 'sancau',
   orientation: 'portrait',
-  userInterfaceStyle: 'light',
+  userInterfaceStyle: 'automatic',
   platforms: ['android'],
   android: {
     package: 'com.example.badminton.mobile',

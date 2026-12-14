@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { ActivityIndicator, Icon, Text } from 'react-native-paper';
+import { StatusBar } from 'expo-status-bar';
+import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Icon, IconButton, Text, useTheme } from 'react-native-paper';
+import { DatePickerModal, en, registerTranslation } from 'react-native-paper-dates';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { updateAccountProfile } from '@/features/account/api';
 import { parseBirthday } from '@/features/account/birthday';
@@ -9,10 +11,19 @@ import type { LoginSession } from './api';
 import { designColors, fontFamily } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 
-const colors = designColors.light;
+registerTranslation('vi', {
+  ...en,
+  save: 'Chọn', selectSingle: 'Chọn ngày sinh', previous: 'Trước', next: 'Sau',
+  close: 'Đóng', typeInDate: 'Nhập ngày', pickDateFromCalendar: 'Chọn ngày trên lịch',
+});
+
+function useProfileStyles() {
+  return useTheme().dark ? darkStyles : lightStyles;
+}
 const genders = { MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác' } as const;
 
 function Field({ label, note, children }: { label: string; note: string; children: ReactNode }) {
+  const styles = useProfileStyles();
   return <View style={styles.field}>
     <View style={styles.labels}><Text style={styles.label}>{label}</Text><Text style={styles.note}>{note}</Text></View>
     {children}
@@ -20,6 +31,10 @@ function Field({ label, note, children }: { label: string; note: string; childre
 }
 
 export function RegistrationProfile({ session, onComplete }: { session: LoginSession; onComplete: () => Promise<void> }) {
+  const theme = useTheme();
+  const colors = designColors[theme.dark ? 'dark' : 'light'];
+  const styles = theme.dark ? darkStyles : lightStyles;
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const { column, gap, gutter } = usePageLayout({ inset: 24 });
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -28,6 +43,9 @@ export function RegistrationProfile({ session, onComplete }: { session: LoginSes
   const [focused, setFocused] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const isoBirthday = parseBirthday(birthday);
+  const selectedDate = isoBirthday ? new Date(isoBirthday + 'T12:00:00') : undefined;
 
   async function save() {
     const fullName = name.trim();
@@ -49,6 +67,7 @@ export function RegistrationProfile({ session, onComplete }: { session: LoginSes
   }
 
   return <SafeAreaView style={styles.page}>
+    <StatusBar style={theme.dark ? 'light' : 'dark'} />
     <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
       contentContainerStyle={[column, styles.body, { gap, paddingBottom: gutter }]}>
       <View style={styles.field}>
@@ -76,7 +95,8 @@ export function RegistrationProfile({ session, onComplete }: { session: LoginSes
           <TextInput accessibilityLabel="Ngày sinh" placeholder="dd/mm/yyyy" placeholderTextColor={colors.muted}
             value={birthday} onChangeText={setBirthday} maxLength={10} style={styles.date}
             onFocus={() => setFocused('birthday')} onBlur={() => setFocused('')} />
-          <Icon source="calendar-outline" size={18} color={colors.muted} />
+          <IconButton icon="calendar-outline" iconColor={colors.muted} accessibilityLabel="Chọn ngày sinh"
+            onPress={() => { Keyboard.dismiss(); setCalendarOpen(true); }} />
         </View>
       </Field>
       <Field label="Giới tính" note="Không bắt buộc">
@@ -91,17 +111,27 @@ export function RegistrationProfile({ session, onComplete }: { session: LoginSes
       <View style={styles.hint}><Icon source="information-outline" size={18} color={colors.muted} />
         <Text style={styles.hintText}>Bạn có thể thêm ảnh đại diện và địa chỉ sau, trong mục Tài khoản.</Text></View>
       <View style={styles.footer}>
-        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+        {error ? <Text accessibilityRole="alert" style={{ color: theme.colors.error }}>{error}</Text> : null}
         <Pressable accessibilityRole="button" disabled={busy} onPress={save} style={styles.button}>
           <Text style={styles.buttonText}>Lưu và tiếp tục</Text>
-          {busy ? <ActivityIndicator size={18} color="white" /> : <Icon source="chevron-right" size={18} color="white" />}
+          {busy ? <ActivityIndicator size={18} color={colors.onAccent} /> : <Icon source="chevron-right" size={18} color={colors.onAccent} />}
         </Pressable>
       </View>
     </ScrollView>
+    {calendarOpen && <DatePickerModal locale="vi" mode="single" visible date={selectedDate}
+      inputEnabled={false} onDismiss={() => setCalendarOpen(false)}
+      onConfirm={({ date }) => {
+        if (date) {
+          const day = String(date.getDate()).padStart(2, '0');
+          const month = String(date.getMonth() + 1).padStart(2, '0');
+          setBirthday(`${day}/${month}/${String(date.getFullYear()).padStart(4, '0')}`);
+        }
+        setCalendarOpen(false);
+      }} />}
   </SafeAreaView>;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: typeof designColors.light) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
   body: { flexGrow: 1, paddingTop: 10 },
   title: { fontSize: 30, fontFamily: fontFamily.semibold, letterSpacing: -0.9, color: colors.ink },
@@ -125,8 +155,10 @@ const styles = StyleSheet.create({
   hint: { flexDirection: 'row', gap: 10, padding: 14, backgroundColor: colors.surface, borderRadius: 14 },
   hintText: { flex: 1, fontSize: 12, lineHeight: 18, color: colors.muted },
   footer: { marginTop: 'auto', gap: 8 },
-  error: { color: '#B4462F' },
   button: { minHeight: 52, borderRadius: 14, backgroundColor: colors.accent, flexDirection: 'row',
     gap: 8, alignItems: 'center', justifyContent: 'center' },
   buttonText: { color: colors.onAccent, flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 15 },
 });
+
+const lightStyles = makeStyles(designColors.light);
+const darkStyles = makeStyles(designColors.dark);
