@@ -1,0 +1,31 @@
+from datetime import datetime
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Query
+
+from app.booking.schemas import BookingPage, BookingTab
+from app.booking.service import list_customer_bookings
+from app.core.problems import ApiProblem
+from app.identity.dependencies import CurrentUser, Database
+from app.identity.sessions import utc_now
+
+router = APIRouter(prefix="/me/bookings", tags=["bookings"])
+
+
+@router.get("", response_model=BookingPage, summary="Xem lịch đặt sân của tôi")
+def get_my_bookings(
+    user: CurrentUser,
+    db: Database,
+    now: Annotated[datetime, Depends(utc_now)],
+    tab: BookingTab = "upcoming",
+    review_status: Annotated[Literal["pending"] | None, Query(alias="reviewStatus")] = None,
+    page: Annotated[int, Query(ge=0, le=2147483647)] = 0,
+    size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> BookingPage:
+    if review_status and tab != "past":
+        raise ApiProblem(
+            422, "VALIDATION_ERROR", "Bộ lọc chờ đánh giá chỉ áp dụng cho lịch đã qua."
+        )
+    return list_customer_bookings(
+        db, user.id, now=now, tab=tab, pending_only=review_status == "pending", page=page, size=size
+    )

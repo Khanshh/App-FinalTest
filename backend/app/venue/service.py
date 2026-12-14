@@ -19,6 +19,20 @@ class VenueNotFoundError(Exception):
     pass
 
 
+def court_locations():
+    """Court and venue labels for booking history, including inactive courts."""
+    return (
+        select(
+            Court.id.label("court_id"),
+            Court.name.label("court_name"),
+            Venue.id.label("venue_id"),
+            Venue.name.label("venue_name"),
+        )
+        .join(Venue, Venue.id == Court.venue_id)
+        .subquery()
+    )
+
+
 @dataclass(frozen=True)
 class VenueChatTarget:
     id: UUID

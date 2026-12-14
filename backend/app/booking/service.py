@@ -1,0 +1,95 @@
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import and_, case, func, select, true
+from sqlalchemy.orm import Session
+
+from app.booking.models import Booking
+from app.booking.schemas import BookingItem, BookingPage, BookingTab, ReviewSummary
+from app.reviews.service import customer_review_summaries
+from app.venue.service import court_locations
+
+
+def list_customer_bookings(
+    db: Session,
+    customer_id: UUID,
+    *,
+    now: datetime,
+    tab: BookingTab,
+    pending_only: bool,
+    page: int,
+    size: int,
+) -> BookingPage:
+    reviews = customer_review_summaries(customer_id)
+    history = (
+        select(
+            Booking.id,
+            Booking.booking_code,
+            Booking.court_id,
+            Booking.start_at,
+            Booking.end_at,
+            Booking.status,
+            Booking.cancelled_at,
+            reviews.c.review_id,
+            reviews.c.rating,
+            reviews.c.comment,
+            case(
+                (Booking.status == "CANCELLED", "cancelled"),
+                (Booking.end_at <= now, "past"),
+                else_="upcoming",
+            ).label("tab"),
+            and_(
+                Booking.status == "CONFIRMED", Booking.end_at <= now, reviews.c.review_id.is_(None)
+            ).label("can_review"),
+        )
+        .outerjoin(reviews, reviews.c.booking_id == Booking.id)
+        .where(Booking.customer_id == customer_id)
+        .cte("history")
+    )
+
+    matches = history.c.tab == tab
+    if pending_only:
+        matches = and_(matches, history.c.can_review)
+    totals = select(
+        func.count().filter(matches).label("total_elements"),
+        func.count().filter(history.c.can_review).label("pending_review_count"),
+    ).subquery()
+    sort_time = history.c.cancelled_at if tab == "cancelled" else history.c.start_at
+    order = sort_time.asc() if tab == "upcoming" else sort_time.desc()
+    entries = (
+        select(history)
+        .where(matches)
+        .order_by(order, history.c.id)
+        .offset(page * size)
+        .limit(size)
+        .subquery()
+    )
+    courts = court_locations()
+    # Keep the totals row even for an empty page. Counts and rows share one database snapshot.
+    sort_column = entries.c.cancelled_at if tab == "cancelled" else entries.c.start_at
+    query = (
+        select(totals, entries, courts.c.venue_id, courts.c.venue_name, courts.c.court_name)
+        .select_from(
+            totals.outerjoin(entries, true()).outerjoin(
+                courts, courts.c.court_id == entries.c.court_id
+            )
+        )
+        .order_by(sort_column.asc() if tab == "upcoming" else sort_column.desc(), entries.c.id)
+    )
+    rows = db.execute(query).mappings().all()
+    items = []
+    for row in rows:
+        if row.id is not None:
+            review = (
+                ReviewSummary(id=row.review_id, rating=row.rating, comment=row.comment)
+                if row.review_id
+                else None
+            )
+            items.append(BookingItem(**row, review=review))
+    return BookingPage(
+        items=items,
+        page=page,
+        size=size,
+        total_elements=rows[0].total_elements,
+        pending_review_count=rows[0].pending_review_count,
+    )

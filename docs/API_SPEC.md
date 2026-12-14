@@ -13,6 +13,12 @@
 
 ## Đã triển khai
 
+### Lịch đặt sân cá nhân
+
+`GET /api/v1/me/bookings` dùng Bearer token. Tham số `tab` nhận `upcoming` (mặc định), `past` hoặc `cancelled`. Đơn đã hủy luôn thuộc `cancelled`. Các đơn còn lại chuyển sang `past` ngay tại thời điểm kết thúc, kể cả đơn chờ thanh toán. Tab sắp tới xếp theo giờ bắt đầu tăng dần, tab đã qua theo giờ bắt đầu giảm dần, tab đã hủy theo thời điểm hủy giảm dần. Khi trùng thời điểm, xếp theo ID tăng dần.
+
+Phản hồi gồm `items`, `page` (từ 0), `size` (1–100, mặc định 20), `totalElements` theo bộ lọc và `pendingReviewCount` trên toàn bộ lịch cá nhân. Mỗi dòng có ID và mã đơn, ID và tên sân/cơ sở, `startAt`, `endAt`, `status`, `cancelledAt`, `canReview` và `review` (null hoặc id, rating, comment). Chỉ đơn CONFIRMED đã kết thúc và chưa được đánh giá mới có `canReview=true`. Dùng `tab=past&reviewStatus=pending` để lọc các đơn này. Trả 401 khi thiếu phiên hợp lệ, 422 khi bộ lọc hoặc phân trang sai.
+
 `GET /api/v1/health` kiểm tra tiến trình. `GET /api/v1/health/ready` kiểm tra kết nối database và trả 503 khi DB không khả dụng. Các endpoint hộp thư yêu cầu access token Identity hợp lệ.
 
 ### Identity: đăng ký, đăng nhập và quên mật khẩu
