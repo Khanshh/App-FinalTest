@@ -60,6 +60,8 @@ function Navigation() {
         <Stack.Screen name="account/help" options={{ title: t('help.title') }} />
         <Stack.Screen name="venues/index" options={{ headerShown: false }} />
         <Stack.Screen name="venues/[id]" options={{ title: 'Chi tiết cơ sở' }} />
+        <Stack.Screen name="booking/confirm" options={{ title: 'Đặt sân' }} />
+        <Stack.Screen name="booking/[bookingId]" options={{ title: 'Thanh toán' }} />
         <Stack.Protected guard={Boolean(session) || __DEV__}>
           <Stack.Screen name="messages/index" options={{ headerShown: false }} />
           <Stack.Screen name="messages/owner" options={{ headerShown: false }} />
