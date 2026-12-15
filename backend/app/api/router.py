@@ -6,6 +6,7 @@ from app.api.routes.health import router as health_router
 from app.api.routes.otp import router as otp_router
 from app.api.routes.session import router as session_router
 from app.api.routes.venues import router as venues_router
+from app.booking.router import router as booking_router
 from app.chat.router import router as conversations_router
 from app.media.router import router as media_router
 from app.notifications.router import router as notifications_router
@@ -22,3 +23,4 @@ api_router.include_router(dev_session_router, tags=["development"])
 api_router.include_router(conversations_router, tags=["chat"])
 api_router.include_router(media_router, tags=["media"])
 api_router.include_router(owner_venues_router, tags=["venues"])
+api_router.include_router(booking_router)

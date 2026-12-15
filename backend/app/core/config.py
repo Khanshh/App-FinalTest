@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     otp_smtp_user: str = ""
     otp_smtp_password: SecretStr = SecretStr("")
     otp_hmac_key: SecretStr = SecretStr("")
+    payment_mb_account_number: str = Field(default="", pattern=r"^(?:[0-9]{1,32})?$")
+    payment_mb_recipient_name: str = Field(default="", max_length=100)
+    sepay_webhook_secret: SecretStr = SecretStr("")
     media_storage_dir: Path = Path.home() / ".local" / "share" / "shuttle" / "media"
     postgres_host: str = Field(min_length=1)
     postgres_port: int = Field(ge=1, le=65535)

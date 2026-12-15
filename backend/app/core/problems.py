@@ -12,11 +12,13 @@ class ApiProblem(Exception):
         detail: str,
         *,
         headers: dict[str, str] | None = None,
+        context: dict[str, object] | None = None,
     ) -> None:
         self.status = status
         self.code = code
         self.detail = detail
         self.headers = headers or {}
+        self.context = context or {}
 
 
 async def api_problem_handler(request: Request, exc: ApiProblem) -> JSONResponse:
@@ -32,6 +34,6 @@ async def api_problem_handler(request: Request, exc: ApiProblem) -> JSONResponse
             "instance": request.url.path,
             "code": exc.code,
             "fieldErrors": [],
-            "context": {},
+            "context": exc.context,
         },
     )

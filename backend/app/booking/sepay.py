@@ -1,0 +1,110 @@
+import hmac
+import re
+from datetime import UTC, datetime, timedelta
+
+from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from app.booking.models import Booking, BookingSlot, PaymentAttempt, PaymentEvent
+from app.booking.schemas import SepayTransfer
+from app.booking.service import VIETNAM_TIME, expire_hold
+from app.core.problems import ApiProblem
+from app.venue.models import Court
+
+REFERENCE = re.compile(r"(?<![A-Z0-9])SHT[0-9A-F]{16}(?![A-Z0-9])", re.ASCII)
+
+
+def parse_transfer(
+    raw: bytes, timestamp: str, signature: str, secret: str, now: datetime
+) -> tuple[SepayTransfer, datetime]:
+    if not secret:
+        raise ApiProblem(503, "PAYMENT_UNAVAILABLE", "Webhook SePay chưa được cấu hình.")
+    if not re.fullmatch(r"[0-9]{1,12}", timestamp) or not re.fullmatch(
+        r"sha256=[a-f0-9]{64}", signature
+    ):
+        raise ApiProblem(401, "WEBHOOK_INVALID_SIGNATURE", "Chữ ký webhook không hợp lệ.")
+    expected = (
+        "sha256=" + hmac.digest(secret.encode(), timestamp.encode() + b"." + raw, "sha256").hex()
+    )
+    if abs(now.timestamp() - int(timestamp)) > 300 or not hmac.compare_digest(expected, signature):
+        raise ApiProblem(401, "WEBHOOK_INVALID_SIGNATURE", "Chữ ký webhook không hợp lệ.")
+    try:
+        transfer = SepayTransfer.model_validate_json(raw)
+        occurred = datetime.fromisoformat(transfer.transactionDate).replace(tzinfo=VIETNAM_TIME)
+        return transfer, occurred.astimezone(UTC)
+    except (ValueError, ValidationError):
+        raise ApiProblem(
+            422, "WEBHOOK_INVALID_PAYLOAD", "Dữ liệu giao dịch không hợp lệ."
+        ) from None
+
+
+def reconcile(db: Session, transfer: SepayTransfer, occurred: datetime) -> None:
+    if transfer.transferType != "in":
+        return
+    references = set(REFERENCE.findall(transfer.content.upper()))
+    if transfer.code and REFERENCE.fullmatch(transfer.code.upper()):
+        references.add(transfer.code.upper())
+    if len(references) != 1:
+        return
+    reference = references.pop()
+    court_id = db.scalar(
+        select(BookingSlot.court_id)
+        .join(PaymentAttempt, PaymentAttempt.booking_id == BookingSlot.booking_id)
+        .where(PaymentAttempt.reference == reference)
+    )
+    row = None
+    if court_id is not None:
+        # Use the same court lock as checkout so expiry and confirmation are serialized.
+        db.execute(select(Court.id).where(Court.id == court_id).with_for_update())
+        row = db.execute(
+            select(PaymentAttempt, Booking, BookingSlot)
+            .join(Booking, Booking.id == PaymentAttempt.booking_id)
+            .join(BookingSlot, BookingSlot.booking_id == Booking.id)
+            .where(PaymentAttempt.reference == reference)
+        ).one()
+    now = datetime.now(UTC)
+    result = "UNMATCHED"
+    if row is not None:
+        attempt, booking, slot = row
+        if transfer.accountNumber != attempt.account_number:
+            result = "ACCOUNT_MISMATCH"
+        elif transfer.transferAmount != attempt.amount_vnd:
+            result = "AMOUNT_MISMATCH"
+        elif booking.status == "CONFIRMED":
+            result = "ALREADY_PAID"
+        elif (
+            booking.status != "HELD"
+            or now >= booking.hold_expires_at
+            or not booking.created_at.replace(microsecond=0) <= occurred < attempt.expires_at
+            or occurred > now + timedelta(seconds=60)
+        ):
+            result = "OUTSIDE_HOLD"
+        else:
+            result = "CONFIRMED"
+
+    event_id = db.scalar(
+        insert(PaymentEvent)
+        .values(
+            sepay_id=transfer.id,
+            payment_attempt_id=row[0].id if row is not None else None,
+            payment_reference=reference,
+            bank_reference=transfer.referenceCode,
+            amount_vnd=transfer.transferAmount,
+            transferred_at=occurred,
+            received_at=now,
+            result=result,
+        )
+        .on_conflict_do_nothing(index_elements=[PaymentEvent.sepay_id])
+        .returning(PaymentEvent.sepay_id)
+    )
+    if event_id is not None and row is not None:
+        if result == "CONFIRMED":
+            attempt.status = "PAID"
+            attempt.paid_at = occurred
+            booking.status = "CONFIRMED"
+            booking.confirmed_at = now
+        elif booking.status == "HELD" and now >= booking.hold_expires_at:
+            expire_hold(booking, slot, attempt, now)
+    db.commit()

@@ -4,6 +4,7 @@ from sqlalchemy import Table, create_engine, event, pool
 
 from alembic import context
 from app.account import models as account_models  # noqa: F401
+from app.booking import models as booking_models  # noqa: F401
 from app.chat import models as chat_models  # noqa: F401
 from app.core.config import get_settings
 from app.core.database import Base
