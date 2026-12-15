@@ -28,7 +28,8 @@ it('shows the demo Home without requiring a backend', async () => {
   expect(screen.getByText('Giờ sáng giảm 20%')).toBeTruthy();
   expect(screen.getByLabelText('Tìm sân')).toBeTruthy();
   expect(screen.getByLabelText('Tài khoản')).toBeTruthy();
-  expect(screen.getByLabelText('Lịch đặt, chưa khả dụng')).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText('Lịch đặt'));
+  expect(router.replace).toHaveBeenCalledWith('/bookings');
 });
 
 it('greets the signed-in profile and omits another account’s cached name', async () => {

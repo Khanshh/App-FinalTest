@@ -3,20 +3,23 @@ import { StyleSheet, View } from 'react-native';
 import { Icon, Text, useTheme } from 'react-native-paper';
 
 import { MotionPressable } from '@/components/Motion';
+import { Icon as OutlineIcon, type IconName } from '@/features/messages/presentation';
 import { fontFamily } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 
 export type MainTab = 'home' | 'venues' | 'bookings' | 'messages' | 'account';
 
-const TABS: { key: MainTab; icon: string; label: string; route?: '/home' | '/venues' | '/messages' | '/account' }[] = [
+const TABS: { key: MainTab; icon: string; label: string; route: '/home' | '/venues' | '/messages' | '/account' | '/bookings' }[] = [
   { key: 'home', icon: 'home-outline', label: 'Trang chủ', route: '/home' },
   { key: 'venues', icon: 'magnify', label: 'Tìm sân', route: '/venues' },
-  { key: 'bookings', icon: 'calendar-check-outline', label: 'Lịch đặt' },
+  { key: 'bookings', icon: 'calendar-check-outline', label: 'Lịch đặt', route: '/bookings' },
   { key: 'messages', icon: 'chat-outline', label: 'Tin nhắn', route: '/messages' },
   { key: 'account', icon: 'account-outline', label: 'Tài khoản', route: '/account' },
 ];
 
-export function BottomNav({ active, isGuest = false }: { active: MainTab; isGuest?: boolean }) {
+const outlineIcons: Record<MainTab, IconName> = { home: 'house', venues: 'search', bookings: 'calendar-check', messages: 'message-circle', account: 'user-round' };
+
+export function BottomNav({ active, isGuest = false, compact = false }: { active: MainTab; isGuest?: boolean; compact?: boolean }) {
   const theme = useTheme();
   const { column } = usePageLayout({ inset: 12 });
 
@@ -26,7 +29,7 @@ export function BottomNav({ active, isGuest = false }: { active: MainTab; isGues
       router.replace({ pathname: '/', params: { screen: 'guest' } });
       return;
     }
-    if (tab.key === 'messages' && isGuest && !__DEV__) {
+    if (isGuest && (tab.key === 'bookings' || (tab.key === 'messages' && !__DEV__))) {
       router.replace({ pathname: '/', params: { screen: 'login' } });
       return;
     }
@@ -43,29 +46,31 @@ export function BottomNav({ active, isGuest = false }: { active: MainTab; isGues
         },
       ]}
     >
-      <View style={[column, styles.row]}>
+      <View style={[column, styles.row, compact && { paddingTop: 11, paddingBottom: 4 }]}>
         {TABS.map((tab) => {
           const isActive = tab.key === active;
           const available = Boolean(tab.route);
           return (
             <MotionPressable
               key={tab.key}
-              style={styles.item}
+              style={[styles.item, compact && { minHeight: 39 }]}
               accessibilityRole="button"
               accessibilityLabel={`${tab.label}${available ? '' : ', chưa khả dụng'}`}
               accessibilityState={{ selected: isActive }}
               onPress={() => handlePress(tab)}
             >
-              <Icon
+              {compact ? <OutlineIcon source={outlineIcons[tab.key]} size={21}
+                color={isActive ? theme.colors.primary : theme.colors.onSurfaceVariant} /> : <Icon
                 source={tab.icon}
                 size={22}
                 color={isActive ? theme.colors.primary : theme.colors.onSurfaceVariant}
-              />
+              />}
               <Text
                 style={[
                   styles.label,
                   { color: isActive ? theme.colors.primary : theme.colors.onSurfaceVariant },
                   isActive && styles.activeLabel,
+                  compact && { fontSize: 9.5, lineHeight: 13, includeFontPadding: false, letterSpacing: 0 },
                 ]}
               >
                 {tab.label}

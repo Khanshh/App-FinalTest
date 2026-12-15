@@ -51,6 +51,15 @@ def test_my_bookings_tabs_counts_and_ownership(test_database_url, tmp_path, monk
                 expires_at=expires,
             )
             venue = add(Venue, owner_id=other, name="Test arena")
+            other_token = uuid4().hex
+            add(
+                AuthSession,
+                user_id=other,
+                refresh_token_hash=uuid4().bytes,
+                access_token_hash=hashlib.sha256(other_token.encode()).digest(),
+                access_expires_at=expires,
+                expires_at=expires,
+            )
             court = add(Court, venue_id=venue, name="Court 2", hourly_price_vnd=100000)
             now = datetime(2025, 5, 5, 12, tzinfo=UTC)
 
@@ -166,8 +175,15 @@ def test_my_bookings_tabs_counts_and_ownership(test_database_url, tmp_path, monk
                     )
 
                 assert upload(mp4.getvalue()[:32]).status_code == 400
+                for contents, limit in (
+                    (png.getvalue(), 5 * 1024**2),
+                    (mp4.getvalue(), 30 * 1024**2),
+                ):
+                    rejected = upload(contents.ljust(limit + 1, b"\0"))
+                    assert rejected.status_code == 413
+                    assert rejected.json()["code"] == "FILE_TOO_LARGE"
                 files = []
-                for contents in (mp4.getvalue(), png.getvalue()):
+                for contents in (mp4.getvalue(), *([png.getvalue()] * 4)):
                     uploaded = upload(contents)
                     assert uploaded.status_code == 201, uploaded.text
                     files.append(uploaded.json())
@@ -187,6 +203,11 @@ def test_my_bookings_tabs_counts_and_ownership(test_database_url, tmp_path, monk
                 assert client.get(review_path).json() == result
                 assert client.post(review_path, json=body).status_code == 409
                 assert fetch(tab="past", reviewStatus="pending")["pendingReviewCount"] == 0
+                client.headers["Authorization"] = f"Bearer {other_token}"
+                assert [r["id"] for r in fetch(tab="past")["items"]] == [str(foreign_booking)]
+                assert client.get(review_path).status_code == 404
+                assert client.post(review_path, json=body).status_code == 404
+                assert client.get(files[0]["url"]).status_code == 404
             transaction.rollback()
     finally:
         engine.dispose()

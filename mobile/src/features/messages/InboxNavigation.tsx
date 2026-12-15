@@ -18,7 +18,9 @@ export function InboxNavigation({ onSwitchBox }: { onSwitchBox: () => void }) {
         session ? '/home' : { pathname: '/', params: { screen: 'guest' } },
       )} />
       <NavItem icon="search" label="Tìm sân" onPress={() => router.replace('/venues')} />
-      <NavItem icon="calendar-check" label="Lịch đặt" />
+      <NavItem icon="calendar-check" label="Lịch đặt" onPress={() => router.replace(
+        session ? '/bookings' : { pathname: '/', params: { screen: 'login' } },
+      )} />
       <NavItem icon="message-circle" label="Tin nhắn" active onPress={onSwitchBox} />
       <NavItem icon="user-round" label="Tài khoản" onPress={() => router.replace(
         session ? '/account' : { pathname: '/', params: { screen: 'login' } },
