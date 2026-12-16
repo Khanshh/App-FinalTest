@@ -25,6 +25,8 @@ def court_locations():
         select(
             Court.id.label("court_id"),
             Court.name.label("court_name"),
+            Venue.address,
+            Venue.contact_phone,
             Venue.id.label("venue_id"),
             Venue.name.label("venue_name"),
         )

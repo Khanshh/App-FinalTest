@@ -105,6 +105,11 @@ def test_my_bookings_tabs_counts_and_ownership(test_database_url, tmp_path, monk
                     return result.json()
 
                 upcoming = fetch()
+                detail = client.get(f"{path}/{ongoing}")
+                assert detail.status_code == 200
+                assert detail.json()["bookingCode"] == upcoming["items"][0]["bookingCode"]
+                assert detail.json()["venueName"] == "Test arena"
+                assert client.get(f"{path}/{foreign_booking}").status_code == 404
                 assert [r["id"] for r in upcoming["items"]] == [str(ongoing)]
                 assert upcoming["pendingReviewCount"] == 1
                 past = fetch(tab="past")
@@ -208,6 +213,52 @@ def test_my_bookings_tabs_counts_and_ownership(test_database_url, tmp_path, monk
                 assert client.get(review_path).status_code == 404
                 assert client.post(review_path, json=body).status_code == 404
                 assert client.get(files[0]["url"]).status_code == 404
+                assert client.post(f"{path}/{ongoing}/cancel").status_code == 404
+
+                client.headers["Authorization"] = f"Bearer {token}"
+                cancellation = client.post(f"{path}/{ongoing}/cancel")
+                assert cancellation.status_code == 200
+                assert cancellation.json()["status"] == "CANCELLED"
+                assert fetch()["items"] == []
+                assert {r["id"] for r in fetch(tab="cancelled")["items"]} == {
+                    str(cancelled),
+                    str(ongoing),
+                }
             transaction.rollback()
     finally:
         engine.dispose()
+
+
+def test_cancel_booking_moves_from_upcoming_to_cancelled():
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from app.booking.router import cancel_my_booking
+    from app.core.problems import ApiProblem
+    from app.identity.models import User
+
+    now = datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
+    booking_id = uuid4()
+    db = MagicMock()
+    booking = SimpleNamespace(id=booking_id, status="CONFIRMED", cancelled_at=None)
+    db.scalar.return_value = booking
+    detail = {
+        "bookingCode": "B1",
+        "venueName": "A",
+        "address": None,
+        "contactPhone": None,
+        "courtName": "S1",
+        "startAt": now,
+        "endAt": now + timedelta(hours=1),
+        "status": "CANCELLED",
+    }
+    db.execute.return_value.mappings.return_value.one_or_none.return_value = detail
+    user = User(id=uuid4(), email="a@gmail.com")
+    result = cancel_my_booking(booking_id, user, db, now)
+    assert booking.status == "CANCELLED" and booking.cancelled_at == now
+    assert result.status == "CANCELLED"
+    db.commit.assert_called_once()
+    with pytest.raises(ApiProblem) as exc:
+        cancel_my_booking(booking_id, user, db, now)
+    assert exc.value.status == 409

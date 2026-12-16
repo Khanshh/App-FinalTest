@@ -102,7 +102,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     setLoading(true);
     try {
       const token = session?.refreshToken ?? await SecureStore.getItemAsync(key);
-      if (token) await revokeSession(token);
+      if (token) await revokeSession(token).catch(err => { if (session) throw err; });
       await SecureStore.deleteItemAsync(key);
       queryClient.clear();
       setSession(null);
@@ -118,6 +118,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   if (error) return <Screen><Text>{error}</Text><Button onPress={restore}>Thử khôi phục phiên</Button>
     <Button onPress={signOut}>Thử đăng xuất</Button></Screen>;
   if (session && needsProfile) return <RegistrationProfile key={session.userId} session={session}
+    onSignOut={signOut}
     onComplete={async () => {
       await SecureStore.deleteItemAsync(pendingProfileKey(session.userId));
       setNeedsProfile(false);

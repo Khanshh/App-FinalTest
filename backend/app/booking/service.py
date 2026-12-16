@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.booking.models import Booking
 from app.booking.schemas import (
     AvailabilitySlot,
+    BookingDetail,
     BookingItem,
     BookingPage,
     BookingTab,
@@ -54,6 +55,39 @@ def get_court_availability(
         slots.append(AvailabilitySlot(start_at=start_at, end_at=end_at, available=available))
         start_at = end_at
     return CourtAvailability(court_id=court_id, date=day, slots=slots)
+
+
+def customer_booking_detail(db: Session, customer_id: UUID, booking_id: UUID) -> BookingDetail:
+    courts = court_locations()
+    query = (
+        select(Booking.booking_code, Booking.start_at, Booking.end_at, Booking.status, courts)
+        .join_from(Booking, courts, courts.c.court_id == Booking.court_id)
+        .where(Booking.id == booking_id, Booking.customer_id == customer_id)
+    )
+    row = db.execute(query).mappings().one_or_none()
+    if row is None:
+        raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy lịch đặt.")
+    return BookingDetail.model_validate(row)
+
+
+def cancel_customer_booking(
+    db: Session, customer_id: UUID, booking_id: UUID, now: datetime
+) -> BookingDetail:
+    booking = db.scalar(
+        select(Booking)
+        .where(Booking.id == booking_id, Booking.customer_id == customer_id)
+        .with_for_update()
+    )
+    if booking is None:
+        raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy lịch đặt.")
+    if booking.status == "CANCELLED":
+        raise ApiProblem(409, "BOOKING_ALREADY_CANCELLED", "Lịch đặt này đã được hủy trước đó.")
+    if booking.status != "CONFIRMED":
+        raise ApiProblem(409, "BOOKING_NOT_CANCELLABLE", "Chỉ có thể hủy lịch đã xác nhận.")
+    booking.status = "CANCELLED"
+    booking.cancelled_at = now
+    db.commit()
+    return customer_booking_detail(db, customer_id, booking_id)
 
 
 def list_customer_bookings(

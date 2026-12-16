@@ -1,0 +1,51 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import { PaperProvider } from 'react-native-paper';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { bookingsApi } from './api';
+import { BookingCancellationScreen } from './BookingCancellationScreen';
+import { BookingDetailScreen } from './BookingDetailScreen';
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+  useLocalSearchParams: () => ({ id: 'booking-1' }),
+}));
+jest.mock('@/features/auth/SessionProvider', () => ({
+  useSession: () => ({ session: { userId: 'user', accessToken: 'token' } }),
+}));
+jest.mock('./useBookingDetail', () => ({
+  useBookingDetail: () => ({ data: { bookingCode: 'AB12', status: 'CONFIRMED', venueName: 'Arena',
+    courtName: 'Sân 1', startAt: '2026-12-17T07:00:00Z', endAt: '2026-12-17T08:30:00Z' } }),
+}));
+
+it('opens confirmation for the selected booking, cancels it and returns to upcoming bookings', async () => {
+  const cancel = jest.spyOn(bookingsApi, 'cancel').mockResolvedValue({
+    bookingCode: 'AB12', status: 'CANCELLED', venueName: 'Arena', address: null, contactPhone: null,
+    courtName: 'Sân 1', startAt: '2026-12-17T07:00:00Z', endAt: '2026-12-17T08:30:00Z',
+  });
+  const client = new QueryClient({
+    defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
+  });
+  const availabilityKey = ['court-availability', 'court-1', '2026-12-17'];
+  client.setQueryData(availabilityKey, { slots: [] });
+  const wrap = (child: React.ReactElement) => <QueryClientProvider client={client}><SafeAreaProvider>
+    <PaperProvider settings={{ icon: () => null }}>{child}</PaperProvider>
+  </SafeAreaProvider></QueryClientProvider>;
+  const view = await render(wrap(<BookingDetailScreen />));
+  await fireEvent.press(screen.getByRole('button', { name: 'Hủy lịch' }));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/bookings/cancel/[id]', params: { id: 'booking-1' } });
+  await view.rerender(wrap(<BookingCancellationScreen />));
+  expect(screen.getByText('Sân 1')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Hủy lịch' }));
+  expect(cancel).not.toHaveBeenCalled();
+  expect(await screen.findByText('Xác nhận hủy lịch?')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Không' }));
+  expect(cancel).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Hủy lịch' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Có' }));
+  expect(cancel).toHaveBeenCalledWith('token', 'booking-1');
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/bookings'));
+  expect(client.getQueryState(availabilityKey)?.isInvalidated).toBe(true);
+  cancel.mockRestore();
+});

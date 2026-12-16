@@ -30,7 +30,9 @@ function Field({ label, note, children }: { label: string; note: string; childre
   </View>;
 }
 
-export function RegistrationProfile({ session, onComplete }: { session: LoginSession; onComplete: () => Promise<void> }) {
+export function RegistrationProfile({ session, onComplete, onSignOut }: {
+  session: LoginSession; onComplete: () => Promise<void>; onSignOut?: () => Promise<void>;
+}) {
   const theme = useTheme();
   const colors = designColors[theme.dark ? 'dark' : 'light'];
   const styles = theme.dark ? darkStyles : lightStyles;
@@ -116,6 +118,9 @@ export function RegistrationProfile({ session, onComplete }: { session: LoginSes
           <Text style={styles.buttonText}>Lưu và tiếp tục</Text>
           {busy ? <ActivityIndicator size={18} color={colors.onAccent} /> : <Icon source="chevron-right" size={18} color={colors.onAccent} />}
         </Pressable>
+        {onSignOut && <Pressable accessibilityRole="button" disabled={busy} onPress={() => void onSignOut()} style={styles.signOut}>
+          <Text style={styles.note}>Đăng xuất tài khoản khác</Text>
+        </Pressable>}
       </View>
     </ScrollView>
     {calendarOpen && <DatePickerModal locale="vi" mode="single" visible date={selectedDate}
@@ -158,6 +163,7 @@ const makeStyles = (colors: typeof designColors.light) => StyleSheet.create({
   button: { minHeight: 52, borderRadius: 14, backgroundColor: colors.accent, flexDirection: 'row',
     gap: 8, alignItems: 'center', justifyContent: 'center' },
   buttonText: { color: colors.onAccent, flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 15 },
+  signOut: { minHeight: 40, alignItems: 'center', justifyContent: 'center' },
 });
 
 const lightStyles = makeStyles(designColors.light);

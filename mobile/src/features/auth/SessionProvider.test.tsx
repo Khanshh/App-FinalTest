@@ -47,6 +47,7 @@ function Account({ nextLogin = login }: { nextLogin?: LoginSession }) {
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(SecureStore.getItemAsync).mockResolvedValue(null);
+  jest.mocked(revokeSession).mockResolvedValue(undefined);
   jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
   queryClient.clear();
 });
@@ -57,10 +58,10 @@ it('stores only the refresh credential and isolates accounts across logout and s
   expect(SecureStore.setItemAsync).toHaveBeenCalledWith('shuttle.refreshToken', 'refresh');
   queryClient.setQueryData(['private'], 'old account');
   await fireEvent.press(await screen.findByText(login.email));
+  expect(await screen.findByText('Đăng nhập')).toBeTruthy();
   expect(revokeSession).toHaveBeenCalledWith('refresh');
   expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('shuttle.refreshToken');
   expect(queryClient.getQueryData(['private'])).toBeUndefined();
-  expect(await screen.findByText('Đăng nhập')).toBeTruthy();
   const other = { ...login, userId: 'id2', email: 'second@gmail.com', accessToken: 'access2', refreshToken: 'refresh2' };
   await view.rerender(<SessionProvider><Account nextLogin={other} /></SessionProvider>);
   await fireEvent.press(screen.getByText('Đăng nhập'));

@@ -1,0 +1,90 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Icon } from 'react-native-paper';
+import { FeedbackState } from '@/components/FeedbackState';
+import { Screen } from '@/components/Screen';
+import { fontFamily, useDesignColors } from '@/theme/theme';
+import { usePageLayout } from '@/theme/usePageLayout';
+import { useBookingDetail } from './useBookingDetail';
+
+const statuses = { CONFIRMED: 'Đã xác nhận', CANCELLED: 'Đã hủy', PENDING_PAYMENT: 'Chờ thanh toán' };
+const time = (date: Date) => date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+
+export function BookingDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const c = useDesignColors();
+  const { column } = usePageLayout();
+  const query = useBookingDetail(id);
+  const booking = query.data;
+  const phone = booking?.contactPhone?.trim();
+  function contact() {
+    if (phone) void Linking.openURL('tel:' + phone.replace(/[^+0-9]/g, '')).catch(() =>
+      Alert.alert('Liên hệ cơ sở', phone));
+  }
+  const start = booking && new Date(booking.startAt);
+  const rows = booking && start ? [
+    ['Mã đặt sân', booking.bookingCode],
+    ['Ngày', (start.toDateString() === new Date().toDateString() ? 'Hôm nay, ' : '') +
+      start.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })],
+    ['Khung giờ', time(start) + ' – ' + time(new Date(booking.endAt))],
+    ['Sân', booking.courtName], ['Số tiền', 'Chưa cập nhật'], ['Thanh toán', 'Chưa cập nhật'],
+  ] : [];
+  const footer = booking && <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.line }}>
+    <View style={[column, styles.footer]}>
+      <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/bookings/cancel/[id]', params: { id } })}
+        disabled={booking.status !== 'CONFIRMED'} style={[styles.button, { borderWidth: 1, borderColor: c.line }]}>
+        <Icon source="close" size={15} color={c.ink} /><Text style={[styles.value, { color: c.ink }]}>Hủy lịch</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" disabled={!phone} onPress={contact}
+        style={[styles.button, { backgroundColor: c.surface, opacity: phone ? 1 : 0.55 }]}>
+        <Icon source="phone-outline" size={15} color={c.ink} /><Text style={[styles.value, { color: c.ink }]}>Liên hệ cơ sở</Text>
+      </Pressable>
+    </View>
+  </View>;
+  return <Screen safeTop spacing={12} footer={footer}>
+    <View style={[styles.row, { justifyContent: 'space-between' }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" hitSlop={6}
+        onPress={() => router.canGoBack() ? router.back() : router.replace('/bookings')}
+        style={[styles.back, { backgroundColor: c.surface }]}>
+        <Icon source="arrow-left" size={17} color={c.ink} />
+      </Pressable>
+      {booking && <Text style={[styles.badge, { backgroundColor: c.accentSoft, color: c.accent }]}>{statuses[booking.status]}</Text>}
+    </View>
+    {booking ? <>
+      <View style={{ gap: 3 }}>
+        <Text accessibilityRole="header" style={[styles.title, { color: c.ink }]}>{booking.venueName}</Text>
+        <Text style={[styles.small, { color: c.muted }]}>{booking.address || 'Địa chỉ chưa cập nhật'}</Text>
+      </View>
+      <View style={[styles.panel, { backgroundColor: c.surface }]}>
+        <Text style={[styles.heading, { color: c.muted }]}>THÔNG TIN LỊCH</Text>
+        {rows.map(([label, value]) => <View key={label} style={[styles.row, { alignItems: 'flex-start' }]}>
+          <Text style={[styles.label, { color: c.muted }]}>{label}</Text>
+          <Text selectable style={[styles.value, { flex: 1, textAlign: 'right', color: c.ink }]}>{value}</Text>
+        </View>)}
+      </View>
+      <View style={[styles.policy, { backgroundColor: c.accentSoft }]}>
+        <View style={styles.row}><Icon source="clock-outline" size={14} color={c.accent} />
+          <Text style={[styles.value, { color: c.accent }]}>Thông tin hủy lịch</Text></View>
+        <Text style={[styles.small, { color: c.accent }]}>Liên hệ cơ sở để hỏi về chính sách hủy của lịch này.</Text>
+      </View>
+      <View style={styles.row}><Icon source="phone-outline" size={13} color={c.muted} />
+        <Text selectable style={[styles.small, { flex: 1, color: c.muted }]}>Cần hỗ trợ? {phone || 'Cơ sở chưa cập nhật số điện thoại.'}</Text></View>
+    </> : query.isError ? <FeedbackState kind="error" message="Chưa tải được thông tin lịch đặt." onRetry={() => void query.refetch()} />
+      : <FeedbackState kind="loading" />}
+  </Screen>;
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  back: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  badge: { borderRadius: 20, overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 4, fontSize: 10.5, fontFamily: fontFamily.semibold },
+  title: { fontFamily: fontFamily.semibold, fontSize: 20, letterSpacing: -0.5 },
+  heading: { fontFamily: fontFamily.semibold, fontSize: 10.5, letterSpacing: 0.6 },
+  panel: { padding: 14, borderRadius: 16, gap: 9 },
+  label: { fontFamily: fontFamily.regular, fontSize: 12 },
+  value: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 12.5 },
+  small: { fontFamily: fontFamily.regular, fontSize: 11.5 },
+  policy: { padding: 13, gap: 7, borderRadius: 14 },
+  footer: { flexDirection: 'row', gap: 10, paddingVertical: 12 },
+  button: { flex: 1, minHeight: 50, padding: 8, gap: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+});

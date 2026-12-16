@@ -13,6 +13,9 @@ export type Booking = {
 export type AvailabilitySlot = { startAt: string; endAt: string; available: boolean };
 type CourtAvailability = { courtId: string; date: string; slots: AvailabilitySlot[] };
 export type Review = { rating: number; comment: string | null; tags: Tag[]; media: MediaUpload[]; isAnonymous: boolean };
+type BookingDetail = Pick<Booking, 'venueName' | 'courtName' | 'startAt' | 'endAt' | 'status'> & {
+  bookingCode: string; address: string | null; contactPhone: string | null;
+};
 type Input = { rating: number; comment: string; tagIds: string[]; mediaIds: string[]; isAnonymous: boolean };
 const headers = (token: string) => ({ Authorization: 'Bearer ' + token });
 const path = (id: string) => '/me/bookings/' + encodeURIComponent(id) + '/review';
@@ -24,6 +27,12 @@ export const bookingsApi = {
       params: { date },
       signal,
     })).data;
+  },
+  async detail(token: string, id: string, signal: AbortSignal) {
+    return (await http.get<BookingDetail>('/me/bookings/' + encodeURIComponent(id), { headers: headers(token), signal })).data;
+  },
+  async cancel(token: string, id: string) {
+    return (await http.post<BookingDetail>('/me/bookings/' + encodeURIComponent(id) + '/cancel', undefined, { headers: headers(token) })).data;
   },
   async list(token: string, tab: Tab, pending: boolean, page: number, signal: AbortSignal) {
     return (await http.get<Page<Booking> & { pendingReviewCount: number }>('/me/bookings', {

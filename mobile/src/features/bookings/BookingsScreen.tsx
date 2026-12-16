@@ -40,7 +40,10 @@ function ScheduleCard({ item }: { item: Booking }) {
   let note = timing;
   if (cancelled) note = item.cancelledAt ? relative(item.cancelledAt, false) : '';
   else if (item.status === 'PENDING_PAYMENT') note = 'Thanh toán ngay';
-  return <View style={[styles.scheduleCard, { backgroundColor: c.surface }]}>
+  const confirmed = item.status === 'CONFIRMED';
+  return <Pressable disabled={!confirmed} accessibilityRole={confirmed ? 'button' : undefined}
+    onPress={() => router.push({ pathname: '/bookings/detail/[id]', params: { id: item.id } })}
+    style={[styles.scheduleCard, { backgroundColor: c.surface }]}>
     <View style={styles.times}>
       <NativeText style={[styles.start, { color: c.ink }]}>{time(item.startAt)}</NativeText>
       <NativeText style={[styles.small, { color: c.faint }]}>{time(item.endAt)}</NativeText>
@@ -57,7 +60,7 @@ function ScheduleCard({ item }: { item: Booking }) {
       </View>
     </View>
     {!cancelled && <Icon source="chevron-right" size={15} color={c.faint} />}
-  </View>;
+  </Pressable>;
 }
 
 function PastCard({ item }: { item: Booking }) {

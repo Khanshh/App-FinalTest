@@ -101,6 +101,7 @@ function RegisterScreen() {
   const { signIn } = useSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [sentPassword, setSentPassword] = useState('');
   const [digits, setDigits] = useState(emptyCode);
   const otp = digits.join('');
   const [step, setStep] = useState<'details' | 'otp'>('details');
@@ -110,20 +111,25 @@ function RegisterScreen() {
   const [locked, setLocked] = useState(false);
   const countdown = useCountdown();
 
+  function resetToDetails() {
+    setStep('details'); setDigits(emptyCode()); setRejectedOtp(null); setLocked(false); setError('');
+  }
+
   async function send() {
     const address = normalizeEmail(email);
-    if (!gmail.test(address) || password.length < 8) {
+    if (!gmail.test(address) || password.length < 8 || !password.trim()) {
       setError('Nhập Gmail hợp lệ và mật khẩu ít nhất 8 ký tự.');
       return;
     }
     setBusy(true); setError('');
     try {
       const result = await requestRegistration(address, password);
-      setRejectedOtp(null);
+      setRejectedOtp(null); setSentPassword(password);
       setEmail(address); setStep('otp'); setDigits(emptyCode()); setLocked(false); countdown.wait(result.resendAfterSeconds);
     } catch (err) {
       if (err instanceof ApiError && err.problem?.code === 'OTP_RESEND_WAIT' && err.retryAfter) {
-        countdown.wait(err.retryAfter); setStep('otp');
+        setEmail(address); setLocked(false); countdown.wait(err.retryAfter);
+        if (step === 'otp' || sentPassword === password) setStep('otp');
       } else if (err instanceof ApiError && err.problem?.code === 'OTP_LOCKED' && err.retryAfter) {
         setLocked(true); countdown.wait(err.retryAfter);
       }
@@ -147,7 +153,9 @@ function RegisterScreen() {
     } finally { setBusy(false); }
   }
 
-  return <AuthPage key={step} onBack={() => go('login')} progress={step === 'details' ? [1, 3] : [2, 3]} title={step === 'details' ? 'Đăng ký' : 'Xác minh Gmail'}
+  return <AuthPage key={step} onBack={() => step === 'otp' ? resetToDetails() : go('login')}
+    backLabel={step === 'otp' ? 'Quay lại nhập Gmail' : undefined}
+    progress={step === 'details' ? [1, 3] : [2, 3]} title={step === 'details' ? 'Đăng ký' : 'Xác minh Gmail'}
     subtitle={step === 'details' ? 'Dùng Gmail và mật khẩu có ít nhất 8 ký tự.' : `Nhập mã 6 số đã gửi đến ${email}.`}>
     {step === 'details' ? <>
       <Field label="Gmail" value={email} onChangeText={setEmail} email />
@@ -177,7 +185,7 @@ function RegisterScreen() {
       <Button disabled={busy || countdown.seconds > 0} onPress={send}>
         {countdown.seconds ? `Gửi lại sau ${countdown.seconds} giây` : 'Gửi lại mã'}
       </Button>
-      <Button onPress={() => { setStep('details'); setDigits(emptyCode()); setError(''); }}>Đổi Gmail</Button>
+      <Button onPress={resetToDetails}>Đổi Gmail</Button>
     </>}
   </AuthPage>;
 }
@@ -189,10 +197,16 @@ function ForgotPasswordScreen() {
   const [newPassword, setNewPassword] = useState('');
   const [resetToken, setResetToken] = useState('');
   const [step, setStep] = useState<'email' | 'otp' | 'password'>('email');
+  const [rejectedOtp, setRejectedOtp] = useState<string | null>(null);
+  const [resetExpired, setResetExpired] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [locked, setLocked] = useState(false);
   const countdown = useCountdown();
+
+  function resetToEmail() {
+    setStep('email'); setDigits(emptyCode()); setRejectedOtp(null); setResetToken(''); setResetExpired(false); setLocked(false); setError('');
+  }
 
   async function send() {
     const address = normalizeEmail(email);
@@ -200,12 +214,12 @@ function ForgotPasswordScreen() {
     setBusy(true); setError('');
     try {
       const result = await requestPasswordReset(address);
+      setRejectedOtp(null);
       setEmail(address); setStep('otp'); setDigits(emptyCode()); setLocked(false); countdown.wait(result.resendAfterSeconds);
     } catch (err) {
       if (err instanceof ApiError && err.problem?.code === 'OTP_RESEND_WAIT' && err.retryAfter) {
-        countdown.wait(err.retryAfter); setStep('otp');
-      }
-      if (err instanceof ApiError && err.problem?.code === 'OTP_LOCKED' && err.retryAfter) {
+        setEmail(address); setLocked(false); countdown.wait(err.retryAfter); setStep('otp');
+      } else if (err instanceof ApiError && err.problem?.code === 'OTP_LOCKED' && err.retryAfter) {
         setLocked(true); countdown.wait(err.retryAfter);
       }
       setError(errorText(err));
@@ -217,8 +231,11 @@ function ForgotPasswordScreen() {
     setBusy(true); setError('');
     try {
       const result = await verifyPasswordReset(email, otp);
-      setResetToken(result.resetToken); setStep('password');
+      setResetExpired(false); setResetToken(result.resetToken); setStep('password');
     } catch (err) {
+      if (err instanceof ApiError && ['OTP_INVALID', 'OTP_LOCKED'].includes(err.problem?.code ?? '')) {
+        setRejectedOtp(otp);
+      }
       if (err instanceof ApiError && err.problem?.code === 'OTP_LOCKED' && err.retryAfter) {
         setLocked(true); countdown.wait(err.retryAfter);
       }
@@ -227,16 +244,20 @@ function ForgotPasswordScreen() {
   }
 
   async function complete() {
-    if (newPassword.length < 8) { setError('Mật khẩu phải có ít nhất 8 ký tự.'); return; }
+    if (newPassword.length < 8 || !newPassword.trim()) { setError('Mật khẩu phải có ít nhất 8 ký tự.'); return; }
     setBusy(true); setError('');
     try {
       await completePasswordReset(resetToken, newPassword);
       setResetToken(''); setNewPassword(''); go('login');
-    } catch (err) { setError(errorText(err)); }
-    finally { setBusy(false); }
+    } catch (err) {
+      if (err instanceof ApiError && err.problem?.code === 'RESET_INVALID') setResetExpired(true);
+      setError(errorText(err));
+    } finally { setBusy(false); }
   }
 
-  return <AuthPage key={step} onBack={() => go('login')} progress={[{ email: 1, otp: 2, password: 3 }[step], 3]}
+  return <AuthPage key={step} onBack={() => step === 'email' ? go('login') : resetToEmail()}
+    backLabel={step === 'email' ? undefined : 'Quay lại nhập Gmail'}
+    progress={[{ email: 1, otp: 2, password: 3 }[step], 3]}
     title={{ email: 'Quên mật khẩu', otp: 'Nhập mã xác minh', password: 'Đặt mật khẩu mới' }[step]} subtitle={step === 'email'
     ? 'Nhập Gmail để nhận mã xác minh.' : step === 'otp'
       ? `Nhập mã 6 số đã gửi đến ${email}.` : 'Chọn mật khẩu mới có ít nhất 8 ký tự.'}>
@@ -246,7 +267,7 @@ function ForgotPasswordScreen() {
       <PrimaryButton disabled={busy} loading={busy} onPress={send}>Gửi mã OTP</PrimaryButton>
     </>}
     {step === 'otp' && <>
-      <OtpField digits={digits} onChange={setDigits} />
+      <OtpField registration invalid={otp === rejectedOtp} digits={digits} onChange={setDigits} />
       <ErrorMessage value={error} />
       <PrimaryButton disabled={busy || otp.length !== 6 || (locked && countdown.seconds > 0)} loading={busy} onPress={verify}>
         Xác minh Gmail
@@ -259,6 +280,7 @@ function ForgotPasswordScreen() {
       <Field label="Mật khẩu mới" value={newPassword} onChangeText={setNewPassword} secure />
       <ErrorMessage value={error} />
       <PrimaryButton disabled={busy} loading={busy} onPress={complete}>Lưu mật khẩu mới</PrimaryButton>
+      {resetExpired && <Button onPress={resetToEmail}>Gửi lại mã mới</Button>}
     </>}
   </AuthPage>;
 }
