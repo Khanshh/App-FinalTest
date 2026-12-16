@@ -8,6 +8,7 @@ from app.core.config import get_settings
 from app.core.database import Base
 from app.identity import models  # noqa: F401
 from app.notifications import models as notification_models  # noqa: F401
+from app.ownerapplication import models as ownerapplication_models  # noqa: F401
 from app.venue import models as venue_models  # noqa: F401
 
 config = context.config
