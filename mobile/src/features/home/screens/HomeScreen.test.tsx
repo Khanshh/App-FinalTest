@@ -22,7 +22,8 @@ it('shows the demo Home without requiring a backend', async () => {
       <PaperProvider><HomeScreen fullName="Mai Anh" /></PaperProvider>
     </SafeAreaProvider>,
   );
-  expect(screen.getByText('Dữ liệu minh họa')).toBeTruthy();
+  expect(screen.queryByText('Dữ liệu minh họa')).toBeNull();
+  expect(screen.queryByText('Xem thử thanh toán QR')).toBeNull();
   expect(screen.getByText('Mai Anh')).toBeTruthy();
   expect(screen.getByText('Tân Bình Arena')).toBeTruthy();
   expect(screen.getByText('Giờ sáng giảm 20%')).toBeTruthy();
