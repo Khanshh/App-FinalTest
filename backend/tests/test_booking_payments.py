@@ -4,15 +4,18 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import create_engine, delete, select
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, delete, func, select
 from sqlalchemy.orm import Session
 
 from app.booking import sepay, service
 from app.booking.models import Booking, BookingSlot, PaymentAttempt, PaymentEvent
 from app.booking.schemas import HoldRequest, SepayTransfer
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
+from app.core.database import get_db
 from app.core.problems import ApiProblem
 from app.identity.models import User
+from app.main import create_app
 from app.venue.models import Court, Venue
 
 
@@ -72,6 +75,31 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
     event_id = uuid4().int % (2**62) + 1
     mismatch_event_id = event_id + 1
     late_event_id = event_id + 2
+    excess_event_id = event_id + 3
+    unmatched_event_id = event_id + 4
+    unknown_reference = f"SHT{uuid4().hex[:16].upper()}"
+
+    def test_session():
+        with Session(engine) as db:
+            yield db
+
+    app = create_app()
+    app.dependency_overrides[get_db] = test_session
+    app.dependency_overrides[get_settings] = lambda: settings
+
+    def deliver(client, transfer, *, secret="test-secret"):
+        raw = transfer.model_dump_json().encode()
+        timestamp = str(int(datetime.now(UTC).timestamp()))
+        signature = hmac.digest(secret.encode(), timestamp.encode() + b"." + raw, "sha256").hex()
+        return client.post(
+            "/api/v1/payments/webhooks/sepay",
+            content=raw,
+            headers={
+                "Content-Type": "application/json",
+                "X-SePay-Timestamp": timestamp,
+                "X-SePay-Signature": f"sha256={signature}",
+            },
+        )
 
     def try_hold(user_id):
         with Session(engine) as db:
@@ -91,7 +119,16 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
         assert checkout.payment is not None
         assert checkout.payment.amountVnd == "240000"
 
-        with Session(engine) as db:
+        with Session(engine) as db, TestClient(app) as client:
+            original = body.model_dump(mode="json", exclude={"playerCount", "expectedTotalVnd"})
+            occupied = client.post("/api/v1/bookings/quote", json=original)
+            assert occupied.status_code == 409
+            assert occupied.json()["code"] == "BOOKING_SLOT_UNAVAILABLE"
+            invalid = client.post(
+                "/api/v1/bookings/quote", json={**original, "endsAt": original["startsAt"]}
+            )
+            assert invalid.status_code == 422
+            assert invalid.json()["code"] == "BOOKING_TIME_INVALID"
             replayed, created = service.hold(db, winner, "hold", body, settings)
             assert not created and replayed.payment == checkout.payment
             assert replayed.holdExpiresAt == checkout.holdExpiresAt
@@ -108,18 +145,34 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
                 transferType="in",
                 transferAmount=240000,
             )
-            sepay.reconcile(
-                db,
-                transfer.model_copy(update={"id": mismatch_event_id, "transferAmount": 239000}),
-                now.replace(microsecond=0).astimezone(UTC),
+            rejected = deliver(client, transfer, secret="incorrect-secret")
+            assert rejected.status_code == 401
+            assert db.get(PaymentEvent, event_id) is None
+            for wrong_id, wrong_amount in ((mismatch_event_id, 239000), (excess_event_id, 241000)):
+                wrong = transfer.model_copy(update={"id": wrong_id, "transferAmount": wrong_amount})
+                assert deliver(client, wrong).json() == {"success": True}
+                assert db.get(PaymentEvent, wrong_id).result == "AMOUNT_MISMATCH"
+            unmatched = transfer.model_copy(
+                update={"id": unmatched_event_id, "content": f"Test {unknown_reference}"}
             )
+            assert deliver(client, unmatched).json() == {"success": True}
+            assert db.get(PaymentEvent, unmatched_event_id).result == "UNMATCHED"
+            assert db.get(PaymentEvent, unmatched_event_id).payment_attempt_id is None
             assert service.get_checkout(db, checkout.id, winner).status == "HELD"
-            assert db.get(PaymentEvent, mismatch_event_id).result == "AMOUNT_MISMATCH"
-            sepay.reconcile(db, transfer, now.replace(microsecond=0).astimezone(UTC))
-            sepay.reconcile(db, transfer, now.replace(microsecond=0).astimezone(UTC))
+            assert deliver(client, transfer).json() == {"success": True}
+            assert deliver(client, transfer).json() == {"success": True}
+            db.expire_all()
             paid = service.get_checkout(db, checkout.id, winner)
             assert paid.status == "CONFIRMED" and paid.payment is None
             assert db.get(PaymentEvent, event_id).result == "CONFIRMED"
+            assert (
+                db.scalar(
+                    select(func.count())
+                    .select_from(PaymentEvent)
+                    .where(PaymentEvent.sepay_id == event_id)
+                )
+                == 1
+            )
             assert (
                 db.scalar(
                     select(PaymentAttempt.status).where(
@@ -143,13 +196,16 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
             assert created and replacement.status == "HELD"
             assert db.get(BookingSlot, expired.id).released_at is not None
             assert expired.payment is not None
-            sepay.reconcile(
-                db,
-                transfer.model_copy(
-                    update={"id": late_event_id, "content": expired.payment.reference}
-                ),
-                now.astimezone(UTC),
+            late = transfer.model_copy(
+                update={
+                    "id": late_event_id,
+                    "content": expired.payment.reference,
+                    "transactionDate": datetime.now(service.VIETNAM_TIME).strftime(
+                        "%Y-%m-%d %H:%M:%S"
+                    ),
+                },
             )
+            assert deliver(client, late).json() == {"success": True}
             assert db.get(PaymentEvent, late_event_id).result == "OUTSIDE_HOLD"
             assert service.get_checkout(db, replacement.id, other).status == "HELD"
     finally:
@@ -162,6 +218,8 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
                             event_id,
                             mismatch_event_id,
                             late_event_id,
+                            excess_event_id,
+                            unmatched_event_id,
                         ]
                     )
                 )
