@@ -92,6 +92,7 @@ export function BookingSummary({ quote, players, onPlayersChange, busy, preview 
           <BookingText tone="accent" strong size={10}>{preview ? 'Đã giữ chỗ' : 'Chưa giữ chỗ'}</BookingText>
         </View>
       </View>
+      {quote.venue.address && <BookingText tone="muted" size={11}>{quote.venue.address}</BookingText>}
       <Divider />
       <View style={styles.detailsRow}>
         <Detail label="Ngày"><BookingText strong>{dateLabel(quote.startsAt)}</BookingText></Detail>
@@ -108,6 +109,7 @@ export function BookingSummary({ quote, players, onPlayersChange, busy, preview 
           </View>
         </Detail>
       </View>
+      <Detail label="Đơn giá"><BookingText strong>{formatVnd(quote.hourlyPriceVnd)}/giờ</BookingText></Detail>
     </View>
   );
 }

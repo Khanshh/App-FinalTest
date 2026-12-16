@@ -62,8 +62,22 @@ it.each([
   jest.mocked(getBookingQuote).mockResolvedValueOnce(quote);
   await renderScreen(<ConfirmBooking />);
   expect(await screen.findByText('Cơ sở A')).toBeTruthy();
+  expect(screen.getByText('Địa chỉ A')).toBeTruthy();
+  expect(screen.getByText('70.000đ/giờ')).toBeTruthy();
+  expect(screen.getByText('105.000đ')).toBeTruthy();
   expect(screen.getByLabelText('Số người').props.value).toBe(count);
   expect(getBookingQuote).toHaveBeenCalledWith(selection, expect.anything());
+  expect(holdBooking).not.toHaveBeenCalled();
+});
+
+it('allows retrying a failed quote without creating a booking', async () => {
+  mockParams = selection;
+  jest.mocked(getBookingQuote).mockRejectedValueOnce(new Error('Mất kết nối')).mockResolvedValueOnce(quote);
+  await renderScreen(<ConfirmBooking />);
+  expect(await screen.findByText('Mất kết nối')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Thử lại báo giá'));
+  expect(await screen.findByText('105.000đ')).toBeTruthy();
+  expect(getBookingQuote).toHaveBeenCalledTimes(2);
   expect(holdBooking).not.toHaveBeenCalled();
 });
 

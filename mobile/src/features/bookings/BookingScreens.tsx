@@ -53,7 +53,8 @@ function ConfirmBookingContent({ isPreview = false, params }: { isPreview?: bool
   const quoteQuery = useQuery({
     queryKey,
     queryFn: !isPreview && request ? ({ signal }) => getBookingQuote(request, signal) : skipToken,
-    staleTime: Infinity,
+    staleTime: 10_000,
+    retry: false,
   });
   const [playerCount, setPlayerCount] = useState(sample ? String(sample.playerCount) : params?.playerCount ?? '1');
   const [notice, setNotice] = useState('');
@@ -108,14 +109,17 @@ function ConfirmBookingContent({ isPreview = false, params }: { isPreview?: bool
     }
   }
 
-  const disabled = create.isPending || quoteQuery.isError;
+  const disabled = create.isPending || quoteQuery.isError || quoteQuery.isFetching;
   const footer = quote && <BookingFooter total={quote.totalVnd}
     label={session || isPreview ? 'Xem mã QR' : 'Đăng nhập'}
     disabled={disabled} busy={create.isPending} preview={isPreview} onPress={() => void viewQr()} />;
   return (
     <BookingFrame title="Xác nhận đặt sân" footer={footer}>
-      {quoteQuery.isPending && quoteQuery.fetchStatus === 'fetching' && <ActivityIndicator />}
-      {quoteQuery.error && <Failure message={quoteQuery.error.message} />}
+      {quoteQuery.isFetching && <ActivityIndicator accessibilityLabel="Đang tải báo giá" />}
+      {quoteQuery.error && <>
+        <Failure message={quoteQuery.error.message} />
+        <Button onPress={() => void quoteQuery.refetch()}>Thử lại báo giá</Button>
+      </>}
       {quote && <>
         <BookingSummary quote={quote} players={playerCount} onPlayersChange={setPlayerCount}
           busy={create.isPending} preview={isPreview} />
