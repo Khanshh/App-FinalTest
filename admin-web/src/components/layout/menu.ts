@@ -1,3 +1,12 @@
-export const adminMenu = [
-  { path: '/admin', label: 'Tổng quan', end: true },
+export interface AdminMenuItem {
+  path: string;
+  label: string;
+  end?: boolean;
+}
+
+export const adminMenu: AdminMenuItem[] = [
+  { path: '/admin/applications', label: 'Duyệt hồ sơ' },
+  { path: '/admin/owners', label: 'Chủ sân' },
+  { path: '/admin/users', label: 'Người dùng' },
+  { path: '/admin', label: 'Tài khoản', end: true },
 ];
