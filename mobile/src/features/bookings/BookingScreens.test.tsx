@@ -1,15 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { PropsWithChildren, ReactElement } from 'react';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { fetchAccountProfile } from '@/features/account/api';
+import { ApiError } from '@/lib/http';
 import { getBookingQuote, holdBooking, readCheckout } from './api';
 import { BookingPayment, ConfirmBooking } from './BookingScreens';
+import { createBookingPreview } from './previewData';
 
 let mockParams: Record<string, string | string[]> = {};
+let mockSession: { userId: string; accessToken: string; email: string } | null = null;
+const mockSignOut = jest.fn().mockResolvedValue(undefined);
 
 const selection = {
   courtId: '6b5d94c8-e18b-5afb-8fe1-78a4ca210b07',
@@ -24,10 +28,12 @@ const quote = {
 };
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn() },
+  router: { push: jest.fn(), replace: jest.fn() },
   useLocalSearchParams: () => mockParams,
 }));
-jest.mock('@/features/auth/SessionProvider', () => ({ useSession: () => ({ session: null }) }));
+jest.mock('@/features/auth/SessionProvider', () => ({
+  useSession: () => ({ session: mockSession, signOut: mockSignOut }),
+}));
 jest.mock('@/features/account/api', () => ({ fetchAccountProfile: jest.fn() }));
 jest.mock('./api', () => ({
   getBookingQuote: jest.fn(),
@@ -38,7 +44,9 @@ jest.mock('./api', () => ({
 let client: QueryClient;
 
 function renderScreen(element: ReactElement) {
-  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } },
+  });
   function Providers({ children }: PropsWithChildren) {
     return (
       <QueryClientProvider client={client}>
@@ -51,7 +59,66 @@ function renderScreen(element: ReactElement) {
 afterEach(() => {
   client?.clear();
   mockParams = {};
+  mockSession = null;
   jest.clearAllMocks();
+});
+
+async function openConfirmation(userId: string) {
+  mockSession = { userId, accessToken: 'test-token', email: 'customer@example.com' };
+  mockParams = { ...selection, playerCount: '4' };
+  jest.mocked(fetchAccountProfile).mockRejectedValue(new Error('Profile unavailable in this test'));
+  jest.mocked(getBookingQuote).mockResolvedValue(quote);
+  const view = await renderScreen(<ConfirmBooking />);
+  await screen.findByText('105.000đ');
+  return view;
+}
+
+it('retries the same hold payload and blocks additional taps while it is pending', async () => {
+  let resolveHold: (value: Awaited<ReturnType<typeof holdBooking>>) => void = () => {};
+  jest.mocked(holdBooking).mockRejectedValueOnce(new ApiError('Timeout', 'timeout'))
+    .mockReturnValueOnce(new Promise(resolve => { resolveHold = resolve; }));
+  await openConfirmation('retry-customer');
+  await fireEvent.press(screen.getByText('Xác nhận và thanh toán'));
+  await fireEvent.press(await screen.findByText('Thử lại giữ sân'));
+  await fireEvent.press(screen.getByLabelText('Mã QR thanh toán'));
+  expect(holdBooking).toHaveBeenCalledTimes(2);
+  const firstCall = jest.mocked(holdBooking).mock.calls[0];
+  expect(firstCall.slice(0, 3)).toEqual([selection, 4, '105000']);
+  expect(firstCall[3]).toMatch(/^[A-Za-z0-9._-]{1,128}$/);
+  expect(holdBooking).toHaveBeenNthCalledWith(2, ...firstCall);
+  await act(() => resolveHold({ ...createBookingPreview(), id: 'real-booking-id' }));
+  expect(router.replace).toHaveBeenCalledWith({
+    pathname: '/booking/[bookingId]', params: { bookingId: 'real-booking-id' },
+  });
+});
+
+it('requires a second confirmation when the server returns a different price', async () => {
+  jest.mocked(holdBooking).mockRejectedValueOnce(new ApiError('Giá thay đổi', 'http', 409, {
+    type: 'about:blank', title: 'Conflict', detail: 'Giá thay đổi', status: 409,
+    code: 'BOOKING_PRICE_CHANGED', context: { quote: { ...quote, totalVnd: '120000' } },
+  })).mockResolvedValueOnce({ ...createBookingPreview(), id: 'repriced-id' });
+  await openConfirmation('reprice-customer');
+  await fireEvent.press(screen.getByText('Xác nhận và thanh toán'));
+  expect(await screen.findByText('120.000đ')).toBeTruthy();
+  expect(holdBooking).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByText('Xác nhận và thanh toán'));
+  await waitFor(() => expect(holdBooking).toHaveBeenCalledTimes(2));
+  const [first, second] = jest.mocked(holdBooking).mock.calls;
+  expect(second[2]).toBe('120000');
+  expect(second[3]).not.toBe(first[3]);
+});
+
+it('offers reauthentication while preserving the selection after a 401', async () => {
+  jest.mocked(holdBooking).mockRejectedValueOnce(new ApiError('Unauthorized', 'http', 401));
+  await openConfirmation('expired-session-customer');
+  await fireEvent.press(screen.getByText('Xác nhận và thanh toán'));
+  await fireEvent.press(await screen.findByText('Đăng nhập lại'));
+  expect(mockSignOut).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith({ pathname: '/', params: {
+    screen: 'login', bookingCourtId: selection.courtId, bookingStartsAt: selection.startsAt,
+    bookingEndsAt: selection.endsAt, bookingPlayerCount: '4',
+  } }));
+  expect(holdBooking).toHaveBeenCalledTimes(1);
 });
 
 it.each([

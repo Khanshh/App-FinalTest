@@ -44,21 +44,24 @@ interface BookingReturn {
   bookingCourtId?: string;
   bookingStartsAt?: string;
   bookingEndsAt?: string;
+  bookingPlayerCount?: string;
 }
 
 export default function LoginFlow() {
-  const { screen, bookingCourtId, bookingStartsAt, bookingEndsAt } = useLocalSearchParams<{
+  const { screen, bookingCourtId, bookingStartsAt, bookingEndsAt, bookingPlayerCount } = useLocalSearchParams<{
     screen?: string;
     bookingCourtId?: string;
     bookingStartsAt?: string;
     bookingEndsAt?: string;
+    bookingPlayerCount?: string;
   }>();
   const { session } = useSession();
-  const booking = { bookingCourtId, bookingStartsAt, bookingEndsAt };
+  const booking = { bookingCourtId, bookingStartsAt, bookingEndsAt, bookingPlayerCount };
   if (session) {
     if (bookingCourtId && bookingStartsAt && bookingEndsAt) {
       return <Redirect href={{ pathname: '/booking/confirm', params: {
         courtId: bookingCourtId, startsAt: bookingStartsAt, endsAt: bookingEndsAt,
+        playerCount: bookingPlayerCount,
       } }} />;
     }
     return <Redirect href="/home" />;

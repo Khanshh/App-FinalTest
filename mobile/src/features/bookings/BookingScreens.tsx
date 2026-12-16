@@ -20,6 +20,10 @@ import { createBookingPreview } from './previewData';
 
 const checkoutKey = (userId: string, id: string) => ['booking-checkout', userId, id];
 
+type HoldAttempt = { key: string; price: string; people: number };
+// A failed response can leave an active hold. Keep its original payload across screen remounts.
+const unresolvedHolds = new Map<string, HoldAttempt>();
+
 function Failure({ message }: { message: string }) {
   const theme = useTheme();
   return <Text accessibilityRole="alert" style={{ color: theme.colors.error }}>{message}</Text>;
@@ -42,7 +46,7 @@ export function ConfirmBooking() {
 function ConfirmBookingContent({ isPreview = false, params }: { isPreview?: boolean; params?: BookingConfirmParams }) {
   const [sample] = useState(() => isPreview ? createBookingPreview() : null);
   const request = params && { courtId: params.courtId, startsAt: params.startsAt, endsAt: params.endsAt };
-  const { session } = useSession();
+  const { session, signOut } = useSession();
   const client = useQueryClient();
   const profile = useQuery({
     queryKey: ['booking-profile', session?.userId],
@@ -58,60 +62,90 @@ function ConfirmBookingContent({ isPreview = false, params }: { isPreview?: bool
   });
   const [playerCount, setPlayerCount] = useState(sample ? String(sample.playerCount) : params?.playerCount ?? '1');
   const [notice, setNotice] = useState('');
-  const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
+  const [rejectedToken, setRejectedToken] = useState<string>();
   const busy = useRef(false);
   const quote = isPreview ? sample?.quote : quoteQuery.data;
+  const intent = session && request ? [session.userId, request.courtId,
+    new Date(request.startsAt).toISOString(), new Date(request.endsAt).toISOString()].join('|') : '';
+  const pending = unresolvedHolds.get(intent);
+  const needsLogin = Boolean(rejectedToken && rejectedToken === session?.accessToken);
   const create = useMutation({
-    mutationFn: ({ selection, price, key, token, people }: {
-      selection: BookingSelection; price: string; key: string; token: string; people: number;
-    }) => holdBooking(selection, people, price, key, token),
+    mutationFn: ({ selection, hold, token }: {
+      selection: BookingSelection; hold: HoldAttempt; token: string;
+    }) => holdBooking(selection, hold.people, hold.price, hold.key, token),
   });
 
+  function openLogin() {
+    if (!request) return;
+    router.push({ pathname: '/', params: {
+      screen: 'login', bookingCourtId: request.courtId, bookingStartsAt: request.startsAt, bookingEndsAt: request.endsAt,
+      bookingPlayerCount: pending ? String(pending.people) : playerCount,
+    } });
+  }
+
   async function viewQr() {
-    if (!quote || busy.current) return;
+    if (busy.current) return;
     if (isPreview) {
       router.push({ pathname: '/booking/[bookingId]', params: { bookingId: 'preview' } });
       return;
     }
     if (!request) return;
     if (!session) {
-      router.push({ pathname: '/', params: {
-        screen: 'login', bookingCourtId: request.courtId, bookingStartsAt: request.startsAt, bookingEndsAt: request.endsAt,
-        bookingPlayerCount: playerCount,
-      } });
+      openLogin();
       return;
     }
-    const people = Number(playerCount);
-    if (!/^\d+$/.test(playerCount) || !Number.isSafeInteger(people) || people < 1) {
+    if (needsLogin) return;
+    const existing = unresolvedHolds.get(intent);
+    if (!existing && (!quote || quoteQuery.isError || quoteQuery.isFetching)) return;
+    const people = existing?.people ?? Number(playerCount);
+    if (!existing && (!/^\d+$/.test(playerCount) || people < 1 || people > 2_147_483_647)) {
       setNotice('Nhập số người là số nguyên dương.');
       return;
     }
+    const hold = existing ?? {
+      price: quote!.totalVnd, people,
+      key: `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`,
+    };
     busy.current = true;
     setNotice('');
-    const fingerprint = [session.userId, request.courtId, request.startsAt, request.endsAt, quote.totalVnd, people].join('|');
-    if (attempt.current?.fingerprint !== fingerprint) {
-      attempt.current = { fingerprint, key: `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}` };
-    }
+    unresolvedHolds.set(intent, hold);
     try {
-      const checkout = await create.mutateAsync({
-        selection: request, price: quote.totalVnd, key: attempt.current.key, token: session.accessToken, people,
-      });
+      const checkout = await create.mutateAsync({ selection: request, hold, token: session.accessToken });
+      unresolvedHolds.delete(intent);
       client.setQueryData(checkoutKey(session.userId, checkout.id), checkout);
       router.replace({ pathname: '/booking/[bookingId]', params: { bookingId: checkout.id } });
     } catch (error) {
-      if (error instanceof ApiError && error.problem?.code === 'BOOKING_PRICE_CHANGED') {
-        const updated = error.problem.context?.quote as BookingQuote | undefined;
-        if (updated) client.setQueryData(queryKey, updated);
-      }
-      setNotice(error instanceof Error ? error.message : 'Không thể giữ sân.');
-    } finally {
       busy.current = false;
+      if (error instanceof ApiError && error.status === 401) {
+        setRejectedToken(session.accessToken);
+        setNotice('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.');
+        return;
+      }
+      if (error instanceof ApiError && error.status && error.status >= 400 && error.status < 500 &&
+          ![408, 429].includes(error.status)) {
+        unresolvedHolds.delete(intent);
+        if (error.problem?.code === 'BOOKING_PRICE_CHANGED') {
+          const updated = error.problem.context?.quote as BookingQuote | undefined;
+          if (updated) client.setQueryData(queryKey, updated);
+          else void quoteQuery.refetch();
+          setNotice('Giá sân đã thay đổi. Kiểm tra tổng tiền mới rồi xác nhận lại.');
+          return;
+        }
+        if (['BOOKING_SLOT_UNAVAILABLE', 'BOOKING_TIME_INVALID'].includes(error.problem?.code ?? '')) {
+          void quoteQuery.refetch();
+        }
+        setNotice(error.message);
+        return;
+      }
+      setNotice('Chưa xác định được kết quả giữ sân. Hãy thử lại cùng yêu cầu.');
     }
   }
 
-  const disabled = create.isPending || quoteQuery.isError || quoteQuery.isFetching;
-  const footer = quote && <BookingFooter total={quote.totalVnd}
-    label={session || isPreview ? 'Xem mã QR' : 'Đăng nhập'}
+  const disabled = create.isPending || needsLogin || (!pending && (quoteQuery.isError || quoteQuery.isFetching));
+  const total = pending?.price ?? quote?.totalVnd;
+  const label = isPreview ? 'Xem mã QR' : !session ? 'Đăng nhập'
+    : pending && !create.isPending ? 'Thử lại giữ sân' : 'Xác nhận và thanh toán';
+  const footer = total && <BookingFooter total={total} label={label}
     disabled={disabled} busy={create.isPending} preview={isPreview} onPress={() => void viewQr()} />;
   return (
     <BookingFrame title="Xác nhận đặt sân" footer={footer}>
@@ -120,13 +154,16 @@ function ConfirmBookingContent({ isPreview = false, params }: { isPreview?: bool
         <Failure message={quoteQuery.error.message} />
         <Button onPress={() => void quoteQuery.refetch()}>Thử lại báo giá</Button>
       </>}
+      {notice && <Failure message={notice} />}
+      {needsLogin && <Button onPress={() => {
+        void signOut().then(openLogin);
+      }}>Đăng nhập lại</Button>}
       {quote && <>
-        <BookingSummary quote={quote} players={playerCount} onPlayersChange={setPlayerCount}
-          busy={create.isPending} preview={isPreview} />
+        <BookingSummary quote={quote} players={pending ? String(pending.people) : playerCount} onPlayersChange={setPlayerCount}
+          busy={create.isPending || Boolean(pending)} preview={isPreview} />
         <Booker name={isPreview ? 'Nguyễn Minh' : profile.data?.fullName || session?.email || 'Khách'}
           phone={isPreview ? '+84 912 345 678' : profile.data?.phone} />
         <CheckoutDetails preview={isPreview} onQr={() => { if (!disabled) void viewQr(); }} />
-        {notice && <Failure message={notice} />}
         {isPreview && <BookingText tone="muted" size={10}>Xem thử · Dữ liệu minh họa</BookingText>}
       </>}
     </BookingFrame>
