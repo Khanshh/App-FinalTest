@@ -1,5 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image, Linking, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -17,17 +16,21 @@ import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
 import { messageInboxKey, messagesApi } from '@/features/messages/api';
 import { fontFamily, spacing } from '@/theme/theme';
-import { fetchVenueDetail } from '../api';
+import { usePageLayout } from '@/theme/usePageLayout';
+import { fetchVenueDetail, venueDetailKey } from '../api';
 import { formatVnd } from '../searchLogic';
 import { venueImageFor } from '../venueImages';
-import type { VenueDetail } from '../types';
 
 export function VenueDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
-  const [venue, setVenue] = useState<VenueDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { contentWidth } = usePageLayout();
+  const detail = useQuery({
+    queryKey: venueDetailKey(id),
+    queryFn: ({ signal }) => fetchVenueDetail(id, signal),
+    enabled: Boolean(id),
+  });
+  const venue = detail.data;
   const { session } = useSession();
   const queryClient = useQueryClient();
   const openChat = useMutation({
@@ -35,29 +38,7 @@ export function VenueDetailScreen() {
       messagesApi.openVenue(accessToken, venueId),
   });
 
-  const loadDetail = useCallback(async () => {
-    if (!id) {
-      setError('Không xác định được cơ sở.');
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError('');
-    try {
-      const data = await fetchVenueDetail(id);
-      setVenue(data);
-    } catch {
-      setError('Không thể tải thông tin cơ sở. Vui lòng thử lại.');
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    void loadDetail();
-  }, [loadDetail]);
-
-  if (loading) {
+  if (detail.isLoading) {
     return (
       <Screen>
         <View style={styles.centerState}>
@@ -70,14 +51,14 @@ export function VenueDetailScreen() {
     );
   }
 
-  if (error || !venue) {
+  if (!venue) {
     return (
       <Screen>
         <View style={styles.centerState}>
-          <Text variant="bodyMedium">{error || 'Không tìm thấy cơ sở.'}</Text>
-          <Button mode="contained" onPress={() => void loadDetail()}>
+          <Text variant="bodyMedium">{detail.error?.message || 'Không tìm thấy cơ sở.'}</Text>
+          {id && <Button mode="contained" onPress={() => void detail.refetch()}>
             Thử lại
-          </Button>
+          </Button>}
         </View>
       </Screen>
     );
@@ -85,7 +66,8 @@ export function VenueDetailScreen() {
 
   return (
     <Screen spacing={11}>
-      <Image source={venueImageFor(venue.id)} style={styles.heroImage} resizeMode="cover" />
+      <Image source={venueImageFor(venue.id)}
+        style={[styles.heroImage, { width: contentWidth, height: Math.round(contentWidth / 2) }]} resizeMode="cover" />
       <Card
         mode="contained"
         style={[styles.card, { backgroundColor: theme.colors.background }]}
@@ -201,6 +183,10 @@ export function VenueDetailScreen() {
           </View>
         ))}
       </Card>
+      <Button mode="contained" icon="calendar-check-outline" disabled={!venue.courts.length}
+        onPress={() => router.push({ pathname: '/booking/select', params: { venueId: venue.id } })}>
+        Đặt sân
+      </Button>
     </Screen>
   );
 }
@@ -208,7 +194,7 @@ export function VenueDetailScreen() {
 const styles = StyleSheet.create({
   centerState: { alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
   card: { borderRadius: 16, overflow: 'hidden' },
-  heroImage: { width: '100%', aspectRatio: 2, borderRadius: 18 },
+  heroImage: { borderRadius: 18 },
   contentGap: { gap: spacing.sm, paddingHorizontal: 0, paddingVertical: spacing.sm },
   rowBetween: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
