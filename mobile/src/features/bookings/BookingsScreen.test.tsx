@@ -17,7 +17,8 @@ it('shows unpaid bookings, filters eligible past bookings and opens their review
     review: null, cancelledAt: null,
   };
   const list = jest.spyOn(bookingsApi, 'list').mockImplementation(async (_, tab) => ({
-    items: [tab === 'past' ? { ...item, status: 'CONFIRMED', canReview: true } : item],
+    items: tab === 'past' ? [{ ...item, status: 'CONFIRMED', canReview: true }] :
+      [item, { ...item, id: 'confirmed-booking', status: 'CONFIRMED' }],
     page: 0, size: 20, totalElements: 1, pendingReviewCount: 1,
   }));
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
@@ -27,6 +28,8 @@ it('shows unpaid bookings, filters eligible past bookings and opens their review
   expect(await screen.findByText('Chờ thanh toán')).toBeTruthy();
   expect(screen.getByText('Thanh toán ngay')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Thanh toán ngay' })).toBeNull();
+  await fireEvent.press(screen.getByText('Đã xác nhận'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/bookings/detail/[id]', params: { id: 'confirmed-booking' } });
   await fireEvent.press(screen.getByRole('tab', { name: 'Đã qua' }));
   await fireEvent.press(await screen.findByText('1 lượt chơi chờ bạn đánh giá'));
   await fireEvent.press(await screen.findByText('Đánh giá ngay'));

@@ -105,6 +105,11 @@ def test_my_bookings_tabs_counts_and_ownership(test_database_url, tmp_path, monk
                     return result.json()
 
                 upcoming = fetch()
+                detail = client.get(f"{path}/{ongoing}")
+                assert detail.status_code == 200
+                assert detail.json()["bookingCode"] == upcoming["items"][0]["bookingCode"]
+                assert detail.json()["venueName"] == "Test arena"
+                assert client.get(f"{path}/{foreign_booking}").status_code == 404
                 assert [r["id"] for r in upcoming["items"]] == [str(ongoing)]
                 assert upcoming["pendingReviewCount"] == 1
                 past = fetch(tab="past")

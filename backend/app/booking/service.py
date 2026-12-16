@@ -5,9 +5,23 @@ from sqlalchemy import and_, case, func, select, true
 from sqlalchemy.orm import Session
 
 from app.booking.models import Booking
-from app.booking.schemas import BookingItem, BookingPage, BookingTab, ReviewSummary
+from app.booking.schemas import BookingDetail, BookingItem, BookingPage, BookingTab, ReviewSummary
+from app.core.problems import ApiProblem
 from app.reviews.service import customer_review_summaries
 from app.venue.service import court_locations
+
+
+def customer_booking_detail(db: Session, customer_id: UUID, booking_id: UUID) -> BookingDetail:
+    courts = court_locations()
+    query = (
+        select(Booking.booking_code, Booking.start_at, Booking.end_at, Booking.status, courts)
+        .join_from(Booking, courts, courts.c.court_id == Booking.court_id)
+        .where(Booking.id == booking_id, Booking.customer_id == customer_id)
+    )
+    row = db.execute(query).mappings().one_or_none()
+    if row is None:
+        raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy lịch đặt.")
+    return BookingDetail.model_validate(row)
 
 
 def list_customer_bookings(

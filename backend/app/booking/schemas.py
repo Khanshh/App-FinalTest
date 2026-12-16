@@ -32,6 +32,17 @@ class BookingItem(BookingSchema):
     review: ReviewSummary | None
 
 
+class BookingDetail(BookingSchema):
+    booking_code: str
+    venue_name: str
+    address: str | None
+    contact_phone: str | None
+    court_name: str
+    start_at: AwareDatetime
+    end_at: AwareDatetime
+    status: Literal["PENDING_PAYMENT", "CONFIRMED", "CANCELLED"]
+
+
 class BookingPage(BookingSchema):
     items: list[BookingItem]
     page: int
