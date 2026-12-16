@@ -14,8 +14,11 @@ import {
 } from 'react-native-paper';
 
 import { Screen } from '@/components/Screen';
+import { useSession } from '@/features/auth/SessionProvider';
+import { ApiError } from '@/lib/http';
 import { spacing } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
+import type { OwnerPaymentQr } from '../types';
 
 const BANKS = [
   { name: 'Vietcombank', code: 'VCB' },
@@ -31,18 +34,30 @@ function buildVietQrUrl(bankName: string, accountNumber: string): string {
   return `https://img.vietqr.io/image/${bank}-${cleanAcc || '1901234578901'}-compact.png`;
 }
 
+type QrDraft = Pick<OwnerPaymentQr, 'bankName' | 'accountNumber' | 'accountHolder' | 'qrImageUrl' | 'isDefault'>;
+
 export function OwnerQrScreen() {
+  const { session } = useSession();
+  return <OwnerQrForm key={session?.userId} />;
+}
+
+function OwnerQrForm() {
   const theme = useTheme();
   const { ownerQr, saveOwnerQr, t } = useAccount();
 
-  const [bankName, setBankName] = useState(ownerQr?.bankName ?? 'Vietcombank');
-  const [accountNumber, setAccountNumber] = useState(ownerQr?.accountNumber ?? '');
-  const [accountHolder, setAccountHolder] = useState(ownerQr?.accountHolder ?? '');
-  const [qrImageUrl, setQrImageUrl] = useState<string | null>(ownerQr?.qrImageUrl ?? null);
-  const [isDefault, setIsDefault] = useState(ownerQr?.isDefault ?? true);
+  const [draft, setDraft] = useState<Partial<QrDraft>>({});
+  const bankName = draft.bankName ?? ownerQr?.bankName ?? 'Vietcombank';
+  const accountNumber = draft.accountNumber ?? ownerQr?.accountNumber ?? '';
+  const accountHolder = draft.accountHolder ?? ownerQr?.accountHolder ?? '';
+  const qrImageUrl = draft.qrImageUrl ?? ownerQr?.qrImageUrl ?? null;
+  const isDefault = draft.isDefault ?? ownerQr?.isDefault ?? true;
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
+
+  function setField<K extends keyof QrDraft>(field: K, value: QrDraft[K]) {
+    setDraft((previous) => ({ ...previous, [field]: value }));
+  }
 
   function handleGenerateQr() {
     const cleanAcc = accountNumber.replace(/\s+/g, '');
@@ -51,16 +66,17 @@ export function OwnerQrScreen() {
       return;
     }
     setError('');
-    setQrImageUrl(buildVietQrUrl(bankName, cleanAcc));
+    setField('qrImageUrl', buildVietQrUrl(bankName, cleanAcc));
   }
 
   function handleUploadSampleQr() {
     setError('');
     const nextUrl = buildVietQrUrl(bankName, accountNumber || '1901234578901');
-    setQrImageUrl(`${nextUrl}?v=${Date.now()}`);
+    setField('qrImageUrl', `${nextUrl}?v=${Date.now()}`);
   }
 
   async function handleSave() {
+    setToast('');
     const cleanAcc = accountNumber.replace(/\s+/g, '');
     if (!bankName.trim() || !/^\d{6,25}$/.test(cleanAcc) || accountHolder.trim().length < 2) {
       setError(t('qr.invalidError'));
@@ -81,9 +97,16 @@ export function OwnerQrScreen() {
         qrImageUrl,
         isDefault,
       });
+      setDraft({});
       setToast(t('qr.savedToast'));
-    } catch {
-      setError(t('common.error'));
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setError(t('qr.signInRequired'));
+      } else if (err instanceof ApiError && err.problem && (err.status ?? 500) < 500) {
+        setError(err.message);
+      } else {
+        setError(t('qr.saveError'));
+      }
     } finally {
       setSaving(false);
     }
@@ -99,7 +122,7 @@ export function OwnerQrScreen() {
           <Chip
             key={bank.code}
             selected={bankName === bank.name}
-            onPress={() => setBankName(bank.name)}
+            onPress={() => setField('bankName', bank.name)}
             mode={bankName === bank.name ? 'flat' : 'outlined'}
           >
             {bank.name}
@@ -119,7 +142,7 @@ export function OwnerQrScreen() {
             style={[styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
             label={t('qr.bankLabel')}
             value={bankName}
-            onChangeText={setBankName}
+            onChangeText={(value) => setField('bankName', value)}
           />
           <TextInput
             mode="flat"
@@ -128,7 +151,7 @@ export function OwnerQrScreen() {
             style={[styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
             label={t('qr.accountNumber')}
             value={accountNumber}
-            onChangeText={setAccountNumber}
+            onChangeText={(value) => setField('accountNumber', value)}
             keyboardType="number-pad"
             placeholder="1901 2345 789 01"
           />
@@ -139,7 +162,7 @@ export function OwnerQrScreen() {
             style={[styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
             label={t('qr.accountHolder')}
             value={accountHolder}
-            onChangeText={(value) => setAccountHolder(value.toUpperCase())}
+            onChangeText={(value) => setField('accountHolder', value.toUpperCase())}
             autoCapitalize="characters"
             placeholder="NGUYEN MINH CHU"
           />
@@ -197,7 +220,7 @@ export function OwnerQrScreen() {
           <Text variant="titleSmall" style={styles.bold}>
             {t('qr.setDefault')}
           </Text>
-          <Switch value={isDefault} onValueChange={setIsDefault} />
+          <Switch value={isDefault} onValueChange={(value) => setField('isDefault', value)} />
         </Card.Content>
       </Card>
 

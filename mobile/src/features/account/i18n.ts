@@ -65,6 +65,8 @@ const vi: TranslationDict = {
   'qr.setDefaultHint': 'Khách quét mã để chuyển khoản nhanh khi đặt sân tại cơ sở của bạn.',
   'qr.saveButton': 'Lưu mã QR',
   'qr.savedToast': 'Đã lưu mã QR nhận tiền thành công.',
+  'qr.saveError': 'Không thể lưu mã QR nhận tiền lên máy chủ. Vui lòng thử lại.',
+  'qr.signInRequired': 'Vui lòng đăng nhập lại để lưu mã QR nhận tiền.',
   'qr.emptyWarning': 'Chưa có ảnh QR. Hãy tải ảnh từ thiết bị hoặc bấm Tạo lại.',
   'qr.invalidError': 'Vui lòng nhập đầy đủ ngân hàng, số tài khoản (từ 6 chữ số) và tên chủ tài khoản.',
 
@@ -219,6 +221,8 @@ const en: TranslationDict = {
   'qr.setDefaultHint': 'Players can scan this QR for fast bank transfer when booking.',
   'qr.saveButton': 'Save QR Code',
   'qr.savedToast': 'Payment QR saved successfully.',
+  'qr.saveError': 'Could not save the payment QR to the server. Please try again.',
+  'qr.signInRequired': 'Sign in again to save your payment QR.',
   'qr.emptyWarning': 'No QR image yet. Upload from device or tap Regenerate.',
   'qr.invalidError': 'Please enter bank name, valid account number (6+ digits), and holder name.',
 

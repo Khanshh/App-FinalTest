@@ -198,23 +198,33 @@ def list_owner_qrs(db: Session, user: User) -> list[OwnerQrDto]:
 
 
 def upsert_owner_qr(db: Session, user: User, body: OwnerQrUpsertRequest) -> OwnerQrDto:
-    require_owner(db, user)
-    now = utc_now()
-    with db.begin():
+    try:
+        require_owner(db, user)
+        owner_id = user.id
+        # Serialize changes to the default QR for this owner, including new records.
+        db.execute(select(User.id).where(User.id == owner_id).with_for_update())
+        now = utc_now()
+        qr = None
+        if body.id is not None:
+            qr = db.scalar(
+                select(OwnerPaymentQr).where(
+                    OwnerPaymentQr.id == body.id, OwnerPaymentQr.owner_id == owner_id
+                )
+            )
+            if qr is None:
+                raise ResourceNotFoundError
+
         # Mỗi chủ sân chỉ giữ một mã QR mặc định tại một thời điểm
         if body.isDefault:
             existing_defaults = db.scalars(
                 select(OwnerPaymentQr).where(
-                    OwnerPaymentQr.owner_id == user.id, OwnerPaymentQr.is_default.is_(True)
+                    OwnerPaymentQr.owner_id == owner_id, OwnerPaymentQr.is_default.is_(True)
                 )
             ).all()
             for item in existing_defaults:
                 item.is_default = False
 
-        if body.id is not None:
-            qr = db.get(OwnerPaymentQr, body.id)
-            if qr is None or qr.owner_id != user.id:
-                raise ResourceNotFoundError
+        if qr is not None:
             qr.bank_name = body.bankName
             qr.account_number = body.accountNumber
             qr.account_holder = body.accountHolder
@@ -223,7 +233,7 @@ def upsert_owner_qr(db: Session, user: User, body: OwnerQrUpsertRequest) -> Owne
             qr.updated_at = now
         else:
             qr = OwnerPaymentQr(
-                owner_id=user.id,
+                owner_id=owner_id,
                 bank_name=body.bankName,
                 account_number=body.accountNumber,
                 account_holder=body.accountHolder,
@@ -235,6 +245,10 @@ def upsert_owner_qr(db: Session, user: User, body: OwnerQrUpsertRequest) -> Owne
             db.add(qr)
         db.flush()
         dto = _to_qr_dto(qr)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     return dto
 
 
