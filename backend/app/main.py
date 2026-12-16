@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.admin_directory.service import AdminDirectoryError
 from app.api.admin_auth import AdminAccessError
 from app.api.router import api_router
 from app.api.routes.otp import problem
@@ -40,6 +41,10 @@ def create_app() -> FastAPI:
 
     @application.exception_handler(OwnerApplicationError)
     async def owner_application_error(_: Request, exc: OwnerApplicationError) -> JSONResponse:
+        return problem(exc.status, exc.code, exc.detail)
+
+    @application.exception_handler(AdminDirectoryError)
+    async def admin_directory_error(_: Request, exc: AdminDirectoryError) -> JSONResponse:
         return problem(exc.status, exc.code, exc.detail)
 
     @application.exception_handler(RequestValidationError)

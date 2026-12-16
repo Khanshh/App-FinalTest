@@ -1,8 +1,11 @@
-import { Typography } from 'antd';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Alert, Typography } from 'antd';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
-import { PENDING_APPLICATIONS } from './data';
+import { getErrorMessage } from '../../lib/format';
+import { useSession } from '../auth/SessionProvider';
+import { getApplicationDetail, rejectApplication } from './api';
 import './applications.css';
 
 const QUICK_REASONS = [
@@ -46,21 +49,39 @@ function ArrowRightIcon() {
 }
 
 export function ApplicationRejectPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const application = PENDING_APPLICATIONS.find(item => item.id === id) ?? PENDING_APPLICATIONS[0];
+  const queryClient = useQueryClient();
+  const { getAccessToken } = useSession();
 
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  const detailQuery = useQuery({
+    queryKey: ['admin', 'applications', id],
+    enabled: Boolean(id),
+    queryFn: async ({ signal }) => getApplicationDetail(await getAccessToken(), id, signal),
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: async (cleanedReason: string) =>
+      rejectApplication(await getAccessToken(), id, cleanedReason),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'applications'] });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'summary'] });
+      navigate('/admin/applications');
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reason.trim()) {
+    const cleaned = reason.trim();
+    if (!cleaned) {
       setError('Vui lòng nhập lý do từ chối.');
       return;
     }
     setError(null);
-    navigate('/admin/applications');
+    rejectMutation.mutate(cleaned);
   };
 
   return (
@@ -69,7 +90,7 @@ export function ApplicationRejectPage() {
         <button
           type="button"
           className="app-detail-back"
-          onClick={() => navigate(`/admin/applications/${application.id}`)}
+          onClick={() => navigate(`/admin/applications/${id}`)}
         >
           <ArrowLeftIcon />
           <span>Quay lại</span>
@@ -84,10 +105,16 @@ export function ApplicationRejectPage() {
         <Typography.Title id="app-reject-title" level={1} className="applications-title">
           Từ chối hồ sơ
         </Typography.Title>
-        <p className="applications-subtitle">
-          {application.name} · {application.facilityName}
-        </p>
+        {detailQuery.data && (
+          <p className="applications-subtitle">
+            {detailQuery.data.applicantName} · {detailQuery.data.facilityName}
+          </p>
+        )}
       </div>
+
+      {rejectMutation.isError && (
+        <Alert type="error" showIcon title={getErrorMessage(rejectMutation.error)} />
+      )}
 
       <form className="app-reject-card" onSubmit={handleSubmit}>
         <div className="app-reject-field">
@@ -146,12 +173,17 @@ export function ApplicationRejectPage() {
           <button
             type="button"
             className="app-detail-btn-reject"
-            onClick={() => navigate(`/admin/applications/${application.id}`)}
+            disabled={rejectMutation.isPending}
+            onClick={() => navigate(`/admin/applications/${id}`)}
           >
             Hủy
           </button>
-          <button type="submit" className="app-detail-btn-approve">
-            <span>Gửi từ chối</span>
+          <button
+            type="submit"
+            className="app-detail-btn-approve"
+            disabled={rejectMutation.isPending}
+          >
+            <span>{rejectMutation.isPending ? 'Đang gửi…' : 'Gửi từ chối'}</span>
             <ArrowRightIcon />
           </button>
         </div>

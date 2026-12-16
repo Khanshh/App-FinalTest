@@ -1,7 +1,10 @@
-import { Typography } from 'antd';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Alert, Spin, Typography } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 
-import { PENDING_APPLICATIONS } from './data';
+import { formatShortDateTime, getErrorMessage } from '../../lib/format';
+import { useSession } from '../auth/SessionProvider';
+import { approveApplication, getApplicationDetail } from './api';
 import './applications.css';
 
 function ArrowLeftIcon() {
@@ -48,10 +51,62 @@ function ArrowRightIcon() {
   );
 }
 
+const statusLabels: Record<string, { label: string; className: string }> = {
+  PENDING: { label: 'Chờ duyệt', className: 'applications-badge applications-badge-pending' },
+  APPROVED: { label: 'Đã duyệt', className: 'applications-badge applications-badge-approved' },
+  REJECTED: { label: 'Từ chối', className: 'applications-badge applications-badge-rejected' },
+};
+
 export function ApplicationDetailPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const application = PENDING_APPLICATIONS.find(item => item.id === id) ?? PENDING_APPLICATIONS[0];
+  const queryClient = useQueryClient();
+  const { getAccessToken } = useSession();
+
+  const query = useQuery({
+    queryKey: ['admin', 'applications', id],
+    enabled: Boolean(id),
+    queryFn: async ({ signal }) => getApplicationDetail(await getAccessToken(), id, signal),
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: async () => approveApplication(await getAccessToken(), id),
+    onSuccess: async result => {
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'applications'] });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'owners'] });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'summary'] });
+      navigate(`/admin/applications/${id}/approved`, { state: result });
+    },
+  });
+
+  if (query.isPending) {
+    return (
+      <section className="app-detail-page">
+        <Spin />
+      </section>
+    );
+  }
+
+  if (query.isError || !query.data) {
+    return (
+      <section className="app-detail-page">
+        <button
+          type="button"
+          className="app-detail-back"
+          onClick={() => navigate('/admin/applications')}
+        >
+          <ArrowLeftIcon />
+          <span>Quay lại</span>
+        </button>
+        <Alert type="error" showIcon title={getErrorMessage(query.error)} />
+      </section>
+    );
+  }
+
+  const application = query.data;
+  const badge = statusLabels[application.status] ?? statusLabels.PENDING;
+  const isPending = application.status === 'PENDING';
+  const photoSlots = Math.max(application.facilityPhotoCount, 2);
 
   return (
     <section className="app-detail-page" aria-labelledby="app-detail-title">
@@ -64,19 +119,21 @@ export function ApplicationDetailPage() {
           <ArrowLeftIcon />
           <span>Quay lại</span>
         </button>
-        <span className="applications-badge applications-badge-pending">
-          {application.statusLabel}
-        </span>
+        <span className={badge.className}>{badge.label}</span>
       </div>
 
       <div className="app-detail-title-block">
         <Typography.Title id="app-detail-title" level={1} className="applications-title">
-          {application.name}
+          {application.applicantName}
         </Typography.Title>
         <p className="applications-subtitle">
-          Hồ sơ {application.code} · {application.detailSubmittedAt}
+          Hồ sơ #{application.id.slice(0, 8).toUpperCase()} · Gửi {formatShortDateTime(application.submittedAt)}
         </p>
       </div>
+
+      {approveMutation.isError && (
+        <Alert type="error" showIcon title={getErrorMessage(approveMutation.error)} />
+      )}
 
       <div className="app-detail-grid">
         <div className="app-detail-col">
@@ -84,15 +141,15 @@ export function ApplicationDetailPage() {
             <div className="app-detail-card-label">NGƯỜI ĐĂNG KÝ</div>
             <div className="app-detail-kv">
               <span className="app-detail-key">Số điện thoại</span>
-              <span className="app-detail-val">{application.phone}</span>
+              <span className="app-detail-val">{application.applicantPhone}</span>
             </div>
             <div className="app-detail-kv">
               <span className="app-detail-key">Email</span>
-              <span className="app-detail-val">{application.email}</span>
+              <span className="app-detail-val">{application.applicantEmail}</span>
             </div>
             <div className="app-detail-kv">
               <span className="app-detail-key">Người xét duyệt</span>
-              <span className="app-detail-val">{application.reviewer}</span>
+              <span className="app-detail-val">{application.reviewerEmail ?? 'Chưa có'}</span>
             </div>
           </div>
 
@@ -100,9 +157,11 @@ export function ApplicationDetailPage() {
             <div className="app-detail-card-label">CƠ SỞ BAN ĐẦU</div>
             <div className="app-detail-facility-name">{application.facilityName}</div>
             <p className="app-detail-facility-text">{application.facilityAddress}</p>
-            <p className="app-detail-facility-text">{application.facilityDescription}</p>
+            {application.facilityDescription && (
+              <p className="app-detail-facility-text">{application.facilityDescription}</p>
+            )}
             <div className="app-detail-photos">
-              {Array.from({ length: application.facilityPhotoCount }).map((_, idx) => (
+              {Array.from({ length: photoSlots }).map((_, idx) => (
                 <div key={idx} className="app-detail-photo-box" aria-label={`Ảnh cơ sở ${idx + 1}`}>
                   <ImagePlaceholderIcon />
                 </div>
@@ -115,11 +174,11 @@ export function ApplicationDetailPage() {
           <div className="app-detail-card">
             <div className="app-detail-card-head">
               <span className="app-detail-card-label">GIẤY TỜ XÁC MINH</span>
-              <span className="app-detail-count-pill">{application.documentCount} tệp</span>
+              <span className="app-detail-count-pill">{application.documents.length} tệp</span>
             </div>
             <div className="app-detail-doc-thumbs">
-              {['CCCD mặt trước', 'CCCD mặt sau', 'Giấy phép kinh doanh'].map(label => (
-                <div key={label} className="app-detail-doc-box" aria-label={label}>
+              {application.documents.map(doc => (
+                <div key={doc.id} className="app-detail-doc-box" aria-label={doc.title}>
                   <ImagePlaceholderIcon />
                 </div>
               ))}
@@ -129,7 +188,7 @@ export function ApplicationDetailPage() {
               className="app-detail-doc-link"
               onClick={() => navigate(`/admin/applications/${application.id}/documents`)}
             >
-              <span>Xem {application.documentCount} tệp đã gửi</span>
+              <span>Xem {application.documents.length} tệp đã gửi</span>
               <ChevronRightSmallIcon />
             </button>
           </div>
@@ -138,21 +197,15 @@ export function ApplicationDetailPage() {
             <div className="app-detail-card-label">ĐIỀU KIỆN HIỂN THỊ CHO KHÁCH</div>
             <div className="app-detail-kv">
               <span className="app-detail-cond-key">Thông tin bắt buộc</span>
-              <span className={application.conditions.requiredInfo.met ? 'app-detail-cond-met' : 'app-detail-cond-unmet'}>
-                {application.conditions.requiredInfo.label}
-              </span>
+              <span className="app-detail-cond-met">Đã đủ</span>
             </div>
             <div className="app-detail-kv">
               <span className="app-detail-cond-key">Giờ hoạt động</span>
-              <span className={application.conditions.operatingHours.met ? 'app-detail-cond-met' : 'app-detail-cond-unmet'}>
-                {application.conditions.operatingHours.label}
-              </span>
+              <span className="app-detail-cond-unmet">Chưa thiết lập</span>
             </div>
             <div className="app-detail-kv">
               <span className="app-detail-cond-key">Sân nhận đặt kèm giá</span>
-              <span className={application.conditions.courtPricing.met ? 'app-detail-cond-met' : 'app-detail-cond-unmet'}>
-                {application.conditions.courtPricing.label}
-              </span>
+              <span className="app-detail-cond-unmet">Chưa có</span>
             </div>
           </div>
 
@@ -160,23 +213,27 @@ export function ApplicationDetailPage() {
             Nếu tạo cơ sở thất bại, hồ sơ giữ nguyên Chờ duyệt — không cấp quyền một phần.
           </div>
 
-          <div className="app-detail-actions">
-            <button
-              type="button"
-              className="app-detail-btn-reject"
-              onClick={() => navigate(`/admin/applications/${application.id}/reject`)}
-            >
-              Từ chối
-            </button>
-            <button
-              type="button"
-              className="app-detail-btn-approve"
-              onClick={() => navigate(`/admin/applications/${application.id}/approved`)}
-            >
-              <span>Chấp thuận</span>
-              <ArrowRightIcon />
-            </button>
-          </div>
+          {isPending && (
+            <div className="app-detail-actions">
+              <button
+                type="button"
+                className="app-detail-btn-reject"
+                disabled={approveMutation.isPending}
+                onClick={() => navigate(`/admin/applications/${application.id}/reject`)}
+              >
+                Từ chối
+              </button>
+              <button
+                type="button"
+                className="app-detail-btn-approve"
+                disabled={approveMutation.isPending}
+                onClick={() => approveMutation.mutate()}
+              >
+                <span>{approveMutation.isPending ? 'Đang duyệt…' : 'Chấp thuận'}</span>
+                <ArrowRightIcon />
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </section>

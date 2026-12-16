@@ -1,10 +1,24 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.admin_directory.schemas import (
+    AdminOwnerDetailResponse,
+    AdminOwnerListResponse,
+    AdminSummaryResponse,
+    AdminUserDetailResponse,
+    AdminUserListResponse,
+)
+from app.admin_directory.service import (
+    get_admin_summary,
+    get_owner_detail,
+    get_user_detail,
+    list_owners,
+    list_users,
+)
 from app.api.admin_auth import AdminIdentity, require_admin
 from app.core.database import get_db
 from app.ownerapplication.schemas import (
@@ -77,3 +91,34 @@ def admin_reject_application(
     db: Annotated[Session, Depends(get_db)],
 ):
     return reject_application(db, application_id, admin.user_id, admin.email, payload.reason)
+
+
+@router.get("/summary", response_model=AdminSummaryResponse)
+def admin_summary(db: Annotated[Session, Depends(get_db)]):
+    return get_admin_summary(db)
+
+
+@router.get("/owners", response_model=AdminOwnerListResponse)
+def admin_list_owners(
+    db: Annotated[Session, Depends(get_db)],
+    q: Annotated[str | None, Query()] = None,
+):
+    return list_owners(db, q)
+
+
+@router.get("/owners/{owner_id}", response_model=AdminOwnerDetailResponse)
+def admin_get_owner(owner_id: UUID, db: Annotated[Session, Depends(get_db)]):
+    return get_owner_detail(db, owner_id)
+
+
+@router.get("/users", response_model=AdminUserListResponse)
+def admin_list_users(
+    db: Annotated[Session, Depends(get_db)],
+    q: Annotated[str | None, Query()] = None,
+):
+    return list_users(db, q)
+
+
+@router.get("/users/{user_id}", response_model=AdminUserDetailResponse)
+def admin_get_user(user_id: UUID, db: Annotated[Session, Depends(get_db)]):
+    return get_user_detail(db, user_id)

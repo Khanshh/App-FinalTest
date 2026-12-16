@@ -1,7 +1,10 @@
-import { Typography } from 'antd';
+import { useQuery } from '@tanstack/react-query';
+import { Alert, Spin, Typography } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 
-import { OWNERS } from './data';
+import { formatShortDate, formatShortDateTime, getErrorMessage } from '../../lib/format';
+import { useSession } from '../auth/SessionProvider';
+import { getOwnerDetail } from './api';
 import './owners.css';
 
 function ArrowLeftIcon() {
@@ -27,9 +30,41 @@ function ShieldCheckIcon() {
 }
 
 export function OwnerDetailPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const owner = OWNERS.find(item => item.id === id) ?? OWNERS[0];
+  const { getAccessToken } = useSession();
+
+  const query = useQuery({
+    queryKey: ['admin', 'owners', id],
+    enabled: Boolean(id),
+    queryFn: async ({ signal }) => getOwnerDetail(await getAccessToken(), id, signal),
+  });
+
+  if (query.isPending) {
+    return (
+      <section className="owner-detail-page">
+        <Spin />
+      </section>
+    );
+  }
+
+  if (query.isError || !query.data) {
+    return (
+      <section className="owner-detail-page">
+        <button
+          type="button"
+          className="owner-detail-back"
+          onClick={() => navigate('/admin/owners')}
+        >
+          <ArrowLeftIcon />
+          <span>Quay lại</span>
+        </button>
+        <Alert type="error" showIcon title={getErrorMessage(query.error)} />
+      </section>
+    );
+  }
+
+  const owner = query.data;
   const visibleCount = owner.facilities.filter(facility => facility.visible).length;
 
   return (
@@ -53,7 +88,10 @@ export function OwnerDetailPage() {
         <Typography.Title id="owner-detail-title" level={1} className="owners-title">
           {owner.name}
         </Typography.Title>
-        <p className="owners-subtitle">{owner.ownerSince}</p>
+        <p className="owners-subtitle">
+          {owner.approvedAt ? `Chủ sân từ ${formatShortDate(owner.approvedAt)} · ` : ''}
+          {owner.facilities.length} cơ sở
+        </p>
       </div>
 
       <div className="owner-detail-grid">
@@ -62,7 +100,7 @@ export function OwnerDetailPage() {
             <div className="owner-detail-card-label">LIÊN HỆ</div>
             <div className="owner-detail-kv">
               <span className="owner-detail-key">Số điện thoại</span>
-              <span className="owner-detail-val">{owner.phone}</span>
+              <span className="owner-detail-val">{owner.phone ?? 'Chưa cập nhật'}</span>
             </div>
             <div className="owner-detail-kv">
               <span className="owner-detail-key">Email</span>
@@ -70,7 +108,11 @@ export function OwnerDetailPage() {
             </div>
             <div className="owner-detail-kv">
               <span className="owner-detail-key">Duyệt bởi</span>
-              <span className="owner-detail-val">{owner.approvedBy}</span>
+              <span className="owner-detail-val">
+                {owner.approvedByEmail
+                  ? `${owner.approvedByEmail} · ${formatShortDateTime(owner.approvedAt)}`
+                  : 'Cấp quyền trực tiếp'}
+              </span>
             </div>
           </div>
 
@@ -85,24 +127,30 @@ export function OwnerDetailPage() {
             <span className="owner-detail-sec-count">{visibleCount} đang hiển thị</span>
           </div>
 
-          {owner.facilities.map(facility => (
-            <div key={facility.id} className="owner-facility-card">
-              <div className="owner-facility-name">{facility.name}</div>
-              <p className="owner-facility-address">{facility.address}</p>
-              <div className="owner-facility-badges">
-                <span className="owner-badge owner-badge-primary">{facility.originLabel}</span>
-                <span
-                  className={
-                    facility.visible
-                      ? 'owner-badge owner-badge-primary'
-                      : 'owner-badge owner-badge-muted'
-                  }
-                >
-                  {facility.visibilityLabel}
-                </span>
+          {owner.facilities.length === 0 ? (
+            <div className="owner-facility-card">Chủ sân chưa có cơ sở nào.</div>
+          ) : (
+            owner.facilities.map(facility => (
+              <div key={facility.id} className="owner-facility-card">
+                <div className="owner-facility-name">{facility.name}</div>
+                <p className="owner-facility-address">{facility.address}</p>
+                <div className="owner-facility-badges">
+                  <span className="owner-badge owner-badge-primary">
+                    {facility.isInitial ? 'Ban đầu' : 'Tự thêm'}
+                  </span>
+                  <span
+                    className={
+                      facility.visible
+                        ? 'owner-badge owner-badge-primary'
+                        : 'owner-badge owner-badge-muted'
+                    }
+                  >
+                    {facility.visible ? 'Đang hiển thị' : 'Chưa đủ điều kiện'}
+                  </span>
+                </div>
               </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       </div>
     </section>

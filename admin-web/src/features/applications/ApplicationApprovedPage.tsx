@@ -1,7 +1,10 @@
+import { useQuery } from '@tanstack/react-query';
 import { Typography } from 'antd';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
-import { PENDING_APPLICATIONS } from './data';
+import { formatShortDateTime } from '../../lib/format';
+import { useSession } from '../auth/SessionProvider';
+import { getApplicationDetail, type ApproveApplicationResponse } from './api';
 import './applications.css';
 
 function CheckLargeIcon() {
@@ -38,14 +41,28 @@ function ArrowRightIcon() {
 }
 
 export function ApplicationApprovedPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const application = PENDING_APPLICATIONS.find(item => item.id === id) ?? PENDING_APPLICATIONS[0];
+  const location = useLocation();
+  const { getAccessToken } = useSession();
+
+  const stateResult = location.state as ApproveApplicationResponse | null;
+  const detailQuery = useQuery({
+    queryKey: ['admin', 'applications', id],
+    enabled: Boolean(id) && !stateResult,
+    queryFn: async ({ signal }) => getApplicationDetail(await getAccessToken(), id, signal),
+  });
+
+  const applicantName = stateResult?.applicantName ?? detailQuery.data?.applicantName ?? 'Chủ sân';
+  const facilityName = stateResult?.facilityName ?? detailQuery.data?.facilityName ?? 'Cơ sở mới';
+  const reviewerEmail = stateResult?.reviewerEmail ?? detailQuery.data?.reviewerEmail ?? 'Admin';
+  const reviewedAt = stateResult?.reviewedAt ?? detailQuery.data?.reviewedAt ?? null;
+  const ownerId = stateResult?.applicantUserId ?? detailQuery.data?.applicantUserId;
 
   const results = [
-    `Cấp quyền chủ sân cho ${application.name}`,
-    `Tạo cơ sở ${application.facilityName} · gán đúng chủ`,
-    'Ghi nhận người duyệt: Admin 01 · 12/05 09:20',
+    `Cấp quyền chủ sân cho ${applicantName}`,
+    `Tạo cơ sở ${facilityName} · gán đúng chủ`,
+    `Ghi nhận người duyệt: ${reviewerEmail} · ${formatShortDateTime(reviewedAt)}`,
   ];
 
   return (
@@ -60,7 +77,7 @@ export function ApplicationApprovedPage() {
             Đã duyệt hồ sơ
           </Typography.Title>
           <p className="app-approved-subtitle">
-            {application.name} giờ là chủ sân. Cơ sở {application.facilityName} đã được tạo và gán cho tài khoản này.
+            {applicantName} giờ là chủ sân. Cơ sở {facilityName} đã được tạo và gán cho tài khoản này.
           </p>
         </div>
 
@@ -88,7 +105,7 @@ export function ApplicationApprovedPage() {
           <button
             type="button"
             className="app-detail-btn-reject"
-            onClick={() => navigate('/admin/owners')}
+            onClick={() => navigate(ownerId ? `/admin/owners/${ownerId}` : '/admin/owners')}
           >
             Xem hồ sơ chủ sân
           </button>

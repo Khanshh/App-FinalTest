@@ -1,8 +1,11 @@
-import { Typography } from 'antd';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Alert, Spin, Typography } from 'antd';
 import { Fragment, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
-import { PENDING_APPLICATIONS } from './data';
+import { getErrorMessage } from '../../lib/format';
+import { useSession } from '../auth/SessionProvider';
+import { approveApplication, getApplicationDetail, markDocumentViewed } from './api';
 import './applications.css';
 
 function ArrowLeftIcon() {
@@ -61,19 +64,78 @@ function ArrowRightIcon() {
 }
 
 export function ApplicationDocumentsPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const application = PENDING_APPLICATIONS.find(item => item.id === id) ?? PENDING_APPLICATIONS[0];
+  const queryClient = useQueryClient();
+  const { getAccessToken } = useSession();
 
-  const [docs, setDocs] = useState(application.documents);
-  const [selectedDocId, setSelectedDocId] = useState(application.documents[0].id);
+  const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
   const [verified, setVerified] = useState(true);
 
-  const selectedDoc = docs.find(doc => doc.id === selectedDocId) ?? docs[0];
+  const query = useQuery({
+    queryKey: ['admin', 'applications', id],
+    enabled: Boolean(id),
+    queryFn: async ({ signal }) => getApplicationDetail(await getAccessToken(), id, signal),
+  });
 
-  const handleSelectDoc = (docId: string) => {
+  const viewMutation = useMutation({
+    mutationFn: async (docId: string) => markDocumentViewed(await getAccessToken(), id, docId),
+    onSuccess: updatedDoc => {
+      queryClient.setQueryData(['admin', 'applications', id], (old: typeof query.data) =>
+        old
+          ? {
+              ...old,
+              documents: old.documents.map(doc => (doc.id === updatedDoc.id ? updatedDoc : doc)),
+            }
+          : old,
+      );
+    },
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: async () => approveApplication(await getAccessToken(), id),
+    onSuccess: async result => {
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'applications'] });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'owners'] });
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'summary'] });
+      navigate(`/admin/applications/${id}/approved`, { state: result });
+    },
+  });
+
+  if (query.isPending) {
+    return (
+      <section className="app-detail-page">
+        <Spin />
+      </section>
+    );
+  }
+
+  if (query.isError || !query.data) {
+    return (
+      <section className="app-detail-page">
+        <button
+          type="button"
+          className="app-detail-back"
+          onClick={() => navigate(`/admin/applications/${id}`)}
+        >
+          <ArrowLeftIcon />
+          <span>Quay lại</span>
+        </button>
+        <Alert type="error" showIcon title={getErrorMessage(query.error)} />
+      </section>
+    );
+  }
+
+  const application = query.data;
+  const docs = application.documents;
+  const selectedDoc = docs.find(doc => doc.id === selectedDocId) ?? docs[0];
+  const isPending = application.status === 'PENDING';
+
+  const handleSelectDoc = (docId: string, alreadyViewed: boolean) => {
     setSelectedDocId(docId);
-    setDocs(prev => prev.map(doc => (doc.id === docId ? { ...doc, viewed: true } : doc)));
+    if (!alreadyViewed) {
+      viewMutation.mutate(docId);
+    }
   };
 
   return (
@@ -97,114 +159,126 @@ export function ApplicationDocumentsPage() {
           Giấy tờ xác minh
         </Typography.Title>
         <p className="applications-subtitle">
-          {application.name} · Hồ sơ {application.code}
+          {application.applicantName} · Hồ sơ #{application.id.slice(0, 8).toUpperCase()}
         </p>
       </div>
 
-      <div className="app-docs-grid">
-        <div className="app-docs-preview-col">
-          <div className="app-docs-preview">
-            <span className="app-docs-preview-icon">
-              <ImageIcon size={34} />
-            </span>
-            <span className="app-docs-preview-caption">{selectedDoc.name}</span>
-            <span className="app-docs-preview-meta">{selectedDoc.meta}</span>
-          </div>
+      {approveMutation.isError && (
+        <Alert type="error" showIcon title={getErrorMessage(approveMutation.error)} />
+      )}
 
-          <div className="app-docs-thumb-row">
-            {docs.map(doc => {
-              const active = doc.id === selectedDoc.id;
-              return (
-                <button
-                  key={doc.id}
-                  type="button"
-                  aria-label={doc.name}
-                  aria-pressed={active}
-                  className={active ? 'app-docs-thumb app-docs-thumb-active' : 'app-docs-thumb'}
-                  onClick={() => handleSelectDoc(doc.id)}
-                >
-                  <ImageIcon size={16} />
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="app-detail-col">
-          <div className="applications-card">
-            <div className="applications-section-header">
-              <h2 className="applications-section-title">Danh sách tệp</h2>
+      {selectedDoc ? (
+        <div className="app-docs-grid">
+          <div className="app-docs-preview-col">
+            <div className="app-docs-preview">
+              <span className="app-docs-preview-icon">
+                <ImageIcon size={34} />
+              </span>
+              <span className="app-docs-preview-caption">{selectedDoc.title}</span>
+              <span className="app-docs-preview-meta">{selectedDoc.fileMeta}</span>
             </div>
-            <div className="applications-list">
-              {docs.map((doc, index) => (
-                <Fragment key={doc.id}>
-                  {index > 0 && <div className="applications-divider" />}
+
+            <div className="app-docs-thumb-row">
+              {docs.map(doc => {
+                const active = doc.id === selectedDoc.id;
+                return (
                   <button
+                    key={doc.id}
                     type="button"
-                    className="app-docs-file-row"
-                    onClick={() => handleSelectDoc(doc.id)}
+                    aria-label={doc.title}
+                    aria-pressed={active}
+                    className={active ? 'app-docs-thumb app-docs-thumb-active' : 'app-docs-thumb'}
+                    onClick={() => handleSelectDoc(doc.id, doc.viewedByAdmin)}
                   >
-                    <span className="app-docs-file-icon">
-                      <FileTextIcon />
-                    </span>
-                    <span className="app-docs-file-info">
-                      <span className="app-docs-file-name">{doc.name}</span>
-                      <span className="app-docs-file-meta">{doc.meta}</span>
-                    </span>
-                    <span
-                      className={
-                        doc.viewed
-                          ? 'applications-badge applications-badge-pending'
-                          : 'applications-badge applications-badge-rejected'
-                      }
-                    >
-                      {doc.viewed ? 'Đã xem' : 'Chưa xem'}
-                    </span>
+                    <ImageIcon size={16} />
                   </button>
-                </Fragment>
-              ))}
+                );
+              })}
             </div>
           </div>
 
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={verified}
-            className="app-docs-check-banner"
-            onClick={() => setVerified(prev => !prev)}
-          >
-            <span
-              className={
-                verified ? 'app-docs-checkbox app-docs-checkbox-checked' : 'app-docs-checkbox'
-              }
-              aria-hidden="true"
-            >
-              {verified && <CheckIcon />}
-            </span>
-            <span className="app-docs-check-text">
-              Đã đối chiếu giấy tờ với thông tin hồ sơ
-            </span>
-          </button>
+          <div className="app-detail-col">
+            <div className="applications-card">
+              <div className="applications-section-header">
+                <h2 className="applications-section-title">Danh sách tệp</h2>
+              </div>
+              <div className="applications-list">
+                {docs.map((doc, index) => (
+                  <Fragment key={doc.id}>
+                    {index > 0 && <div className="applications-divider" />}
+                    <button
+                      type="button"
+                      className="app-docs-file-row"
+                      onClick={() => handleSelectDoc(doc.id, doc.viewedByAdmin)}
+                    >
+                      <span className="app-docs-file-icon">
+                        <FileTextIcon />
+                      </span>
+                      <span className="app-docs-file-info">
+                        <span className="app-docs-file-name">{doc.title}</span>
+                        <span className="app-docs-file-meta">{doc.fileMeta}</span>
+                      </span>
+                      <span
+                        className={
+                          doc.viewedByAdmin
+                            ? 'applications-badge applications-badge-pending'
+                            : 'applications-badge applications-badge-rejected'
+                        }
+                      >
+                        {doc.viewedByAdmin ? 'Đã xem' : 'Chưa xem'}
+                      </span>
+                    </button>
+                  </Fragment>
+                ))}
+              </div>
+            </div>
 
-          <div className="app-detail-actions">
             <button
               type="button"
-              className="app-detail-btn-reject"
-              onClick={() => navigate(`/admin/applications/${application.id}/reject`)}
+              role="checkbox"
+              aria-checked={verified}
+              className="app-docs-check-banner"
+              onClick={() => setVerified(prev => !prev)}
             >
-              Từ chối
+              <span
+                className={
+                  verified ? 'app-docs-checkbox app-docs-checkbox-checked' : 'app-docs-checkbox'
+                }
+                aria-hidden="true"
+              >
+                {verified && <CheckIcon />}
+              </span>
+              <span className="app-docs-check-text">
+                Đã đối chiếu giấy tờ với thông tin hồ sơ
+              </span>
             </button>
-            <button
-              type="button"
-              className="app-detail-btn-approve"
-              onClick={() => navigate(`/admin/applications/${application.id}/approved`)}
-            >
-              <span>Chấp thuận</span>
-              <ArrowRightIcon />
-            </button>
+
+            {isPending && (
+              <div className="app-detail-actions">
+                <button
+                  type="button"
+                  className="app-detail-btn-reject"
+                  disabled={approveMutation.isPending}
+                  onClick={() => navigate(`/admin/applications/${application.id}/reject`)}
+                >
+                  Từ chối
+                </button>
+                <button
+                  type="button"
+                  className="app-detail-btn-approve"
+                  disabled={approveMutation.isPending}
+                  onClick={() => approveMutation.mutate()}
+                >
+                  <span>{approveMutation.isPending ? 'Đang duyệt…' : 'Chấp thuận'}</span>
+                  <ArrowRightIcon />
+                </button>
+              </div>
+            )}
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="applications-card">Hồ sơ này chưa có tệp đính kèm.</div>
+      )}
     </section>
   );
 }

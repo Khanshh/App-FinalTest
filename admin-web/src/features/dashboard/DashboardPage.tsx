@@ -1,7 +1,9 @@
+import { useQuery } from '@tanstack/react-query';
 import { Typography } from 'antd';
 import { useNavigate } from 'react-router-dom';
 
 import { useSession } from '../auth/SessionProvider';
+import { getAdminSummary } from './api';
 import './dashboard.css';
 
 function ShieldCheckIcon() {
@@ -93,10 +95,18 @@ function SettingsIcon() {
 }
 
 export function DashboardPage() {
-  const { admin, signOut } = useSession();
+  const { admin, signOut, getAccessToken } = useSession();
   const navigate = useNavigate();
 
+  const summaryQuery = useQuery({
+    queryKey: ['admin', 'summary'],
+    enabled: Boolean(admin),
+    queryFn: async ({ signal }) => getAdminSummary(await getAccessToken(), signal),
+  });
+
   if (!admin) return null;
+
+  const summary = summaryQuery.data;
 
   return (
     <section className="account-page" aria-labelledby="account-title">
@@ -118,7 +128,7 @@ export function DashboardPage() {
           <div className="account-profile-card">
             <div className="account-avatar" aria-hidden="true">AD</div>
             <div className="account-profile-info">
-              <div className="account-profile-name">Quản trị viên 01</div>
+              <div className="account-profile-name">Quản trị viên</div>
               <div className="account-profile-email">{admin.email}</div>
               <div className="account-badges">
                 <span className="account-badge account-badge-primary">Admin</span>
@@ -129,17 +139,17 @@ export function DashboardPage() {
 
           <div className="account-stats-card">
             <div className="account-stat-item">
-              <span className="account-stat-val">12</span>
+              <span className="account-stat-val">{summary?.approvedApplicationsCount ?? 0}</span>
               <span className="account-stat-label">hồ sơ đã duyệt</span>
             </div>
             <div className="account-stat-div" aria-hidden="true" />
             <div className="account-stat-item">
-              <span className="account-stat-val">6</span>
+              <span className="account-stat-val">{summary?.ownersCount ?? 0}</span>
               <span className="account-stat-label">chủ sân</span>
             </div>
             <div className="account-stat-div" aria-hidden="true" />
             <div className="account-stat-item">
-              <span className="account-stat-val">18</span>
+              <span className="account-stat-val">{summary?.usersCount ?? 0}</span>
               <span className="account-stat-label">tài khoản</span>
             </div>
           </div>
@@ -162,7 +172,9 @@ export function DashboardPage() {
             >
               <span className="account-tile"><FileCheckIcon /></span>
               <span className="account-row-label">Hồ sơ chờ duyệt</span>
-              <span className="account-badge account-badge-primary">3</span>
+              <span className="account-badge account-badge-primary">
+                {summary?.pendingApplicationsCount ?? 0}
+              </span>
               <ChevronRightIcon />
             </button>
             <div className="account-row-divider" />

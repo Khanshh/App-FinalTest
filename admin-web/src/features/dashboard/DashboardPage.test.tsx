@@ -1,31 +1,50 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { useSession } from '../auth/SessionProvider';
 import { DashboardPage } from './DashboardPage';
+import * as api from './api';
 
 vi.mock('../auth/SessionProvider');
-afterEach(cleanup);
+vi.mock('./api');
 
-it('renders admin account overview with stats and quick links', () => {
+beforeEach(() => {
   vi.mocked(useSession, { partial: true }).mockReturnValue({
     admin: { userId: 'u-1', email: 'admin@shuttle.vn', roles: ['ADMIN'] },
     signOut: vi.fn(),
+    getAccessToken: vi.fn().mockResolvedValue('tok-1'),
+  });
+  vi.mocked(api.getAdminSummary).mockResolvedValue({
+    pendingApplicationsCount: 3,
+    approvedApplicationsCount: 12,
+    ownersCount: 6,
+    usersCount: 18,
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+it('renders admin account overview with summary from API', async () => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
   });
 
   render(
-    <MemoryRouter>
-      <DashboardPage />
-    </MemoryRouter>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 
   expect(screen.getByRole('heading', { level: 1, name: 'Tài khoản' })).toBeTruthy();
-  expect(screen.getByText('Quản trị viên 01')).toBeTruthy();
   expect(screen.getByText('admin@shuttle.vn')).toBeTruthy();
-  expect(screen.getByText('hồ sơ đã duyệt')).toBeTruthy();
-  expect(screen.getByText('Hồ sơ chờ duyệt')).toBeTruthy();
-  expect(screen.getByText('Chủ sân & cơ sở')).toBeTruthy();
-  expect(screen.getByText('Thông báo')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeTruthy();
+  await waitFor(() => expect(screen.getByText('12')).toBeTruthy());
+  expect(screen.getByText('18')).toBeTruthy();
+  expect(screen.getByText('3')).toBeTruthy();
 });

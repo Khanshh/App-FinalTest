@@ -1,7 +1,10 @@
-import { Typography } from 'antd';
+import { useQuery } from '@tanstack/react-query';
+import { Alert, Spin, Typography } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 
-import { ADMIN_USERS } from './data';
+import { formatShortDate, getErrorMessage } from '../../lib/format';
+import { useSession } from '../auth/SessionProvider';
+import { getUserDetail } from './api';
 import './users.css';
 
 function ArrowLeftIcon() {
@@ -26,16 +29,54 @@ function ShieldCheckIcon() {
   );
 }
 
-const bookingBadgeClasses = {
-  confirmed: 'user-booking-badge user-booking-badge-confirmed',
-  completed: 'user-booking-badge user-booking-badge-completed',
-  cancelled: 'user-booking-badge user-booking-badge-cancelled',
+const applicationStatusLabels: Record<string, string> = {
+  PENDING: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Từ chối',
+};
+
+const bookingBadgeClasses: Record<string, string> = {
+  CONFIRMED: 'user-booking-badge user-booking-badge-confirmed',
+  COMPLETED: 'user-booking-badge user-booking-badge-completed',
+  CANCELLED: 'user-booking-badge user-booking-badge-cancelled',
 };
 
 export function UserDetailPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const user = ADMIN_USERS.find(item => item.id === id) ?? ADMIN_USERS[0];
+  const { getAccessToken } = useSession();
+
+  const query = useQuery({
+    queryKey: ['admin', 'users', id],
+    enabled: Boolean(id),
+    queryFn: async ({ signal }) => getUserDetail(await getAccessToken(), id, signal),
+  });
+
+  if (query.isPending) {
+    return (
+      <section className="user-detail-page">
+        <Spin />
+      </section>
+    );
+  }
+
+  if (query.isError || !query.data) {
+    return (
+      <section className="user-detail-page">
+        <button
+          type="button"
+          className="user-detail-back"
+          onClick={() => navigate('/admin/users')}
+        >
+          <ArrowLeftIcon />
+          <span>Quay lại</span>
+        </button>
+        <Alert type="error" showIcon title={getErrorMessage(query.error)} />
+      </section>
+    );
+  }
+
+  const user = query.data;
 
   return (
     <section className="user-detail-page" aria-labelledby="user-detail-title">
@@ -58,7 +99,7 @@ export function UserDetailPage() {
         <Typography.Title id="user-detail-title" level={1} className="users-title">
           {user.name}
         </Typography.Title>
-        <p className="users-subtitle">{user.joinedText}</p>
+        <p className="users-subtitle">Khách hàng · Tham gia {formatShortDate(user.joinedAt)}</p>
       </div>
 
       <div className="user-detail-grid">
@@ -70,7 +111,7 @@ export function UserDetailPage() {
             </div>
             <div className="user-stat-div" aria-hidden="true" />
             <div className="user-stat-item">
-              <span className="user-stat-val">{user.stats.hours}</span>
+              <span className="user-stat-val">{user.stats.hours}g</span>
               <span className="user-stat-label">giờ chơi</span>
             </div>
             <div className="user-stat-div" aria-hidden="true" />
@@ -84,7 +125,7 @@ export function UserDetailPage() {
             <div className="user-detail-card-label">TÀI KHOẢN</div>
             <div className="user-detail-kv">
               <span className="user-detail-key">Số điện thoại</span>
-              <span className="user-detail-val">{user.phone}</span>
+              <span className="user-detail-val">{user.phone ?? 'Chưa cập nhật'}</span>
             </div>
             <div className="user-detail-kv">
               <span className="user-detail-key">Email</span>
@@ -96,7 +137,11 @@ export function UserDetailPage() {
             </div>
             <div className="user-detail-kv">
               <span className="user-detail-key">Hồ sơ chủ sân</span>
-              <span className="user-detail-val">{user.ownerApplicationStatus}</span>
+              <span className="user-detail-val">
+                {user.ownerApplicationStatus
+                  ? (applicationStatusLabels[user.ownerApplicationStatus] ?? user.ownerApplicationStatus)
+                  : 'Chưa đăng ký'}
+              </span>
             </div>
           </div>
         </div>
@@ -104,22 +149,29 @@ export function UserDetailPage() {
         <div className="user-detail-col">
           <div className="user-detail-sec-head">
             <h2 className="user-detail-sec-title">Đơn gần đây</h2>
-            <button type="button" className="user-detail-all-link">
-              Xem tất cả
-            </button>
           </div>
 
-          {user.recentBookings.map(booking => (
-            <div key={booking.id} className="user-booking-card">
-              <div className="user-booking-info">
-                <div className="user-booking-name">{booking.facilityName}</div>
-                <div className="user-booking-time">{booking.timeRange}</div>
-              </div>
-              <span className={bookingBadgeClasses[booking.statusVariant]}>
-                {booking.statusLabel}
-              </span>
+          {user.recentBookings.length === 0 ? (
+            <div className="user-booking-card">
+              <div className="user-booking-time">Chưa có lịch sử đặt sân.</div>
             </div>
-          ))}
+          ) : (
+            user.recentBookings.map(booking => (
+              <div key={booking.id} className="user-booking-card">
+                <div className="user-booking-info">
+                  <div className="user-booking-name">{booking.facilityName}</div>
+                  <div className="user-booking-time">{booking.timeRange}</div>
+                </div>
+                <span
+                  className={
+                    bookingBadgeClasses[booking.status] ?? 'user-booking-badge user-booking-badge-completed'
+                  }
+                >
+                  {booking.status}
+                </span>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </section>

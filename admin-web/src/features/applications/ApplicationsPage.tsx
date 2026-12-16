@@ -1,8 +1,11 @@
-import { Typography } from 'antd';
+import { useQuery } from '@tanstack/react-query';
+import { Alert, Spin, Typography } from 'antd';
 import { Fragment } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { PENDING_APPLICATIONS, PROCESSED_APPLICATIONS } from './data';
+import { formatShortDateTime, getErrorMessage } from '../../lib/format';
+import { useSession } from '../auth/SessionProvider';
+import { listApplications } from './api';
 import './applications.css';
 
 function ShieldCheckIcon() {
@@ -27,8 +30,23 @@ function ChevronRightIcon() {
   );
 }
 
+function getInitial(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  const last = parts[parts.length - 1] ?? '';
+  return (last[0] ?? 'H').toUpperCase();
+}
+
 export function ApplicationsPage() {
   const navigate = useNavigate();
+  const { getAccessToken } = useSession();
+
+  const query = useQuery({
+    queryKey: ['admin', 'applications'],
+    queryFn: async ({ signal }) => listApplications(await getAccessToken(), signal),
+  });
+
+  const pending = query.data?.pending ?? [];
+  const processed = query.data?.processed ?? [];
 
   return (
     <section className="applications-page" aria-labelledby="applications-title">
@@ -38,7 +56,7 @@ export function ApplicationsPage() {
             Xét duyệt hồ sơ
           </Typography.Title>
           <p className="applications-subtitle">
-            {PENDING_APPLICATIONS.length} hồ sơ đang chờ duyệt
+            {pending.length} hồ sơ đang chờ duyệt
           </p>
         </div>
         <div className="applications-admin-chip">
@@ -51,69 +69,99 @@ export function ApplicationsPage() {
         Chấp thuận sẽ cấp quyền chủ sân và tạo cơ sở ban đầu trong cùng một thao tác.
       </div>
 
-      <div className="applications-grid">
-        <div className="applications-card">
-          <div className="applications-section-header">
-            <h2 className="applications-section-title">Hồ sơ đang chờ duyệt</h2>
-          </div>
-          <div className="applications-list">
-            {PENDING_APPLICATIONS.map((item, index) => (
-              <Fragment key={item.id}>
-                {index > 0 && <div className="applications-divider" />}
-                <button
-                  type="button"
-                  className="applications-row"
-                  onClick={() => navigate(`/admin/applications/${item.id}`)}
-                >
-                  <span className="applications-avatar" aria-hidden="true">
-                    {item.initial}
-                  </span>
-                  <span className="applications-info">
-                    <span className="applications-name">{item.name}</span>
-                    <span className="applications-facility">{item.facility}</span>
-                    <span className="applications-time">{item.submittedAt}</span>
-                  </span>
-                  <span className="applications-badge applications-badge-pending">
-                    {item.statusLabel}
-                  </span>
-                  <ChevronRightIcon />
-                </button>
-              </Fragment>
-            ))}
-          </div>
-        </div>
+      {query.isError && (
+        <Alert type="error" showIcon title={getErrorMessage(query.error)} />
+      )}
 
+      {query.isPending ? (
         <div className="applications-card">
-          <div className="applications-section-header">
-            <h2 className="applications-section-title">Vừa xử lý</h2>
+          <Spin />
+        </div>
+      ) : (
+        <div className="applications-grid">
+          <div className="applications-card">
+            <div className="applications-section-header">
+              <h2 className="applications-section-title">Hồ sơ đang chờ duyệt</h2>
+            </div>
+            {pending.length === 0 ? (
+              <p className="applications-time">Không có hồ sơ nào đang chờ duyệt.</p>
+            ) : (
+              <div className="applications-list">
+                {pending.map((item, index) => (
+                  <Fragment key={item.id}>
+                    {index > 0 && <div className="applications-divider" />}
+                    <button
+                      type="button"
+                      className="applications-row"
+                      onClick={() => navigate(`/admin/applications/${item.id}`)}
+                    >
+                      <span className="applications-avatar" aria-hidden="true">
+                        {getInitial(item.applicantName)}
+                      </span>
+                      <span className="applications-info">
+                        <span className="applications-name">{item.applicantName}</span>
+                        <span className="applications-facility">{item.facilityName}</span>
+                        <span className="applications-time">
+                          Gửi {formatShortDateTime(item.submittedAt)}
+                        </span>
+                      </span>
+                      <span className="applications-badge applications-badge-pending">
+                        Chờ duyệt
+                      </span>
+                      <ChevronRightIcon />
+                    </button>
+                  </Fragment>
+                ))}
+              </div>
+            )}
           </div>
-          <div className="applications-list">
-            {PROCESSED_APPLICATIONS.map((item, index) => (
-              <Fragment key={item.id}>
-                {index > 0 && <div className="applications-divider" />}
-                <div className="applications-row-static">
-                  <span className="applications-avatar applications-avatar-sm" aria-hidden="true">
-                    {item.initial}
-                  </span>
-                  <span className="applications-info">
-                    <span className="applications-name applications-name-sm">{item.name}</span>
-                    <span className="applications-time">{item.meta}</span>
-                  </span>
-                  <span
-                    className={
-                      item.status === 'approved'
-                        ? 'applications-badge applications-badge-approved'
-                        : 'applications-badge applications-badge-rejected'
-                    }
-                  >
-                    {item.statusLabel}
-                  </span>
-                </div>
-              </Fragment>
-            ))}
+
+          <div className="applications-card">
+            <div className="applications-section-header">
+              <h2 className="applications-section-title">Vừa xử lý</h2>
+            </div>
+            {processed.length === 0 ? (
+              <p className="applications-time">Chưa có hồ sơ nào được xử lý.</p>
+            ) : (
+              <div className="applications-list">
+                {processed.map((item, index) => (
+                  <Fragment key={item.id}>
+                    {index > 0 && <div className="applications-divider" />}
+                    <button
+                      type="button"
+                      className="applications-row"
+                      onClick={() => navigate(`/admin/applications/${item.id}`)}
+                    >
+                      <span className="applications-avatar applications-avatar-sm" aria-hidden="true">
+                        {getInitial(item.applicantName)}
+                      </span>
+                      <span className="applications-info">
+                        <span className="applications-name applications-name-sm">
+                          {item.applicantName}
+                        </span>
+                        <span className="applications-time">
+                          {item.status === 'APPROVED'
+                            ? `Đã duyệt · ${item.reviewerEmail ?? 'Admin'} · ${formatShortDateTime(item.reviewedAt)}`
+                            : `Từ chối · ${item.rejectionReason ?? 'Không có lý do'}`}
+                        </span>
+                      </span>
+                      <span
+                        className={
+                          item.status === 'APPROVED'
+                            ? 'applications-badge applications-badge-approved'
+                            : 'applications-badge applications-badge-rejected'
+                        }
+                      >
+                        {item.status === 'APPROVED' ? 'Đã duyệt' : 'Từ chối'}
+                      </span>
+                    </button>
+                  </Fragment>
+                ))}
+              </div>
+            )}
           </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }

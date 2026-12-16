@@ -1,8 +1,11 @@
-import { Typography } from 'antd';
-import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Alert, Spin, Typography } from 'antd';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { OWNERS } from './data';
+import { getErrorMessage } from '../../lib/format';
+import { useSession } from '../auth/SessionProvider';
+import { listOwners } from './api';
 import './owners.css';
 
 function ShieldCheckIcon() {
@@ -38,19 +41,24 @@ function ChevronRightIcon() {
   );
 }
 
+function getInitial(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  const last = parts[parts.length - 1] ?? '';
+  return (last[0] ?? 'C').toUpperCase();
+}
+
 export function OwnersPage() {
   const navigate = useNavigate();
-  const [query, setQuery] = useState('');
+  const { getAccessToken } = useSession();
+  const [queryText, setQueryText] = useState('');
 
-  const filteredOwners = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return OWNERS;
-    return OWNERS.filter(
-      owner =>
-        owner.name.toLowerCase().includes(q) ||
-        owner.phone.replace(/\s+/g, '').includes(q.replace(/\s+/g, '')),
-    );
-  }, [query]);
+  const query = useQuery({
+    queryKey: ['admin', 'owners', queryText.trim()],
+    queryFn: async ({ signal }) => listOwners(await getAccessToken(), queryText, signal),
+  });
+
+  const owners = query.data?.items ?? [];
+  const total = query.data?.total ?? 0;
 
   return (
     <section className="owners-page" aria-labelledby="owners-title">
@@ -59,7 +67,7 @@ export function OwnersPage() {
           <Typography.Title id="owners-title" level={1} className="owners-title">
             Chủ sân
           </Typography.Title>
-          <p className="owners-subtitle">{OWNERS.length} chủ sân đã duyệt</p>
+          <p className="owners-subtitle">{total} chủ sân đã duyệt</p>
         </div>
         <div className="owners-admin-chip">
           <ShieldCheckIcon />
@@ -75,37 +83,43 @@ export function OwnersPage() {
             className="owners-search-input"
             placeholder="Tìm chủ sân, số điện thoại"
             aria-label="Tìm chủ sân, số điện thoại"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
+            value={queryText}
+            onChange={e => setQueryText(e.target.value)}
           />
         </label>
       </div>
 
-      <div className="owners-grid">
-        {filteredOwners.length === 0 ? (
-          <div className="owners-empty">Không tìm thấy chủ sân phù hợp.</div>
-        ) : (
-          filteredOwners.map(owner => (
-            <button
-              key={owner.id}
-              type="button"
-              className="owners-card-row"
-              onClick={() => navigate(`/admin/owners/${owner.id}`)}
-            >
-              <span className="owners-avatar" aria-hidden="true">
-                {owner.initial}
-              </span>
-              <span className="owners-info">
-                <span className="owners-name">{owner.name}</span>
-                <span className="owners-meta">
-                  {owner.facilityCount} cơ sở · {owner.phone}
+      {query.isError && <Alert type="error" showIcon title={getErrorMessage(query.error)} />}
+
+      {query.isPending ? (
+        <Spin />
+      ) : (
+        <div className="owners-grid">
+          {owners.length === 0 ? (
+            <div className="owners-empty">Không tìm thấy chủ sân phù hợp.</div>
+          ) : (
+            owners.map(owner => (
+              <button
+                key={owner.id}
+                type="button"
+                className="owners-card-row"
+                onClick={() => navigate(`/admin/owners/${owner.id}`)}
+              >
+                <span className="owners-avatar" aria-hidden="true">
+                  {getInitial(owner.name)}
                 </span>
-              </span>
-              <ChevronRightIcon />
-            </button>
-          ))
-        )}
-      </div>
+                <span className="owners-info">
+                  <span className="owners-name">{owner.name}</span>
+                  <span className="owners-meta">
+                    {owner.facilityCount} cơ sở · {owner.phone ?? owner.email}
+                  </span>
+                </span>
+                <ChevronRightIcon />
+              </button>
+            ))
+          )}
+        </div>
+      )}
 
       <div className="owners-note" role="note">
         Danh sách gồm cơ sở ban đầu do duyệt hồ sơ và cơ sở chủ sân tự thêm sau đó.

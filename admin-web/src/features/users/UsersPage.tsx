@@ -1,8 +1,11 @@
-import { Typography } from 'antd';
-import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Alert, Spin, Typography } from 'antd';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { ADMIN_USERS } from './data';
+import { getErrorMessage } from '../../lib/format';
+import { useSession } from '../auth/SessionProvider';
+import { listUsers } from './api';
 import './users.css';
 
 function ShieldCheckIcon() {
@@ -38,20 +41,24 @@ function ChevronRightIcon() {
   );
 }
 
+function getInitial(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  const last = parts[parts.length - 1] ?? '';
+  return (last[0] ?? 'U').toUpperCase();
+}
+
 export function UsersPage() {
   const navigate = useNavigate();
-  const [query, setQuery] = useState('');
+  const { getAccessToken } = useSession();
+  const [queryText, setQueryText] = useState('');
 
-  const filteredUsers = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return ADMIN_USERS;
-    return ADMIN_USERS.filter(
-      user =>
-        user.name.toLowerCase().includes(q) ||
-        user.email.toLowerCase().includes(q) ||
-        user.phone.replace(/\s+/g, '').includes(q.replace(/\s+/g, '')),
-    );
-  }, [query]);
+  const query = useQuery({
+    queryKey: ['admin', 'users', queryText.trim()],
+    queryFn: async ({ signal }) => listUsers(await getAccessToken(), queryText, signal),
+  });
+
+  const users = query.data?.items ?? [];
+  const total = query.data?.total ?? 0;
 
   return (
     <section className="users-page" aria-labelledby="users-title">
@@ -60,7 +67,7 @@ export function UsersPage() {
           <Typography.Title id="users-title" level={1} className="users-title">
             Người dùng
           </Typography.Title>
-          <p className="users-subtitle">18 tài khoản</p>
+          <p className="users-subtitle">{total} tài khoản</p>
         </div>
         <div className="users-admin-chip">
           <ShieldCheckIcon />
@@ -76,44 +83,52 @@ export function UsersPage() {
             className="users-search-input"
             placeholder="Tìm theo tên, email, SĐT"
             aria-label="Tìm theo tên, email, SĐT"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
+            value={queryText}
+            onChange={e => setQueryText(e.target.value)}
           />
         </label>
       </div>
 
-      <div className="users-grid">
-        {filteredUsers.length === 0 ? (
-          <div className="users-empty">Không tìm thấy người dùng phù hợp.</div>
-        ) : (
-          filteredUsers.map(user => (
-            <button
-              key={user.id}
-              type="button"
-              className="users-card-row"
-              onClick={() => navigate(`/admin/users/${user.id}`)}
-            >
-              <span className="users-avatar" aria-hidden="true">
-                {user.initial}
-              </span>
-              <span className="users-info">
-                <span className="users-name">{user.name}</span>
-                <span className="users-meta">{user.meta}</span>
-              </span>
-              <span
-                className={
-                  user.badgeVariant === 'owner'
-                    ? 'users-badge users-badge-owner'
-                    : 'users-badge users-badge-customer'
-                }
+      {query.isError && <Alert type="error" showIcon title={getErrorMessage(query.error)} />}
+
+      {query.isPending ? (
+        <Spin />
+      ) : (
+        <div className="users-grid">
+          {users.length === 0 ? (
+            <div className="users-empty">Không tìm thấy người dùng phù hợp.</div>
+          ) : (
+            users.map(user => (
+              <button
+                key={user.id}
+                type="button"
+                className="users-card-row"
+                onClick={() => navigate(`/admin/users/${user.id}`)}
               >
-                {user.badgeLabel}
-              </span>
-              <ChevronRightIcon />
-            </button>
-          ))
-        )}
-      </div>
+                <span className="users-avatar" aria-hidden="true">
+                  {getInitial(user.name)}
+                </span>
+                <span className="users-info">
+                  <span className="users-name">{user.name}</span>
+                  <span className="users-meta">
+                    {user.isOwner ? 'Chủ sân' : 'Khách'} · {user.bookingCount} lượt đặt
+                  </span>
+                </span>
+                <span
+                  className={
+                    user.isOwner
+                      ? 'users-badge users-badge-owner'
+                      : 'users-badge users-badge-customer'
+                  }
+                >
+                  {user.isOwner ? 'Chủ sân' : 'Khách'}
+                </span>
+                <ChevronRightIcon />
+              </button>
+            ))
+          )}
+        </div>
+      )}
 
       <div className="users-note" role="note">
         Admin chỉ tra cứu tài khoản và lịch sử đặt. MVP chưa có khóa tài khoản hay đổi vai trò.
