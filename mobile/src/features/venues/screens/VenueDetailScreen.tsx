@@ -1,33 +1,49 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useState } from 'react';
-import { Image, Linking, StyleSheet, View } from 'react-native';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Alert, Image, Linking, Share, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   ActivityIndicator,
   Button,
-  Card,
-  Chip,
   Divider,
   Icon,
+  IconButton,
   Text,
-  useTheme,
+  TouchableRipple,
 } from 'react-native-paper';
 
 import { Screen } from '@/components/Screen';
+import { ScreenActionBar } from '@/components/ScreenActionBar';
 import { useSession } from '@/features/auth/SessionProvider';
 import { messageInboxKey, messagesApi } from '@/features/messages/api';
-import { fontFamily, spacing } from '@/theme/theme';
+import { fontFamily, fontSize, iconSize, radius, spacing, touchTarget, useDesignColors } from '@/theme/theme';
+import { usePageLayout } from '@/theme/usePageLayout';
 import { fetchVenueDetail } from '../api';
+import { DEMO_VENUES } from '../mockData';
 import { formatVnd } from '../searchLogic';
 import { venueImageFor } from '../venueImages';
-import type { VenueDetail } from '../types';
+
+const courtTypeLabels = { INDOOR: 'Trong nhà', OUTDOOR: 'Ngoài trời', MIXED: 'Trong nhà và ngoài trời' };
+const heroAspectRatio = 2.6;
+const heroMaxHeight = 136;
+const amenityIcons: Record<string, string> = {
+  wifi: 'wifi',
+  'bãi đỗ xe': 'car-outline',
+  'phòng tắm': 'shower',
+  'nước uống': 'cup-water',
+  'điều hòa': 'air-conditioner',
+  'thuê vợt': 'badminton',
+  'căn tin': 'food-outline',
+};
 
 export function VenueDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const theme = useTheme();
-  const [venue, setVenue] = useState<VenueDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const colors = useDesignColors();
+  const { compact, contentWidth } = usePageLayout();
+  const detail = useQuery({
+    queryKey: ['venue', id],
+    queryFn: ({ signal }) => fetchVenueDetail(id, signal),
+    enabled: Boolean(id),
+  });
   const { session } = useSession();
   const queryClient = useQueryClient();
   const openChat = useMutation({
@@ -35,34 +51,28 @@ export function VenueDetailScreen() {
       messagesApi.openVenue(accessToken, venueId),
   });
 
-  const loadDetail = useCallback(async () => {
-    if (!id) {
-      setError('Không xác định được cơ sở.');
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError('');
-    try {
-      const data = await fetchVenueDetail(id);
-      setVenue(data);
-    } catch {
-      setError('Không thể tải thông tin cơ sở. Vui lòng thử lại.');
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
+  const backButton = (
+    <IconButton
+      icon="arrow-left"
+      size={iconSize.regular}
+      accessibilityLabel="Quay lại"
+      style={styles.headerIcon}
+      iconColor={colors.ink}
+      containerColor={colors.surface}
+      onPress={() => {
+        if (router.canGoBack()) router.back();
+        else router.replace('/venues');
+      }}
+    />
+  );
 
-  useEffect(() => {
-    void loadDetail();
-  }, [loadDetail]);
-
-  if (loading) {
+  if (id && detail.isPending) {
     return (
-      <Screen>
+      <Screen safeTop>
+        {backButton}
         <View style={styles.centerState}>
           <ActivityIndicator size="large" />
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+          <Text variant="bodyMedium" style={{ color: colors.muted }}>
             Đang tải thông tin cơ sở...
           </Text>
         </View>
@@ -70,70 +80,62 @@ export function VenueDetailScreen() {
     );
   }
 
-  if (error || !venue) {
+  const venue = detail.data;
+  if (detail.isError || !venue) {
     return (
-      <Screen>
+      <Screen safeTop>
+        {backButton}
         <View style={styles.centerState}>
-          <Text variant="bodyMedium">{error || 'Không tìm thấy cơ sở.'}</Text>
-          <Button mode="contained" onPress={() => void loadDetail()}>
-            Thử lại
-          </Button>
+          <Text variant="bodyMedium">
+            {id ? 'Không thể tải thông tin cơ sở. Vui lòng thử lại.' : 'Không xác định được cơ sở.'}
+          </Text>
+          {id ? <Button mode="contained" onPress={() => void detail.refetch()}>Thử lại</Button> : null}
         </View>
       </Screen>
     );
   }
 
+  const address = venue.address.trim();
+  const isDemo = DEMO_VENUES.some(item => item.id === venue.id);
+  const mapUrl = address
+    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${venue.name}, ${address}`)}`
+    : undefined;
+  const tags = [
+    courtTypeLabels[venue.courtType],
+    `${venue.courts.length} sân`,
+    `${venue.openingTime} – ${venue.closingTime}`,
+  ];
+
   return (
-    <Screen spacing={11}>
-      <Image source={venueImageFor(venue.id)} style={styles.heroImage} resizeMode="cover" />
-      <Card
-        mode="contained"
-        style={[styles.card, { backgroundColor: theme.colors.background }]}
-      >
-        <Card.Content style={styles.contentGap}>
-          <View style={styles.rowBetween}>
-            <Text style={[styles.title, styles.flexOne]}>
-              {venue.name}
-            </Text>
-            <View style={styles.ratingRow}>
-              <Icon source="star" size={16} color="#D97706" />
-              <Text variant="titleSmall" style={styles.bold}>
-                {venue.rating.toFixed(1)}
-              </Text>
+    <Screen safeTop spacing={11} footer={
+      <ScreenActionBar
+        label="Chọn khung giờ"
+        disabled={isDemo}
+        onPress={() => router.push({ pathname: '/venues/[id]/availability', params: { id: venue.id } })}
+        summary={
+          <View>
+            <Text style={[styles.note, { color: colors.muted }]}>Từ</Text>
+            <View style={styles.priceLine}>
+              <Text style={[styles.price, { color: colors.ink }]}>{formatVnd(venue.minPriceVnd)}</Text>
+              <Text style={[styles.note, { color: colors.muted }]}>/giờ</Text>
             </View>
+            {isDemo ? (
+              <Text style={[styles.note, { color: colors.muted }]}>Sân minh họa chưa có lịch trống từ hệ thống.</Text>
+            ) : null}
           </View>
-
-          <View style={styles.metaRow}>
-            <Icon source="map-marker-outline" size={18} color={theme.colors.primary} />
-            <Text variant="bodyMedium" style={styles.flexOne}>
-              {venue.address} ({venue.distanceKm.toFixed(1)} km)
-            </Text>
-          </View>
-
-          <View style={styles.metaRow}>
-            <Icon source="clock-outline" size={18} color={theme.colors.primary} />
-            <Text variant="bodyMedium">
-              Giờ mở cửa: {venue.openingTime} – {venue.closingTime}
-            </Text>
-          </View>
-
-          <View style={styles.metaRow}>
-            <Icon source="phone-outline" size={18} color={theme.colors.primary} />
-            <Text variant="bodyMedium" style={styles.flexOne}>
-              {venue.contactPhone}
-            </Text>
-            <Button
-              mode="outlined"
-              compact
-              onPress={() => void Linking.openURL(`tel:${venue.contactPhone.replace(/\s+/g, '')}`)}
-            >
-              Gọi sân
-            </Button>
-          </View>
-
-          <Button
-            mode="outlined"
+        }
+      />
+    }>
+      <View style={styles.header}>
+        {backButton}
+        <View style={styles.row}>
+          <IconButton
             icon="chat-outline"
+            size={iconSize.regular}
+            style={styles.headerIcon}
+            iconColor={colors.ink}
+            containerColor={colors.surface}
+            accessibilityLabel="Nhắn tin cho chủ sân"
             loading={openChat.isPending}
             disabled={openChat.isPending}
             onPress={() => {
@@ -148,81 +150,154 @@ export function VenueDetailScreen() {
                 },
               });
             }}
-          >
-            Nhắn tin cho chủ sân
-          </Button>
-          {openChat.error && <Text accessibilityRole="alert" style={{ color: theme.colors.error }}>
-            {openChat.error.message}
-          </Text>}
+          />
+          <IconButton
+            icon="share-variant-outline"
+            size={iconSize.regular}
+            style={styles.headerIcon}
+            iconColor={colors.ink}
+            containerColor={colors.surface}
+            accessibilityLabel="Chia sẻ sân"
+            onPress={() => {
+              const message = [venue.name, address, mapUrl].filter(Boolean).join('\n');
+              void Share.share({ message }).catch(() => Alert.alert('Không thể chia sẻ sân'));
+            }}
+          />
+        </View>
+      </View>
+      {openChat.error ? <Text accessibilityRole="alert">{openChat.error.message}</Text> : null}
 
-          {venue.description ? (
-            <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-              {venue.description}
-            </Text>
-          ) : null}
-
-          <Text style={styles.sectionTitle}>Tiện ích</Text>
-          <View style={styles.wrapRow}>
-            {venue.amenities.map((amenity) => (
-              <Chip key={amenity} compact>
-                {amenity}
-              </Chip>
-            ))}
-          </View>
-        </Card.Content>
-      </Card>
-
-      <Text variant="titleMedium" style={styles.bold}>
-        Danh sách sân ({venue.courts.length})
-      </Text>
-
-      <Card
-        mode="outlined"
-        style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
-      >
-        {venue.courts.map((court, index) => (
-          <View key={court.id}>
-            <View style={styles.courtRow}>
-              <View style={styles.flexOne}>
-                <Text variant="titleSmall" style={styles.bold}>
-                  {court.name}
-                </Text>
-                {court.description ? (
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                    {court.description}
-                  </Text>
-                ) : null}
-              </View>
-              <Text variant="titleSmall" style={[styles.bold, { color: theme.colors.primary }]}>
-                {formatVnd(court.hourlyPriceVnd)}/giờ
-              </Text>
-            </View>
-            {index < venue.courts.length - 1 ? <Divider /> : null}
+      <Image
+        source={venueImageFor(venue.id)}
+        style={[styles.heroImage, { height: Math.min(contentWidth / heroAspectRatio, heroMaxHeight) }]}
+        resizeMode="cover"
+      />
+      <View style={styles.titleBlock}>
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{venue.name}</Text>
+        <View style={styles.row}>
+          <Icon source="map-marker-outline" size={iconSize.small} color={colors.muted} />
+          <Text style={[styles.address, { color: colors.muted }]}>{address}</Text>
+        </View>
+      </View>
+      <View style={styles.tags}>
+        {tags.map(tag => (
+          <View key={tag} style={[styles.tag, { backgroundColor: colors.surface }]}>
+            <Text style={[styles.note, { color: colors.ink }]}>{tag}</Text>
           </View>
         ))}
-      </Card>
+      </View>
+      <View style={styles.contact}>
+        {mapUrl ? (
+          <TouchableRipple
+            accessibilityRole="button"
+            style={styles.contactAction}
+            onPress={() => {
+              void Linking.openURL(mapUrl).catch(() => {
+                Alert.alert('Không thể mở Google Maps', 'Vui lòng thử lại hoặc tìm sân theo địa chỉ.');
+              });
+            }}
+          >
+            <View style={styles.row}>
+              <Icon source="directions" size={iconSize.regular} color={colors.accent} />
+              <Text style={[styles.contactLabel, { color: colors.accent }]}>Chỉ đường Google Maps</Text>
+            </View>
+          </TouchableRipple>
+        ) : null}
+        {venue.contactPhone ? (
+          <TouchableRipple
+            accessibilityRole="button"
+            style={styles.contactAction}
+            onPress={() => {
+              void Linking.openURL(`tel:${venue.contactPhone.replace(/\s+/g, '')}`)
+                .catch(() => Alert.alert('Không thể gọi sân'));
+            }}
+          >
+            <View style={styles.row}>
+              <Icon source="phone-outline" size={iconSize.regular} color={colors.accent} />
+              <Text style={[styles.contactLabel, { color: colors.accent }]}>Gọi sân</Text>
+            </View>
+          </TouchableRipple>
+        ) : null}
+      </View>
+      {venue.description ? <Text style={[styles.addressText, { color: colors.muted }]}>{venue.description}</Text> : null}
+
+      <Divider style={{ backgroundColor: colors.line }} />
+      {venue.amenities.length ? (
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.ink }]}>Tiện ích</Text>
+          <View style={styles.amenities}>
+            {venue.amenities.map(amenity => (
+              <View key={amenity} style={[styles.amenity, compact && styles.amenityCompact]}>
+                <View style={[styles.amenityIcon, { backgroundColor: colors.surface }]}>
+                  <Icon source={amenityIcons[amenity.toLocaleLowerCase('vi')] ?? 'check-circle-outline'} size={iconSize.regular} color={colors.ink} />
+                </View>
+                <Text style={[styles.amenityLabel, { color: colors.muted }]}>{amenity}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+      <View style={styles.section}>
+        <View style={styles.header}>
+          <Text style={[styles.sectionTitle, { color: colors.ink }]}>Bảng giá</Text>
+          <Text style={[styles.note, { color: colors.muted }]}>Theo giờ</Text>
+        </View>
+        {venue.courts.map(court => (
+          <View key={court.id} style={[styles.header, compact && styles.priceRowCompact]}>
+            <View style={compact ? undefined : styles.flexOne}>
+              <Text style={[styles.addressText, { color: colors.muted }]}>{court.name}</Text>
+              {court.description ? (
+                <Text style={[styles.note, { color: colors.muted }]}>{court.description}</Text>
+              ) : null}
+            </View>
+            <Text style={[styles.priceRow, { color: colors.ink }]}>
+              {formatVnd(court.hourlyPriceVnd)}
+            </Text>
+          </View>
+        ))}
+      </View>
+      <View style={styles.header}>
+        <Text style={[styles.sectionTitle, { color: colors.ink }]}>Đánh giá</Text>
+        <Text style={[styles.note, { color: colors.muted }]}>
+          {venue.reviewCount > 0 ? `${venue.rating.toFixed(1)}/5 · ${venue.reviewCount} đánh giá` : 'Chưa có đánh giá'}
+        </Text>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   centerState: { alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
-  card: { borderRadius: 16, overflow: 'hidden' },
-  heroImage: { width: '100%', aspectRatio: 2, borderRadius: 18 },
-  contentGap: { gap: spacing.sm, paddingHorizontal: 0, paddingVertical: spacing.sm },
-  rowBetween: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  courtRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: spacing.md,
-    gap: spacing.sm,
+  header: { flexDirection: 'row', gap: spacing.sm, justifyContent: 'space-between', alignItems: 'center' },
+  headerIcon: { width: touchTarget, height: touchTarget, margin: 0 },
+  heroImage: { width: '100%', borderRadius: radius.photo },
+  titleBlock: { gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  tag: { maxWidth: '100%', paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.small },
+  contact: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
+  contactAction: {
+    maxWidth: '100%', minHeight: touchTarget, justifyContent: 'center',
+    paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.control,
   },
+  contactLabel: { flexShrink: 1, fontSize: fontSize.label, fontFamily: fontFamily.medium },
+  section: { gap: spacing.sm },
+  amenities: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  amenity: { width: '22%', minWidth: touchTarget, alignItems: 'center', gap: spacing.xs },
+  amenityCompact: { width: '47%' },
+  amenityIcon: {
+    width: touchTarget, height: touchTarget, alignItems: 'center',
+    justifyContent: 'center', borderRadius: radius.control,
+  },
+  amenityLabel: { fontSize: fontSize.caption, textAlign: 'center' },
   flexOne: { flex: 1, minWidth: 0 },
-  title: { fontSize: 23, lineHeight: 30, fontFamily: fontFamily.semibold },
-  sectionTitle: { fontSize: 13.5, fontFamily: fontFamily.semibold },
-  bold: { fontFamily: fontFamily.semibold },
+  address: { flex: 1, minWidth: 0, fontSize: fontSize.body },
+  addressText: { fontSize: fontSize.body },
+  note: { flexShrink: 1, fontSize: fontSize.caption },
+  title: { fontSize: fontSize.title, fontFamily: fontFamily.semibold },
+  sectionTitle: { flexShrink: 1, fontSize: fontSize.label, fontFamily: fontFamily.semibold },
+  priceRow: { flexShrink: 1, fontSize: fontSize.label, fontFamily: fontFamily.semibold },
+  priceRowCompact: { flexDirection: 'column', alignItems: 'flex-start', gap: spacing.xs },
+  priceLine: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: spacing.xs },
+  price: { flexShrink: 1, fontSize: fontSize.emphasis, fontFamily: fontFamily.semibold },
 });

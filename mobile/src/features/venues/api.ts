@@ -4,15 +4,12 @@ import { DEMO_VENUES } from './mockData';
 import { filterAndSortVenues, priceRangeToBounds } from './searchLogic';
 import type { VenueDetail, VenueSearchFilters, VenueSummary } from './types';
 
-let backendHasVenues: boolean | null = null;
+let backendHasVenues = false;
 
 export async function searchVenues(filters: VenueSearchFilters): Promise<VenueSummary[]> {
-  if (backendHasVenues === false) {
-    return filterAndSortVenues(DEMO_VENUES, filters);
-  }
   const { min, max } = priceRangeToBounds(filters.priceRange);
   try {
-    const { data } = await http.get<Page<VenueSummary>>('/api/v1/venues', {
+    const { data } = await http.get<Page<VenueSummary>>('/venues', {
       timeout: 2500,
       params: {
         q: filters.query.trim() || undefined,
@@ -32,8 +29,8 @@ export async function searchVenues(filters: VenueSearchFilters): Promise<VenueSu
       backendHasVenues = true;
       return data.items;
     }
-    if (backendHasVenues === null) {
-      const checkAll = await http.get<Page<VenueSummary>>('/api/v1/venues', {
+    if (!backendHasVenues) {
+      const checkAll = await http.get<Page<VenueSummary>>('/venues', {
         timeout: 2500,
         params: { page: 0, size: 1 },
       });
@@ -55,25 +52,13 @@ export async function searchVenues(filters: VenueSearchFilters): Promise<VenueSu
   }
 }
 
-export async function fetchVenueDetail(venueId: string): Promise<VenueDetail> {
-  if (backendHasVenues === false) {
-    const found = DEMO_VENUES.find((item) => item.id === venueId);
-    if (found) return found;
-  }
-  try {
-    const { data } = await http.get<VenueDetail>(`/api/v1/venues/${venueId}`, { timeout: 2500 });
-    return data;
-  } catch (err) {
-    if (
-      err instanceof ApiError &&
-      (err.kind === 'network' ||
-        err.kind === 'timeout' ||
-        err.status === 404 ||
-        (err.status !== undefined && err.status >= 500))
-    ) {
-      const found = DEMO_VENUES.find((item) => item.id === venueId);
-      if (found) return found;
-    }
-    throw err;
-  }
+export async function fetchVenueDetail(venueId: string, signal?: AbortSignal): Promise<VenueDetail> {
+  const demo = DEMO_VENUES.find((item) => item.id === venueId);
+  if (demo) return demo;
+
+  const { data } = await http.get<VenueDetail>(`/venues/${encodeURIComponent(venueId)}`, {
+    timeout: 2500,
+    signal,
+  });
+  return data;
 }
