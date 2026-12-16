@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Literal
 from uuid import UUID
 
@@ -38,3 +39,15 @@ class BookingPage(BookingSchema):
     size: int
     total_elements: int
     pending_review_count: int
+
+
+class AvailabilitySlot(BookingSchema):
+    start_at: AwareDatetime
+    end_at: AwareDatetime
+    available: bool
+
+
+class CourtAvailability(BookingSchema):
+    court_id: UUID
+    date: date
+    slots: list[AvailabilitySlot]

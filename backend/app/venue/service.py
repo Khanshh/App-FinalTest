@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from app.venue.models import Court, Venue
@@ -31,6 +31,27 @@ def court_locations():
         .join(Venue, Venue.id == Court.venue_id)
         .subquery()
     )
+
+
+def _public_venue_conditions():
+    return and_(
+        Venue.opening_hour.is_not(None),
+        Venue.closing_hour.is_not(None),
+        Venue.address.is_not(None),
+        Venue.contact_phone.is_not(None),
+    )
+
+
+def get_public_court_hours(db: Session, court_id: UUID) -> tuple[int, int]:
+    row = db.execute(
+        select(Venue.opening_hour, Venue.closing_hour)
+        .select_from(Court)
+        .join(Venue, Venue.id == Court.venue_id)
+        .where(Court.id == court_id, Court.is_active.is_(True), _public_venue_conditions())
+    ).one_or_none()
+    if row is None:
+        raise VenueNotFoundError
+    return row.opening_hour, row.closing_hour
 
 
 @dataclass(frozen=True)
@@ -131,22 +152,15 @@ def _build_summary(venue: Venue, courts: list[Court], query: str) -> PublicVenue
         maxPriceVnd=str(max(prices)),
         activeCourtCount=len(courts),
         availableSlotsToday=venue.available_slots_today,
-        openingTime=_format_hour(venue.opening_hour or 6),
-        closingTime=_format_hour(venue.closing_hour or 22),
+        openingTime=_format_hour(venue.opening_hour if venue.opening_hour is not None else 6),
+        closingTime=_format_hour(venue.closing_hour if venue.closing_hour is not None else 22),
         matchedCourtNames=matched_courts,
     )
 
 
 def search_public_venues(db: Session, params: VenueSearchParams) -> VenueSearchPageDto:
     # Chỉ lấy cơ sở đã cấu hình giờ mở cửa hợp lệ và có ít nhất một sân đang hoạt động
-    venues = db.scalars(
-        select(Venue).where(
-            Venue.opening_hour.is_not(None),
-            Venue.closing_hour.is_not(None),
-            Venue.address.is_not(None),
-            Venue.contact_phone.is_not(None),
-        )
-    ).all()
+    venues = db.scalars(select(Venue).where(_public_venue_conditions())).all()
     if not venues:
         return VenueSearchPageDto(items=[], page=params.page, size=params.size, totalElements=0)
 

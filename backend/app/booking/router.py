@@ -1,18 +1,35 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Path, Query, Response
 
-from app.booking.schemas import BookingPage, BookingTab
-from app.booking.service import list_customer_bookings
+from app.booking.schemas import BookingPage, BookingTab, CourtAvailability
+from app.booking.service import get_court_availability, list_customer_bookings
 from app.core.problems import ApiProblem
 from app.identity.dependencies import CurrentUser, Database
 from app.identity.sessions import utc_now
 
-router = APIRouter(prefix="/me/bookings", tags=["bookings"])
+router = APIRouter(tags=["bookings"])
 
 
-@router.get("", response_model=BookingPage, summary="Xem lịch đặt sân của tôi")
+@router.get(
+    "/courts/{courtId}/availability",
+    response_model=CourtAvailability,
+    summary="Xem khung giờ trống của sân",
+)
+def read_availability(
+    court_id: Annotated[UUID, Path(alias="courtId")],
+    day: Annotated[date, Query(alias="date", lt=date.max)],
+    now: Annotated[datetime, Depends(utc_now)],
+    db: Database,
+    response: Response,
+) -> CourtAvailability:
+    response.headers["Cache-Control"] = "no-store"
+    return get_court_availability(db, court_id, day, now)
+
+
+@router.get("/me/bookings", response_model=BookingPage, summary="Xem lịch đặt sân của tôi")
 def get_my_bookings(
     user: CurrentUser,
     db: Database,

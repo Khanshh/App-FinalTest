@@ -1,13 +1,59 @@
-from datetime import datetime
+from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import and_, case, func, select, true
 from sqlalchemy.orm import Session
 
 from app.booking.models import Booking
-from app.booking.schemas import BookingItem, BookingPage, BookingTab, ReviewSummary
+from app.booking.schemas import (
+    AvailabilitySlot,
+    BookingItem,
+    BookingPage,
+    BookingTab,
+    CourtAvailability,
+    ReviewSummary,
+)
+from app.core.problems import ApiProblem
 from app.reviews.service import customer_review_summaries
-from app.venue.service import court_locations
+from app.venue.service import VenueNotFoundError, court_locations, get_public_court_hours
+
+VENUE_TIME_ZONE = ZoneInfo("Asia/Ho_Chi_Minh")
+SLOT_DURATION = timedelta(minutes=30)
+
+
+def get_court_availability(
+    db: Session, court_id: UUID, day: date, now: datetime
+) -> CourtAvailability:
+    if day < now.astimezone(VENUE_TIME_ZONE).date():
+        raise ApiProblem(422, "BOOKING_DATE_IN_PAST", "Không thể chọn ngày đã qua.")
+    try:
+        opening_hour, closing_hour = get_public_court_hours(db, court_id)
+    except VenueNotFoundError:
+        raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy sân nhận đặt.") from None
+
+    midnight = datetime.combine(day, time.min, tzinfo=VENUE_TIME_ZONE)
+    opens_at = (midnight + timedelta(hours=opening_hour)).astimezone(UTC)
+    closes_at = (midnight + timedelta(hours=closing_hour)).astimezone(UTC)
+    occupied = db.execute(
+        select(Booking.start_at, Booking.end_at).where(
+            Booking.court_id == court_id,
+            Booking.status != "CANCELLED",
+            Booking.start_at < closes_at,
+            Booking.end_at > opens_at,
+        )
+    ).all()
+
+    slots = []
+    start_at = opens_at
+    while start_at + SLOT_DURATION <= closes_at:
+        end_at = start_at + SLOT_DURATION
+        available = start_at > now and not any(
+            booked_start < end_at and booked_end > start_at for booked_start, booked_end in occupied
+        )
+        slots.append(AvailabilitySlot(start_at=start_at, end_at=end_at, available=available))
+        start_at = end_at
+    return CourtAvailability(court_id=court_id, date=day, slots=slots)
 
 
 def list_customer_bookings(
