@@ -13,8 +13,6 @@ import { dateLabel, timeLabel } from './time';
 
 type Tone = 'ink' | 'muted' | 'faint' | 'accent' | 'onAccent';
 
-export const previewQr: ImageSourcePropType = require('../../../assets/booking-preview-qr.png');
-
 export function BookingText({ size = 12, strong = false, tone = 'ink', style, ...props }: TextProps & {
   size?: number; strong?: boolean; tone?: Tone;
 }) {
@@ -73,9 +71,9 @@ function durationLabel(minutes: number) {
   return hours ? (rest ? `${hours} giờ ${rest} phút` : `${hours} giờ`) : `${minutes} phút`;
 }
 
-export function BookingSummary({ quote, players, onPlayersChange, busy, preview }: {
+export function BookingSummary({ quote, players, onPlayersChange, busy }: {
   quote: BookingQuote; players: string; onPlayersChange: (value: string) => void;
-  busy: boolean; preview: boolean;
+  busy: boolean;
 }) {
   const colors = useDesignColors();
   return (
@@ -89,7 +87,7 @@ export function BookingSummary({ quote, players, onPlayersChange, busy, preview 
           </BookingText>
         </View>
         <View style={[styles.badge, { backgroundColor: colors.background }]}>
-          <BookingText tone="accent" strong size={10}>{preview ? 'Đã giữ chỗ' : 'Chưa giữ chỗ'}</BookingText>
+          <BookingText tone="accent" strong size={10}>Chưa giữ chỗ</BookingText>
         </View>
       </View>
       {quote.venue.address && <BookingText tone="muted" size={11}>{quote.venue.address}</BookingText>}
@@ -134,7 +132,7 @@ export function Booker({ name, phone }: { name: string; phone?: string }) {
   );
 }
 
-export function CheckoutDetails({ preview, onQr }: { preview: boolean; onQr: () => void }) {
+export function CheckoutDetails({ onQr }: { onQr: () => void }) {
   const colors = useDesignColors();
   return (
     <>
@@ -149,14 +147,12 @@ export function CheckoutDetails({ preview, onQr }: { preview: boolean; onQr: () 
       <Pressable accessibilityRole="button" accessibilityLabel="Mã QR thanh toán" onPress={onQr}
         style={[styles.qrPreview, { backgroundColor: colors.surface }]}>
         <View style={styles.qrThumbnail}>
-          {preview
-            ? <Image source={previewQr} style={styles.thumbnailImage} />
-            : <Icon source="qrcode" size={36} color="#0E1613" />}
+          <Icon source="qrcode" size={36} color="#0E1613" />
         </View>
         <View style={styles.grow}>
           <BookingText strong size={13}>Mã QR thanh toán</BookingText>
           <BookingText tone="muted" size={10} style={styles.subtitle}>
-            {preview ? 'Hiệu lực 10 phút · SHT 2849' : 'Hiệu lực 10 phút sau khi giữ chỗ'}
+            Hiệu lực 10 phút sau khi giữ chỗ
           </BookingText>
         </View>
         <Icon source="chevron-right" size={16} color={colors.faint} />
@@ -165,8 +161,8 @@ export function CheckoutDetails({ preview, onQr }: { preview: boolean; onQr: () 
   );
 }
 
-export function BookingFooter({ total, label, disabled, busy, preview, onPress }: {
-  total: string; label: string; disabled: boolean; busy: boolean; preview: boolean; onPress: () => void;
+export function BookingFooter({ total, label, disabled, busy, onPress }: {
+  total: string; label: string; disabled: boolean; busy: boolean; onPress: () => void;
 }) {
   const colors = useDesignColors();
   const { column, contentWidth } = usePageLayout();
@@ -179,7 +175,6 @@ export function BookingFooter({ total, label, disabled, busy, preview, onPress }
           <BookingText tone="muted" size={11}>Tổng cộng</BookingText>
           <View style={styles.amountRow}>
             <BookingText strong size={19} style={styles.totalAmount}>{formatVnd(total)}</BookingText>
-            {preview && <BookingText tone="muted" size={10}>đã gồm phí</BookingText>}
           </View>
         </View>
         <Pressable accessibilityRole="button" accessibilityState={{ disabled, busy }} disabled={disabled}
@@ -319,7 +314,6 @@ const styles = StyleSheet.create({
   qrPreview: { borderRadius: 16, padding: 12, gap: 12, flexDirection: 'row', alignItems: 'center' },
   qrThumbnail: { width: 64, height: 64, borderRadius: 10, backgroundColor: '#FFFFFF',
     alignItems: 'center', justifyContent: 'center' },
-  thumbnailImage: { width: 56, height: 56 },
   footer: { borderTopWidth: StyleSheet.hairlineWidth },
   footerRow: { minHeight: 76, paddingTop: 12, paddingBottom: 12, flexDirection: 'row', gap: 12,
     alignItems: 'center' },

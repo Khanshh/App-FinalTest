@@ -1,7 +1,7 @@
-import { focusManager, skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { focusManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Clipboard, Linking, View } from 'react-native';
+import { Clipboard, Linking } from 'react-native';
 import { ActivityIndicator, Button, Text, useTheme } from 'react-native-paper';
 
 import { fetchAccountProfile } from '@/features/account/api';
@@ -9,14 +9,13 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { ApiError } from '@/lib/http';
 import {
   getBookingQuote, holdBooking, readCheckout,
-  type BookingQuote, type BookingSelection, type Checkout,
+  type BookingQuote, type BookingSelection,
 } from './api';
 import {
   Booker, BookingFooter, BookingFrame, BookingOrderDetails, BookingSummary, BookingText,
-  CheckoutDetails, PaymentAmount, PaymentDetails, QrCard, RoundIcon, previewQr,
+  CheckoutDetails, PaymentAmount, PaymentDetails, QrCard, RoundIcon,
 } from './BookingLayout';
 import { parseBookingConfirmParams, type BookingConfirmParams } from './confirmRoute';
-import { createBookingPreview } from './previewData';
 import { formatVnd } from '@/features/venues/searchLogic';
 
 const checkoutKey = (userId: string, id: string) => ['booking-checkout', userId, id];
@@ -33,11 +32,10 @@ function Failure({ message }: { message: string }) {
 }
 
 export function ConfirmBooking() {
-  const { courtId, startsAt, endsAt, preview, playerCount: selectedPlayers } = useLocalSearchParams<{
+  const { courtId, startsAt, endsAt, playerCount: selectedPlayers } = useLocalSearchParams<{
     courtId?: string | string[]; startsAt?: string | string[]; endsAt?: string | string[];
-    preview?: string; playerCount?: string | string[];
+    playerCount?: string | string[];
   }>();
-  if (__DEV__ && preview === '1') return <ConfirmBookingContent isPreview />;
   const { params, error } = parseBookingConfirmParams({ courtId, startsAt, endsAt, playerCount: selectedPlayers });
   if (!params) {
     return <BookingFrame title="Xác nhận đặt sân"><Failure message={error} /></BookingFrame>;
@@ -46,29 +44,28 @@ export function ConfirmBooking() {
   return <ConfirmBookingContent key={key} params={params} />;
 }
 
-function ConfirmBookingContent({ isPreview = false, params }: { isPreview?: boolean; params?: BookingConfirmParams }) {
-  const [sample] = useState(() => isPreview ? createBookingPreview() : null);
-  const request = params && { courtId: params.courtId, startsAt: params.startsAt, endsAt: params.endsAt };
+function ConfirmBookingContent({ params }: { params: BookingConfirmParams }) {
+  const request = { courtId: params.courtId, startsAt: params.startsAt, endsAt: params.endsAt };
   const { session, signOut } = useSession();
   const client = useQueryClient();
   const profile = useQuery({
     queryKey: ['booking-profile', session?.userId],
     queryFn: () => fetchAccountProfile(session!.accessToken),
-    enabled: Boolean(session) && !isPreview,
+    enabled: Boolean(session),
   });
-  const queryKey = ['booking-quote', request?.courtId, request?.startsAt, request?.endsAt];
+  const queryKey = ['booking-quote', request.courtId, request.startsAt, request.endsAt];
   const quoteQuery = useQuery({
     queryKey,
-    queryFn: !isPreview && request ? ({ signal }) => getBookingQuote(request, signal) : skipToken,
+    queryFn: ({ signal }) => getBookingQuote(request, signal),
     staleTime: 10_000,
     retry: false,
   });
-  const [playerCount, setPlayerCount] = useState(sample ? String(sample.playerCount) : params?.playerCount ?? '1');
+  const [playerCount, setPlayerCount] = useState(params.playerCount ?? '1');
   const [notice, setNotice] = useState('');
   const [rejectedToken, setRejectedToken] = useState<string>();
   const busy = useRef(false);
-  const quote = isPreview ? sample?.quote : quoteQuery.data;
-  const intent = session && request ? [session.userId, request.courtId,
+  const quote = quoteQuery.data;
+  const intent = session ? [session.userId, request.courtId,
     new Date(request.startsAt).toISOString(), new Date(request.endsAt).toISOString()].join('|') : '';
   const pending = unresolvedHolds.get(intent);
   const needsLogin = Boolean(rejectedToken && rejectedToken === session?.accessToken);
@@ -79,7 +76,6 @@ function ConfirmBookingContent({ isPreview = false, params }: { isPreview?: bool
   });
 
   function openLogin() {
-    if (!request) return;
     router.push({ pathname: '/', params: {
       screen: 'login', bookingCourtId: request.courtId, bookingStartsAt: request.startsAt, bookingEndsAt: request.endsAt,
       bookingPlayerCount: pending ? String(pending.people) : playerCount,
@@ -88,11 +84,6 @@ function ConfirmBookingContent({ isPreview = false, params }: { isPreview?: bool
 
   async function viewQr() {
     if (busy.current) return;
-    if (isPreview) {
-      router.push({ pathname: '/booking/[bookingId]', params: { bookingId: 'preview' } });
-      return;
-    }
-    if (!request) return;
     if (!session) {
       openLogin();
       return;
@@ -146,10 +137,10 @@ function ConfirmBookingContent({ isPreview = false, params }: { isPreview?: bool
 
   const disabled = create.isPending || needsLogin || (!pending && (quoteQuery.isError || quoteQuery.isFetching));
   const total = pending?.price ?? quote?.totalVnd;
-  const label = isPreview ? 'Xem mã QR' : !session ? 'Đăng nhập'
+  const label = !session ? 'Đăng nhập'
     : pending && !create.isPending ? 'Thử lại giữ sân' : 'Xác nhận và thanh toán';
   const footer = total && <BookingFooter total={total} label={label}
-    disabled={disabled} busy={create.isPending} preview={isPreview} onPress={() => void viewQr()} />;
+    disabled={disabled} busy={create.isPending} onPress={() => void viewQr()} />;
   return (
     <BookingFrame title="Xác nhận đặt sân" footer={footer}>
       {quoteQuery.isFetching && <ActivityIndicator accessibilityLabel="Đang tải báo giá" />}
@@ -163,11 +154,9 @@ function ConfirmBookingContent({ isPreview = false, params }: { isPreview?: bool
       }}>Đăng nhập lại</Button>}
       {quote && <>
         <BookingSummary quote={quote} players={pending ? String(pending.people) : playerCount} onPlayersChange={setPlayerCount}
-          busy={create.isPending || Boolean(pending)} preview={isPreview} />
-        <Booker name={isPreview ? 'Nguyễn Minh' : profile.data?.fullName || session?.email || 'Khách'}
-          phone={isPreview ? '+84 912 345 678' : profile.data?.phone} />
-        <CheckoutDetails preview={isPreview} onQr={() => { if (!disabled) void viewQr(); }} />
-        {isPreview && <BookingText tone="muted" size={10}>Xem thử · Dữ liệu minh họa</BookingText>}
+          busy={create.isPending || Boolean(pending)} />
+        <Booker name={profile.data?.fullName || session?.email || 'Khách'} phone={profile.data?.phone} />
+        <CheckoutDetails onQr={() => { if (!disabled) void viewQr(); }} />
       </>}
     </BookingFrame>
   );
@@ -182,10 +171,7 @@ export function BookingPayment() {
 }
 
 function BookingPaymentContent({ bookingId }: { bookingId: string }) {
-  const isPreview = __DEV__ && bookingId === 'preview';
   const { session } = useSession();
-  const [sample] = useState(() => isPreview ? createBookingPreview() : null);
-  const [previewStatus, setPreviewStatus] = useState<Checkout['status']>('HELD');
   const [now, setNow] = useState(Date.now);
   const [imageError, setImageError] = useState(false);
   const [copied, setCopied] = useState('');
@@ -201,18 +187,18 @@ function BookingPaymentContent({ bookingId }: { bookingId: string }) {
   const query = useQuery({
     queryKey: checkoutKey(session?.userId ?? '', bookingId),
     queryFn: ({ signal }) => readCheckout(bookingId, session!.accessToken, signal),
-    enabled: ({ state }) => !isPreview && visible && Boolean(session) &&
+    enabled: ({ state }) => visible && Boolean(session) &&
       (!state.data || state.data.status === 'HELD'),
     retry: false,
     refetchInterval: ({ state }) => visible && state.data?.status === 'HELD' ? 3000 : false,
   });
   const { refetch } = query;
-  const checkout = isPreview && sample ? { ...sample, status: previewStatus } : query.data;
+  const checkout = query.data;
   const payment = checkout?.payment;
   const deadline = checkout ? Math.min(Date.parse(checkout.holdExpiresAt),
     payment ? Date.parse(payment.expiresAt) : Infinity) : 0;
   // Keep the server deadline and translate it to the device clock using the last response.
-  const localDeadline = isPreview || !checkout ? deadline
+  const localDeadline = !checkout ? deadline
     : query.dataUpdatedAt + (deadline - Date.parse(checkout.serverTime));
   const remaining = Math.max(0, Math.ceil((localDeadline - now) / 1000));
 
@@ -229,13 +215,13 @@ function BookingPaymentContent({ bookingId }: { bookingId: string }) {
   }, [checkout?.status, localDeadline, visible]);
 
   useEffect(() => {
-    if (isPreview || !visible || checkout?.status !== 'HELD' || !deadline ||
+    if (!visible || checkout?.status !== 'HELD' || !deadline ||
         remaining > 0 || checkedDeadline.current === deadline) return;
     checkedDeadline.current = deadline;
     void refetch({ cancelRefetch: false });
-  }, [checkout?.status, deadline, isPreview, refetch, remaining, visible]);
+  }, [checkout?.status, deadline, refetch, remaining, visible]);
 
-  if (!session && !isPreview) {
+  if (!session) {
     return <BookingFrame title="Thanh toán bằng QR"><Text>Đăng nhập để xem đơn của bạn.</Text>
       <Button onPress={() => router.replace({ pathname: '/', params: { screen: 'login' } })}>Đăng nhập</Button>
     </BookingFrame>;
@@ -245,9 +231,9 @@ function BookingPaymentContent({ bookingId }: { bookingId: string }) {
       <Failure message={query.error.message} /><Button onPress={() => void refetch({ cancelRefetch: false })}>Thử lại</Button>
     </> : <ActivityIndicator />}</BookingFrame>;
   }
-  const status = isPreview && previewStatus === 'HELD' && remaining === 0 ? 'EXPIRED' : checkout.status;
+  const { status } = checkout;
   const action = status === 'HELD' && payment ? <RoundIcon icon="download-outline" label="Mở ảnh QR để tải"
-    onPress={!isPreview && remaining > 0 ? () => {
+    onPress={remaining > 0 ? () => {
       if (Date.now() >= localDeadline) return;
       void Linking.openURL(payment.qrImageUrl).catch(() => setDownloadError('Không thể mở ảnh QR.'));
     } : undefined} /> : undefined;
@@ -258,21 +244,19 @@ function BookingPaymentContent({ bookingId }: { bookingId: string }) {
         <Text variant="titleLarge" accessibilityLiveRegion="polite">Đã xác nhận thanh toán</Text>
         <BookingOrderDetails checkout={checkout} />
         <Text>{checkout.playerCount} người · {formatVnd(checkout.quote.totalVnd)} đã thanh toán</Text>
-        {!isPreview && <Button mode="contained" onPress={() => router.replace('/home')}>Về trang chủ</Button>}
+        <Button mode="contained" onPress={() => router.replace('/home')}>Về trang chủ</Button>
       </> : status === 'EXPIRED' ? <>
         <Text variant="headlineSmall">Đã hết hạn giữ chỗ</Text>
-        {!isPreview && <>
-          <BookingOrderDetails checkout={checkout} />
-          <Text>Nếu bạn đã chuyển tiền, hãy giữ lại mã giao dịch để đối soát.</Text>
-          <Button mode="contained" onPress={() => {
-            if (router.canGoBack()) router.back();
-            else router.replace('/home');
-          }}>Quay lại</Button>
-        </>}
+        <BookingOrderDetails checkout={checkout} />
+        <Text>Nếu bạn đã chuyển tiền, hãy giữ lại mã giao dịch để đối soát.</Text>
+        <Button mode="contained" onPress={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace('/home');
+        }}>Quay lại</Button>
       </> : payment && <>
         <BookingOrderDetails checkout={checkout} />
         <PaymentAmount amount={payment.amountVnd} remaining={remaining} />
-        {remaining > 0 && <QrCard source={isPreview ? previewQr : { uri: payment.qrImageUrl }}
+        {remaining > 0 && <QrCard source={{ uri: payment.qrImageUrl }}
           error={imageError} onError={() => setImageError(true)} onRetry={() => setImageError(false)} />}
         <PaymentDetails payment={payment} disabled={remaining === 0} onCopy={(value, message) => {
           if (Date.now() >= localDeadline) return;
@@ -285,11 +269,6 @@ function BookingPaymentContent({ bookingId }: { bookingId: string }) {
           <Failure message={query.error.message} />
           <Button onPress={() => void refetch({ cancelRefetch: false })}>Tải lại đơn đặt sân</Button>
         </>}
-        {isPreview && <View>
-          <BookingText tone="muted" size={10}>Mã này chỉ để xem giao diện.</BookingText>
-          <Button mode="outlined" onPress={() => setPreviewStatus('CONFIRMED')}>Mô phỏng xác nhận</Button>
-          <Button onPress={() => setPreviewStatus('EXPIRED')}>Mô phỏng hết hạn</Button>
-        </View>}
       </>}
     </BookingFrame>
   );

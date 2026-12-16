@@ -8,9 +8,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { fetchAccountProfile } from '@/features/account/api';
 import { ApiError } from '@/lib/http';
-import { getBookingQuote, holdBooking, readCheckout } from './api';
+import { getBookingQuote, holdBooking, readCheckout, type Checkout } from './api';
 import { BookingPayment, ConfirmBooking } from './BookingScreens';
-import { createBookingPreview } from './previewData';
 
 let mockParams: Record<string, string | string[]> = {};
 let mockSession: { userId: string; accessToken: string; email: string } | null = null;
@@ -69,7 +68,21 @@ afterEach(() => {
 function prepareCheckoutRoute() {
   mockSession = { userId: 'payment-customer', accessToken: 'test-token', email: 'customer@example.com' };
   mockParams = { bookingId: 'real-booking-id' };
-  return { ...createBookingPreview(), id: 'real-booking-id', quote };
+  return checkoutResponse();
+}
+
+function checkoutResponse(id = 'real-booking-id'): Checkout {
+  const now = Date.now();
+  const expiresAt = new Date(now + 600_000).toISOString();
+  return {
+    id, bookingCode: 'SHT-0123456789ABCDEF', status: 'HELD', quote, playerCount: 4,
+    holdExpiresAt: expiresAt, confirmedAt: null, serverTime: new Date(now).toISOString(),
+    payment: {
+      reference: 'SHT0123456789ABCDEF', amountVnd: quote.totalVnd, bankName: 'MB Bank',
+      recipientName: 'Test Merchant', accountNumber: '0100000001',
+      qrImageUrl: 'https://example.com/test-qr', expiresAt,
+    },
+  };
 }
 
 async function openConfirmation(userId: string) {
@@ -95,7 +108,7 @@ it('retries the same hold payload and blocks additional taps while it is pending
   expect(firstCall.slice(0, 3)).toEqual([selection, 4, '105000']);
   expect(firstCall[3]).toMatch(/^[A-Za-z0-9._-]{1,128}$/);
   expect(holdBooking).toHaveBeenNthCalledWith(2, ...firstCall);
-  await act(() => resolveHold({ ...createBookingPreview(), id: 'real-booking-id' }));
+  await act(() => resolveHold(checkoutResponse()));
   expect(router.replace).toHaveBeenCalledWith({
     pathname: '/booking/[bookingId]', params: { bookingId: 'real-booking-id' },
   });
@@ -105,7 +118,7 @@ it('requires a second confirmation when the server returns a different price', a
   jest.mocked(holdBooking).mockRejectedValueOnce(new ApiError('Giá thay đổi', 'http', 409, {
     type: 'about:blank', title: 'Conflict', detail: 'Giá thay đổi', status: 409,
     code: 'BOOKING_PRICE_CHANGED', context: { quote: { ...quote, totalVnd: '120000' } },
-  })).mockResolvedValueOnce({ ...createBookingPreview(), id: 'repriced-id' });
+  })).mockResolvedValueOnce(checkoutResponse('repriced-id'));
   await openConfirmation('reprice-customer');
   await fireEvent.press(screen.getByText('Xác nhận và thanh toán'));
   expect(await screen.findByText('120.000đ')).toBeTruthy();
@@ -185,30 +198,14 @@ it.each(invalidParams)('rejects invalid navigation params %j before quoting', as
   expect(holdBooking).not.toHaveBeenCalled();
 });
 
-it('opens the development QR preview from the confirmation screen without creating a hold', async () => {
+it('requires actual selection data when an obsolete development link opens confirmation', async () => {
   mockParams.preview = '1';
   await renderScreen(<ConfirmBooking />);
-  expect(screen.getByText('Tân Bình Arena')).toBeTruthy();
-  await fireEvent.press(screen.getByText('Xem mã QR'));
-  expect(router.push).toHaveBeenCalledWith({
-    pathname: '/booking/[bookingId]', params: { bookingId: 'preview' },
-  });
+  expect(screen.getByText('Chưa có thông tin khung giờ đã chọn.')).toBeTruthy();
+  expect(router.push).not.toHaveBeenCalled();
   expect(fetchAccountProfile).not.toHaveBeenCalled();
   expect(getBookingQuote).not.toHaveBeenCalled();
   expect(holdBooking).not.toHaveBeenCalled();
-});
-
-it.each([
-  ['Mô phỏng xác nhận', 'Đã xác nhận thanh toán'],
-  ['Mô phỏng hết hạn', 'Đã hết hạn giữ chỗ'],
-])('renders %s on the QR screen without polling the backend', async (action, message) => {
-  mockParams.bookingId = 'preview';
-  await renderScreen(<BookingPayment />);
-  expect(screen.getByLabelText('Mã QR thanh toán')).toBeTruthy();
-  expect(screen.getByText('Mã này chỉ để xem giao diện.')).toBeTruthy();
-  await fireEvent.press(screen.getByText(action));
-  expect(screen.getByText(message)).toBeTruthy();
-  expect(readCheckout).not.toHaveBeenCalled();
 });
 
 it('shows the server QR and full payment details and can retry the image', async () => {
