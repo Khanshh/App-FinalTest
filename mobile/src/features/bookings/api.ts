@@ -10,12 +10,21 @@ export type Booking = {
   status: 'CONFIRMED' | 'PENDING_PAYMENT' | 'CANCELLED'; cancelledAt: string | null;
   canReview: boolean; review: { id: string; rating: number; comment: string | null } | null;
 };
+export type AvailabilitySlot = { startAt: string; endAt: string; available: boolean };
+type CourtAvailability = { courtId: string; date: string; slots: AvailabilitySlot[] };
 export type Review = { rating: number; comment: string | null; tags: Tag[]; media: MediaUpload[]; isAnonymous: boolean };
 type Input = { rating: number; comment: string; tagIds: string[]; mediaIds: string[]; isAnonymous: boolean };
 const headers = (token: string) => ({ Authorization: 'Bearer ' + token });
 const path = (id: string) => '/me/bookings/' + encodeURIComponent(id) + '/review';
 
 export const bookingsApi = {
+  async availability(courtId: string, date: string, signal: AbortSignal) {
+    const court = encodeURIComponent(courtId);
+    return (await http.get<CourtAvailability>(`/courts/${court}/availability`, {
+      params: { date },
+      signal,
+    })).data;
+  },
   async list(token: string, tab: Tab, pending: boolean, page: number, signal: AbortSignal) {
     return (await http.get<Page<Booking> & { pendingReviewCount: number }>('/me/bookings', {
       headers: headers(token), signal, params: { tab, page, reviewStatus: pending ? 'pending' : undefined },
