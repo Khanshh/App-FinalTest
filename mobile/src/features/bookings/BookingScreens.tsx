@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Clipboard, Linking, View } from 'react-native';
@@ -15,6 +15,7 @@ import {
   BankChips, Booker, BookingFooter, BookingFrame, BookingSummary, BookingText,
   CheckoutDetails, PaymentAmount, PaymentDetails, QrCard, RoundIcon, previewQr,
 } from './BookingLayout';
+import { parseBookingConfirmParams, type BookingConfirmParams } from './confirmRoute';
 import { createBookingPreview } from './previewData';
 
 const checkoutKey = (userId: string, id: string) => ['booking-checkout', userId, id];
@@ -26,11 +27,21 @@ function Failure({ message }: { message: string }) {
 
 export function ConfirmBooking() {
   const { courtId, startsAt, endsAt, preview, playerCount: selectedPlayers } = useLocalSearchParams<{
-    courtId: string; startsAt: string; endsAt: string; preview?: string; playerCount?: string;
+    courtId?: string | string[]; startsAt?: string | string[]; endsAt?: string | string[];
+    preview?: string; playerCount?: string | string[];
   }>();
-  const isPreview = __DEV__ && preview === '1';
+  if (__DEV__ && preview === '1') return <ConfirmBookingContent isPreview />;
+  const { params, error } = parseBookingConfirmParams({ courtId, startsAt, endsAt, playerCount: selectedPlayers });
+  if (!params) {
+    return <BookingFrame title="Xác nhận đặt sân"><Failure message={error} /></BookingFrame>;
+  }
+  const key = [params.courtId, params.startsAt, params.endsAt, params.playerCount].join('|');
+  return <ConfirmBookingContent key={key} params={params} />;
+}
+
+function ConfirmBookingContent({ isPreview = false, params }: { isPreview?: boolean; params?: BookingConfirmParams }) {
   const [sample] = useState(() => isPreview ? createBookingPreview() : null);
-  const request: BookingSelection = { courtId, startsAt, endsAt };
+  const request = params && { courtId: params.courtId, startsAt: params.startsAt, endsAt: params.endsAt };
   const { session } = useSession();
   const client = useQueryClient();
   const profile = useQuery({
@@ -38,22 +49,21 @@ export function ConfirmBooking() {
     queryFn: () => fetchAccountProfile(session!.accessToken),
     enabled: Boolean(session) && !isPreview,
   });
-  const queryKey = ['booking-quote', courtId, startsAt, endsAt];
+  const queryKey = ['booking-quote', request?.courtId, request?.startsAt, request?.endsAt];
   const quoteQuery = useQuery({
     queryKey,
-    queryFn: ({ signal }) => getBookingQuote(request, signal),
-    enabled: !isPreview && Boolean(courtId && startsAt && endsAt),
+    queryFn: !isPreview && request ? ({ signal }) => getBookingQuote(request, signal) : skipToken,
     staleTime: Infinity,
   });
-  const [playerCount, setPlayerCount] = useState(sample ? String(sample.playerCount) : selectedPlayers ?? '1');
+  const [playerCount, setPlayerCount] = useState(sample ? String(sample.playerCount) : params?.playerCount ?? '1');
   const [notice, setNotice] = useState('');
   const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
   const busy = useRef(false);
   const quote = isPreview ? sample?.quote : quoteQuery.data;
   const create = useMutation({
-    mutationFn: ({ price, key, token, people }: {
-      price: string; key: string; token: string; people: number;
-    }) => holdBooking(request, people, price, key, token),
+    mutationFn: ({ selection, price, key, token, people }: {
+      selection: BookingSelection; price: string; key: string; token: string; people: number;
+    }) => holdBooking(selection, people, price, key, token),
   });
 
   async function viewQr() {
@@ -62,9 +72,10 @@ export function ConfirmBooking() {
       router.push({ pathname: '/booking/[bookingId]', params: { bookingId: 'preview' } });
       return;
     }
+    if (!request) return;
     if (!session) {
       router.push({ pathname: '/', params: {
-        screen: 'login', bookingCourtId: courtId, bookingStartsAt: startsAt, bookingEndsAt: endsAt,
+        screen: 'login', bookingCourtId: request.courtId, bookingStartsAt: request.startsAt, bookingEndsAt: request.endsAt,
         bookingPlayerCount: playerCount,
       } });
       return;
@@ -76,13 +87,13 @@ export function ConfirmBooking() {
     }
     busy.current = true;
     setNotice('');
-    const fingerprint = [session.userId, courtId, startsAt, endsAt, quote.totalVnd, people].join('|');
+    const fingerprint = [session.userId, request.courtId, request.startsAt, request.endsAt, quote.totalVnd, people].join('|');
     if (attempt.current?.fingerprint !== fingerprint) {
       attempt.current = { fingerprint, key: `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}` };
     }
     try {
       const checkout = await create.mutateAsync({
-        price: quote.totalVnd, key: attempt.current.key, token: session.accessToken, people,
+        selection: request, price: quote.totalVnd, key: attempt.current.key, token: session.accessToken, people,
       });
       client.setQueryData(checkoutKey(session.userId, checkout.id), checkout);
       router.replace({ pathname: '/booking/[bookingId]', params: { bookingId: checkout.id } });
@@ -103,7 +114,6 @@ export function ConfirmBooking() {
     disabled={disabled} busy={create.isPending} preview={isPreview} onPress={() => void viewQr()} />;
   return (
     <BookingFrame title="Xác nhận đặt sân" footer={footer}>
-      {!isPreview && !(courtId && startsAt && endsAt) && <Failure message="Chưa có thông tin khung giờ đã chọn." />}
       {quoteQuery.isPending && quoteQuery.fetchStatus === 'fetching' && <ActivityIndicator />}
       {quoteQuery.error && <Failure message={quoteQuery.error.message} />}
       {quote && <>
