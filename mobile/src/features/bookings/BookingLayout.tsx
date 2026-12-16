@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import type { PropsWithChildren, ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type ImageSourcePropType, type TextProps } from 'react-native';
-import { Icon } from 'react-native-paper';
+import { Button, Icon } from 'react-native-paper';
 
 import { Screen } from '@/components/Screen';
 import { usePageLayout } from '@/theme/usePageLayout';
@@ -214,15 +214,18 @@ export function PaymentAmount({ amount, remaining }: { amount: string; remaining
   );
 }
 
-export function QrCard({ source, error, onError }: {
-  source: ImageSourcePropType; error: boolean; onError: () => void;
+export function QrCard({ source, error, onError, onRetry }: {
+  source: ImageSourcePropType; error: boolean; onError: () => void; onRetry: () => void;
 }) {
   const colors = useDesignColors();
   const { contentWidth } = usePageLayout();
   const qrSize = Math.min(200, contentWidth - 32);
   return (
     <View style={[styles.qrCard, { backgroundColor: colors.surface }]}>
-      {error ? <BookingText tone="muted" style={styles.centerText}>Chưa tải được QR. Dùng thông tin chuyển khoản bên dưới.</BookingText>
+      {error ? <>
+        <BookingText tone="muted" style={styles.centerText}>Chưa tải được QR. Dùng thông tin chuyển khoản bên dưới.</BookingText>
+        <Button onPress={onRetry}>Tải lại QR</Button>
+      </>
         : <View style={[styles.qrBox, { width: qrSize, height: qrSize }]}>
           <Image source={source} resizeMode="contain" accessibilityLabel="Mã QR thanh toán"
             style={{ width: qrSize - 24, height: qrSize - 24 }} onError={onError} />
@@ -234,17 +237,14 @@ export function QrCard({ source, error, onError }: {
   );
 }
 
-export function BankChips({ preview }: { preview: boolean }) {
+export function BookingOrderDetails({ checkout }: { checkout: Checkout }) {
   const colors = useDesignColors();
-  const { contentWidth } = usePageLayout();
-  const banks = preview ? ['Vietcombank', 'Techcombank', 'MB Bank', '+12'] : ['Vietcombank', 'Techcombank', 'MB Bank'];
+  const { quote } = checkout;
   return (
-    <View style={styles.banks}>
-      {banks.map((bank) => <View key={bank} style={[styles.bank, {
-        backgroundColor: colors.surface, paddingHorizontal: contentWidth < 330 ? 6 : 10,
-      }]}>
-        <BookingText tone="muted" strong size={10.5}>{bank}</BookingText>
-      </View>)}
+    <View style={[styles.summary, { backgroundColor: colors.surface }]}>
+      <Detail label="Mã đặt sân"><BookingText strong>{checkout.bookingCode}</BookingText></Detail>
+      <BookingText strong size={14}>{quote.venue.name} · {quote.court.name}</BookingText>
+      <BookingText>{dateLabel(quote.startsAt)} · {timeLabel(quote.startsAt)} – {timeLabel(quote.endsAt)}</BookingText>
     </View>
   );
 }
@@ -272,13 +272,18 @@ export function PaymentDetails({ payment, disabled, onCopy }: {
   disabled: boolean; onCopy: (value: string, message: string) => void;
 }) {
   const colors = useDesignColors();
-  const recipient = `${payment.recipientName} · ${payment.bankName} …${payment.accountNumber.slice(-4)}`;
   return (
     <View style={[styles.paymentInfo, { backgroundColor: colors.surface }]}>
+      <CopyRow label="Ngân hàng" value={payment.bankName} disabled={disabled} actionLabel="Sao chép ngân hàng"
+        onCopy={() => onCopy(payment.bankName, 'Đã sao chép ngân hàng.')} />
+      <CopyRow label="Số tài khoản" value={payment.accountNumber} disabled={disabled} actionLabel="Sao chép số tài khoản"
+        onCopy={() => onCopy(payment.accountNumber, 'Đã sao chép số tài khoản.')} />
+      <CopyRow label="Chủ tài khoản" value={payment.recipientName} disabled={disabled} actionLabel="Sao chép chủ tài khoản"
+        onCopy={() => onCopy(payment.recipientName, 'Đã sao chép chủ tài khoản.')} />
+      <CopyRow label="Số tiền (VND)" value={formatVnd(payment.amountVnd)} disabled={disabled} actionLabel="Sao chép số tiền"
+        onCopy={() => onCopy(payment.amountVnd, 'Đã sao chép số tiền.')} />
       <CopyRow label="Nội dung" value={payment.reference} disabled={disabled} actionLabel="Sao chép nội dung"
         onCopy={() => onCopy(payment.reference, 'Đã sao chép nội dung.')} />
-      <CopyRow label="Người nhận" value={recipient} disabled={disabled} actionLabel="Sao chép số tài khoản"
-        onCopy={() => onCopy(payment.accountNumber, 'Đã sao chép số tài khoản.')} />
       <Divider />
       <View style={styles.securityNote}>
         <Icon source="shield-check-outline" size={14} color={colors.accent} />
@@ -335,8 +340,6 @@ const styles = StyleSheet.create({
   qrCard: { borderRadius: 20, padding: 16, gap: 12, alignItems: 'center' },
   qrBox: { borderRadius: 14, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   centerText: { textAlign: 'center' },
-  banks: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
-  bank: { borderRadius: 9, paddingVertical: 6 },
   paymentInfo: { borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, gap: 5 },
   copyRow: { flexDirection: 'row', gap: 8, alignItems: 'center', minHeight: 36 },
   copyValue: { flex: 1, minWidth: 0, textAlign: 'right' },

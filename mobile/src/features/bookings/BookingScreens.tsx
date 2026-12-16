@@ -12,7 +12,7 @@ import {
   type BookingQuote, type BookingSelection, type Checkout,
 } from './api';
 import {
-  BankChips, Booker, BookingFooter, BookingFrame, BookingSummary, BookingText,
+  Booker, BookingFooter, BookingFrame, BookingOrderDetails, BookingSummary, BookingText,
   CheckoutDetails, PaymentAmount, PaymentDetails, QrCard, RoundIcon, previewQr,
 } from './BookingLayout';
 import { parseBookingConfirmParams, type BookingConfirmParams } from './confirmRoute';
@@ -172,6 +172,13 @@ function ConfirmBookingContent({ isPreview = false, params }: { isPreview?: bool
 
 export function BookingPayment() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
+  if (typeof bookingId !== 'string' || !bookingId) {
+    return <BookingFrame title="Thanh toán bằng QR"><Failure message="Chưa có mã đơn đặt sân." /></BookingFrame>;
+  }
+  return <BookingPaymentContent key={bookingId} bookingId={bookingId} />;
+}
+
+function BookingPaymentContent({ bookingId }: { bookingId: string }) {
   const isPreview = __DEV__ && bookingId === 'preview';
   const { session } = useSession();
   const [sample] = useState(() => isPreview ? createBookingPreview() : null);
@@ -205,9 +212,11 @@ export function BookingPayment() {
     </> : <ActivityIndicator />}</BookingFrame>;
   }
   const payment = checkout.payment;
+  const deadline = Math.min(Date.parse(checkout.holdExpiresAt),
+    payment ? Date.parse(payment.expiresAt) : Infinity);
   const remainingMs = isPreview
-    ? Date.parse(checkout.holdExpiresAt) - now
-    : Date.parse(checkout.holdExpiresAt) - Date.parse(checkout.serverTime)
+    ? deadline - now
+    : deadline - Date.parse(checkout.serverTime)
       - Math.max(0, now - query.dataUpdatedAt);
   const remaining = Math.max(0, Math.ceil(remainingMs / 1000));
   const status = isPreview && previewStatus === 'HELD' && remaining === 0 ? 'EXPIRED' : checkout.status;
@@ -225,17 +234,20 @@ export function BookingPayment() {
         <Text variant="headlineSmall">Đã hết hạn giữ chỗ</Text>
         {!isPreview && <Text>Nếu bạn đã chuyển tiền, hãy giữ lại mã giao dịch để đối soát.</Text>}
       </> : payment && <>
+        <BookingOrderDetails checkout={checkout} />
         <PaymentAmount amount={payment.amountVnd} remaining={remaining} />
         {remaining > 0 && <QrCard source={isPreview ? previewQr : { uri: payment.qrImageUrl }}
-          error={imageError} onError={() => setImageError(true)} />}
-        <BankChips preview={isPreview} />
+          error={imageError} onError={() => setImageError(true)} onRetry={() => setImageError(false)} />}
         <PaymentDetails payment={payment} disabled={remaining === 0} onCopy={(value, message) => {
           Clipboard.setString(value);
           setCopied(message);
         }} />
         {copied && <BookingText tone="accent" accessibilityLiveRegion="polite">{copied}</BookingText>}
         {downloadError && <Failure message={downloadError} />}
-        {query.error && <Failure message={query.error.message} />}
+        {query.error && <>
+          <Failure message={query.error.message} />
+          <Button onPress={() => void query.refetch()}>Tải lại đơn đặt sân</Button>
+        </>}
         {isPreview && <View>
           <BookingText tone="muted" size={10}>Mã này chỉ để xem giao diện.</BookingText>
           <Button mode="outlined" onPress={() => setPreviewStatus('CONFIRMED')}>Mô phỏng xác nhận</Button>

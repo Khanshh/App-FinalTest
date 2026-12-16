@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { PropsWithChildren, ReactElement } from 'react';
+import { Clipboard } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -200,4 +201,35 @@ it.each([
   await fireEvent.press(screen.getByText(action));
   expect(screen.getByText(message)).toBeTruthy();
   expect(readCheckout).not.toHaveBeenCalled();
+});
+
+it('shows the server QR and full payment details and can retry the image', async () => {
+  mockSession = { userId: 'payment-customer', accessToken: 'test-token', email: 'customer@example.com' };
+  mockParams = { bookingId: 'real-booking-id' };
+  const checkout = createBookingPreview();
+  const payment = {
+    ...checkout.payment!, reference: 'SHT0123456789ABCDEF', accountNumber: '0100000001',
+    recipientName: 'Test Merchant', qrImageUrl: 'https://example.com/test-qr', amountVnd: '105000',
+  };
+  jest.mocked(readCheckout).mockResolvedValueOnce({ ...checkout, id: 'real-booking-id', quote, payment });
+  const clipboard = jest.spyOn(Clipboard, 'setString').mockImplementation(() => {});
+  try {
+    await renderScreen(<BookingPayment />);
+    const qr = await screen.findByLabelText('Mã QR thanh toán');
+    expect(qr.props.source).toEqual({ uri: payment.qrImageUrl });
+    expect(screen.getByText(checkout.bookingCode)).toBeTruthy();
+    expect(screen.getByText(payment.accountNumber)).toBeTruthy();
+    expect(screen.getByText(payment.recipientName)).toBeTruthy();
+    expect(screen.getByText(payment.bankName)).toBeTruthy();
+    expect(screen.getByText(payment.reference)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Sao chép số tiền'));
+    expect(clipboard).toHaveBeenCalledWith('105000');
+    await fireEvent(qr, 'error');
+    await fireEvent.press(screen.getByText('Tải lại QR'));
+    expect(screen.getByLabelText('Mã QR thanh toán')).toBeTruthy();
+    expect(readCheckout).toHaveBeenCalledTimes(1);
+    expect(holdBooking).not.toHaveBeenCalled();
+  } finally {
+    clipboard.mockRestore();
+  }
 });
