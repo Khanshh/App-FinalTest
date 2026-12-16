@@ -10,6 +10,7 @@ from app.api.router import api_router
 from app.api.routes.otp import problem
 from app.core.config import get_settings
 from app.core.database import get_engine
+from app.ownerapplication.service import OwnerApplicationError
 
 
 @asynccontextmanager
@@ -35,6 +36,10 @@ def create_app() -> FastAPI:
 
     @application.exception_handler(AdminAccessError)
     async def admin_access_error(_: Request, exc: AdminAccessError) -> JSONResponse:
+        return problem(exc.status, exc.code, exc.detail)
+
+    @application.exception_handler(OwnerApplicationError)
+    async def owner_application_error(_: Request, exc: OwnerApplicationError) -> JSONResponse:
         return problem(exc.status, exc.code, exc.detail)
 
     @application.exception_handler(RequestValidationError)
