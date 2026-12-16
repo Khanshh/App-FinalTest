@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AccountProvider, useAccount } from '@/features/account/AccountProvider';
 import { SessionProvider } from '@/features/auth/SessionProvider';
+import { OwnerProvider } from '@/features/owner/OwnerProvider';
 import { queryClient } from '@/lib/queryClient';
 import { getAppTheme, lightTheme } from '@/theme/theme';
 
@@ -29,7 +30,9 @@ export function AppProviders({ children }: PropsWithChildren) {
         <PaperProvider theme={lightTheme}>
           <SessionProvider>
             <AccountProvider>
-              <ThemedShell>{children}</ThemedShell>
+              <OwnerProvider>
+                <ThemedShell>{children}</ThemedShell>
+              </OwnerProvider>
             </AccountProvider>
           </SessionProvider>
         </PaperProvider>

@@ -12,7 +12,7 @@ export async function searchVenues(filters: VenueSearchFilters): Promise<VenueSu
   }
   const { min, max } = priceRangeToBounds(filters.priceRange);
   try {
-    const { data } = await http.get<Page<VenueSummary>>('/api/v1/venues', {
+    const { data } = await http.get<Page<VenueSummary>>('/venues', {
       timeout: 2500,
       params: {
         q: filters.query.trim() || undefined,
@@ -33,7 +33,7 @@ export async function searchVenues(filters: VenueSearchFilters): Promise<VenueSu
       return data.items;
     }
     if (backendHasVenues === null) {
-      const checkAll = await http.get<Page<VenueSummary>>('/api/v1/venues', {
+      const checkAll = await http.get<Page<VenueSummary>>('/venues', {
         timeout: 2500,
         params: { page: 0, size: 1 },
       });
@@ -61,7 +61,7 @@ export async function fetchVenueDetail(venueId: string): Promise<VenueDetail> {
     if (found) return found;
   }
   try {
-    const { data } = await http.get<VenueDetail>(`/api/v1/venues/${venueId}`, { timeout: 2500 });
+    const { data } = await http.get<VenueDetail>(`/venues/${venueId}`, { timeout: 2500 });
     return data;
   } catch (err) {
     if (

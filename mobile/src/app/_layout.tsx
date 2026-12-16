@@ -46,8 +46,15 @@ function Navigation() {
         <Stack.Screen name="account/profile" options={{ title: t('profile.title') }} />
         <Stack.Screen name="account/create-promotion" options={{ title: t('promo.createTitle') }} />
         <Stack.Screen name="account/owner-promotions" options={{ title: t('promo.listTitle') }} />
+        <Stack.Screen name="account/my-promotions" options={{ title: t('account.myPromotions') }} />
+        <Stack.Screen name="account/promotion-detail" options={{ title: 'Chi tiết ưu đãi' }} />
         <Stack.Screen name="account/settings" options={{ title: t('settings.title') }} />
         <Stack.Screen name="account/help" options={{ title: t('help.title') }} />
+        <Stack.Screen name="owner/apply" options={{ headerShown: false }} />
+        <Stack.Screen name="owner/application-status" options={{ headerShown: false }} />
+        <Stack.Screen name="owner/venues" options={{ headerShown: false }} />
+        <Stack.Screen name="owner/courts/new" options={{ headerShown: false }} />
+        <Stack.Screen name="owner/bookings/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="venues/index" options={{ headerShown: false }} />
         <Stack.Screen name="venues/[id]" options={{ title: 'Chi tiết cơ sở' }} />
         <Stack.Screen name="+not-found" options={{ title: 'Không tìm thấy' }} />

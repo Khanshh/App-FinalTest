@@ -158,6 +158,7 @@ interface AccountContextValue {
   profile: UserProfile;
   stats: AccountStats;
   saveProfile: (patch: Partial<UserProfile>) => Promise<void>;
+  refreshProfileAsOwner: () => Promise<void>;
 
   ownerQr: OwnerPaymentQr | null;
   saveOwnerQr: (next: Omit<OwnerPaymentQr, 'id' | 'updatedAt'> & { id?: string }) => Promise<void>;
@@ -482,6 +483,35 @@ export function AccountProvider({ children }: PropsWithChildren) {
     [profile.phone, session?.accessToken],
   );
 
+  const refreshProfileAsOwner = useCallback(async () => {
+    if (session?.accessToken) {
+      try {
+        const remote = await fetchAccountProfile(session.accessToken);
+        setProfile((prev) => ({
+          ...prev,
+          ...remote,
+          email: remote.email || session.email,
+          isOwner: true,
+          roles: remote.roles.includes('OWNER') ? remote.roles : [...remote.roles, 'OWNER'],
+        }));
+        setRoleView('OWNER');
+        return;
+      } catch {
+        // Fallback local khi offline
+      }
+    }
+    setProfile((prev) => {
+      const next: UserProfile = {
+        ...prev,
+        isOwner: true,
+        roles: prev.roles.includes('OWNER') ? prev.roles : [...prev.roles, 'OWNER'],
+      };
+      void writeJsonStorage(PROFILE_KEY, next);
+      return next;
+    });
+    setRoleView('OWNER');
+  }, [session?.accessToken, session?.email]);
+
   const t = useCallback((key: string) => translate(preferences.language, key), [preferences.language]);
 
   const value = useMemo<AccountContextValue>(
@@ -501,6 +531,7 @@ export function AccountProvider({ children }: PropsWithChildren) {
       profile,
       stats: DEFAULT_STATS,
       saveProfile,
+      refreshProfileAsOwner,
       ownerQr,
       saveOwnerQr,
       promotions,
@@ -523,6 +554,7 @@ export function AccountProvider({ children }: PropsWithChildren) {
       roleView,
       profile,
       saveProfile,
+      refreshProfileAsOwner,
       ownerQr,
       saveOwnerQr,
       promotions,
