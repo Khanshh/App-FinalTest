@@ -80,3 +80,16 @@ export function useDesignColors() {
 }
 
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
+
+export const fontSize = {
+  caption: 11,
+  body: 12,
+  label: 13,
+  heading: 15,
+  emphasis: 18,
+  title: 23,
+} as const;
+
+export const radius = { small: 8, tile: 12, control: 14, photo: 18 } as const;
+export const iconSize = { small: 15, regular: 18 } as const;
+export const touchTarget = 48;
