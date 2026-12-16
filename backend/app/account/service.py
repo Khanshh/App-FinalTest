@@ -154,7 +154,7 @@ def update_profile(db: Session, user: User, body: ProfileUpdateRequest) -> Profi
         raise ValidationRuleError("Cần cung cấp ít nhất một trường để cập nhật.")
 
     now = utc_now()
-    with db.begin():
+    try:
         db_user = db.get(User, user.id)
         if db_user is None:
             raise ResourceNotFoundError
@@ -178,9 +178,14 @@ def update_profile(db: Session, user: User, body: ProfileUpdateRequest) -> Profi
 
         db_user.updated_at = now
         profile.updated_at = now
+        db.flush()
         roles = get_user_roles(db, user.id)
         dto = _to_profile_dto(db_user, profile, roles)
-    return dto
+        db.commit()
+        return dto
+    except Exception:
+        db.rollback()
+        raise
 
 
 def list_owner_qrs(db: Session, user: User) -> list[OwnerQrDto]:
@@ -196,7 +201,7 @@ def list_owner_qrs(db: Session, user: User) -> list[OwnerQrDto]:
 def upsert_owner_qr(db: Session, user: User, body: OwnerQrUpsertRequest) -> OwnerQrDto:
     require_owner(db, user)
     now = utc_now()
-    with db.begin():
+    try:
         # Mỗi chủ sân chỉ giữ một mã QR mặc định tại một thời điểm
         if body.isDefault:
             existing_defaults = db.scalars(
@@ -231,7 +236,11 @@ def upsert_owner_qr(db: Session, user: User, body: OwnerQrUpsertRequest) -> Owne
             db.add(qr)
         db.flush()
         dto = _to_qr_dto(qr)
-    return dto
+        db.commit()
+        return dto
+    except Exception:
+        db.rollback()
+        raise
 
 
 def list_owner_promotions(
@@ -263,7 +272,7 @@ def create_owner_promotion(
 ) -> OwnerPromotionDto:
     require_owner(db, user)
     now = utc_now()
-    with db.begin():
+    try:
         promo = OwnerPromotion(
             owner_id=user.id,
             title=body.title,
@@ -286,7 +295,11 @@ def create_owner_promotion(
         db.add(promo)
         db.flush()
         dto = _to_promotion_dto(promo)
-    return dto
+        db.commit()
+        return dto
+    except Exception:
+        db.rollback()
+        raise
 
 
 def update_owner_promotion(
@@ -298,7 +311,7 @@ def update_owner_promotion(
         raise ValidationRuleError("Cần cung cấp ít nhất một trường để cập nhật ưu đãi.")
 
     now = utc_now()
-    with db.begin():
+    try:
         promo = db.get(OwnerPromotion, promotion_id)
         if promo is None or promo.owner_id != user.id:
             raise ResourceNotFoundError
@@ -350,14 +363,18 @@ def update_owner_promotion(
         promo.updated_at = now
         db.flush()
         dto = _to_promotion_dto(promo)
-    return dto
+        db.commit()
+        return dto
+    except Exception:
+        db.rollback()
+        raise
 
 
 def create_support_ticket(
     db: Session, user: User | None, body: SupportTicketCreateRequest
 ) -> SupportTicketDto:
     now = utc_now()
-    with db.begin():
+    try:
         ticket = SupportTicket(
             user_id=user.id if user else None,
             category=body.category,
@@ -370,7 +387,11 @@ def create_support_ticket(
         db.add(ticket)
         db.flush()
         dto = _to_ticket_dto(ticket)
-    return dto
+        db.commit()
+        return dto
+    except Exception:
+        db.rollback()
+        raise
 
 
 def list_support_tickets(db: Session, user: User) -> list[SupportTicketDto]:
