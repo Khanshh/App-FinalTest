@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { PropsWithChildren, ReactElement } from 'react';
@@ -29,7 +29,8 @@ const quote = {
 };
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn() },
+  router: { push: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(), back: jest.fn() },
+  useFocusEffect: jest.requireActual('react').useEffect,
   useLocalSearchParams: () => mockParams,
 }));
 jest.mock('@/features/auth/SessionProvider', () => ({
@@ -59,10 +60,17 @@ function renderScreen(element: ReactElement) {
 }
 afterEach(() => {
   client?.clear();
+  focusManager.setFocused(undefined);
   mockParams = {};
   mockSession = null;
   jest.clearAllMocks();
 });
+
+function prepareCheckoutRoute() {
+  mockSession = { userId: 'payment-customer', accessToken: 'test-token', email: 'customer@example.com' };
+  mockParams = { bookingId: 'real-booking-id' };
+  return { ...createBookingPreview(), id: 'real-booking-id', quote };
+}
 
 async function openConfirmation(userId: string) {
   mockSession = { userId, accessToken: 'test-token', email: 'customer@example.com' };
@@ -204,9 +212,7 @@ it.each([
 });
 
 it('shows the server QR and full payment details and can retry the image', async () => {
-  mockSession = { userId: 'payment-customer', accessToken: 'test-token', email: 'customer@example.com' };
-  mockParams = { bookingId: 'real-booking-id' };
-  const checkout = createBookingPreview();
+  const checkout = prepareCheckoutRoute();
   const payment = {
     ...checkout.payment!, reference: 'SHT0123456789ABCDEF', accountNumber: '0100000001',
     recipientName: 'Test Merchant', qrImageUrl: 'https://example.com/test-qr', amountVnd: '105000',
@@ -231,5 +237,68 @@ it('shows the server QR and full payment details and can retry the image', async
     expect(holdBooking).not.toHaveBeenCalled();
   } finally {
     clipboard.mockRestore();
+  }
+});
+
+it('rechecks when returning to the foreground and stops polling on confirmation', async () => {
+  jest.useFakeTimers();
+  try {
+    const checkout = prepareCheckoutRoute();
+    jest.mocked(readCheckout).mockResolvedValueOnce(checkout)
+      .mockResolvedValueOnce({ ...checkout, status: 'CONFIRMED', payment: null });
+    const view = await renderScreen(<BookingPayment />);
+    await screen.findByLabelText('Mã QR thanh toán');
+    await act(() => focusManager.setFocused(false));
+    await act(async () => { await jest.advanceTimersByTimeAsync(7000); });
+    expect(readCheckout).toHaveBeenCalledTimes(1);
+    await act(() => focusManager.setFocused(true));
+    expect(await screen.findByText('Đã xác nhận thanh toán')).toBeTruthy();
+    expect(screen.getByText('Về trang chủ')).toBeTruthy();
+    await act(async () => { await jest.advanceTimersByTimeAsync(7000); });
+    expect(readCheckout).toHaveBeenCalledTimes(2);
+    await view.unmount();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it('hides QR and verifies expiry with the backend at the payment deadline', async () => {
+  jest.useFakeTimers();
+  try {
+    const checkout = prepareCheckoutRoute();
+    const expiresAt = new Date(Date.now() + 1500).toISOString();
+    jest.mocked(readCheckout).mockResolvedValueOnce({
+      ...checkout, payment: { ...checkout.payment!, expiresAt },
+    }).mockResolvedValueOnce({ ...checkout, status: 'EXPIRED', payment: null });
+    const view = await renderScreen(<BookingPayment />);
+    await screen.findByLabelText('Mã QR thanh toán');
+    await act(async () => { await jest.advanceTimersByTimeAsync(1500); });
+    expect(screen.queryByLabelText('Mã QR thanh toán')).toBeNull();
+    expect(await screen.findByText('Đã hết hạn giữ chỗ')).toBeTruthy();
+    expect(readCheckout).toHaveBeenCalledTimes(2);
+    await view.unmount();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it('does not overlap checkout polls and aborts the in-flight request on unmount', async () => {
+  jest.useFakeTimers();
+  try {
+    const checkout = prepareCheckoutRoute();
+    jest.mocked(readCheckout).mockResolvedValueOnce(checkout)
+      .mockImplementationOnce(() => new Promise(() => {}));
+    const view = await renderScreen(<BookingPayment />);
+    await screen.findByLabelText('Mã QR thanh toán');
+    await act(async () => { await jest.advanceTimersByTimeAsync(10_000); });
+    expect(readCheckout).toHaveBeenCalledTimes(2);
+    const signal = jest.mocked(readCheckout).mock.calls[1][2];
+    expect(signal?.aborted).toBe(false);
+    await view.unmount();
+    expect(signal?.aborted).toBe(true);
+    await act(async () => { await jest.advanceTimersByTimeAsync(6000); });
+    expect(readCheckout).toHaveBeenCalledTimes(2);
+  } finally {
+    jest.useRealTimers();
   }
 });
