@@ -27,7 +27,7 @@ Luồng tham chiếu: **Trang chủ → Tìm sân → Chi tiết cơ sở → Ch
 - Trang chủ hiển thị tìm kiếm, lịch sắp tới, sân gần và ưu đãi.
 - Tìm sân có sắp xếp theo độ phù hợp, giá, đánh giá, khoảng cách và lựa chọn trong nhà/ngoài trời.
 - Chi tiết cơ sở gồm địa chỉ, ảnh, số sân, loại sân, giờ hoạt động, tiện ích, bảng giá, đánh giá và chia sẻ liên kết.
-- Lịch thể hiện ngày, các sân và khung còn trống/đang chọn/đã đặt. Các mốc trong mẫu cách nhau 30 phút, có ví dụ 90 phút; đơn vị khung và quy tắc chọn liên tiếp cần xác nhận trước khi chốt API/schema.
+- Mục 4.2 cho chọn và xem lại các khung 30 phút còn trống, liền nhau trên cùng sân và cùng ngày. Người dùng thấy giá theo giờ của sân; bước xem lại chưa tạo đơn hay giữ chỗ. Nút Chỉ đường ở chi tiết cơ sở mở Google Maps bên ngoài app.
 - Màn xác nhận thể hiện thông tin lịch, người đặt, số người, ưu đãi, tổng tiền và QR. Thiết kế có trạng thái giữ chỗ, chờ thanh toán và đã xác nhận; thời điểm tạo đơn, giữ lịch và xử lý hết hạn cần xác định.
 - Thanh toán QR thể hiện mã có thời hạn 10 phút và nội dung tự xác nhận sau khi giao dịch. Thiết kế cũng có QR nhận tiền tại sân; cần xác định hình thức này liên hệ thế nào với thanh toán tự động, nhà cung cấp, đối soát, thất bại và hoàn tiền trước khi thiết kế kỹ thuật.
 - Kết quả thành công có mã đặt sân; mẫu còn thể hiện mã QR cho lễ tân. Cần xác định mã này có phải tính năng check-in hay chỉ hiển thị thông tin đơn.
@@ -67,7 +67,7 @@ Thiết kế có thông tin cá nhân, ngôn ngữ, giao diện, thông báo đ�
 ## 9. Điểm cần quyết định trước khi triển khai hợp đồng
 
 1. Các phần Identity còn mở ngoài đăng ký Gmail/mật khẩu, OTP email, đăng nhập và quên mật khẩu đã xác nhận, như đổi địa chỉ Gmail hoặc hồ sơ cá nhân.
-2. Đơn vị khung giờ, thời lượng, tính giá và giá theo thời gian.
+2. Thời lượng tối thiểu/tối đa cho đơn thật, tính giá và giá theo thời gian. Mục 4.2 dùng khung hiển thị 30 phút để chọn và xem lại.
 3. Giữ chỗ: thời điểm bắt đầu/kết thúc, cạnh tranh lịch và hành vi hết hạn.
 4. Thanh toán QR: tự động/thủ công, đơn vị nhận tiền, tích hợp, đối soát và hoàn tiền.
 5. Trạng thái đơn có thể hủy, hủy sau khi trận kết thúc, đổi lịch và chính sách hoàn tiền.

@@ -13,6 +13,12 @@
 
 ## Đã triển khai
 
+### Chọn khung giờ
+
+`GET /api/v1/courts/{courtId}/availability?date=YYYY-MM-DD` là API công khai cho một sân con đang nhận đặt. Ngày tính theo `Asia/Ho_Chi_Minh`. Phản hồi `200` gồm `courtId`, `date` và `slots`; mỗi khung 30 phút có `startAt`, `endAt` (ISO 8601 UTC) và `available`. Khung đã bắt đầu hoặc giao với một lịch chưa hủy được đánh dấu không khả dụng theo khoảng `[startAt, endAt)`. Phản hồi dùng `Cache-Control: no-store` và không chứa dữ liệu người đặt.
+
+Trả `404 RESOURCE_NOT_FOUND` nếu sân không nhận đặt hoặc cơ sở chưa công khai; trả `422` nếu ngày không hợp lệ hay đã qua. Màn xem lại chỉ tóm tắt lựa chọn; thao tác này không tạo đơn hay giữ chỗ.
+
 ### Lịch đặt sân cá nhân
 
 **Đánh giá lượt chơi** dùng cùng Bearer token với lịch cá nhân.
