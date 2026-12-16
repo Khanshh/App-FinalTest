@@ -24,6 +24,26 @@ def customer_booking_detail(db: Session, customer_id: UUID, booking_id: UUID) ->
     return BookingDetail.model_validate(row)
 
 
+def cancel_customer_booking(
+    db: Session, customer_id: UUID, booking_id: UUID, now: datetime
+) -> BookingDetail:
+    booking = db.scalar(
+        select(Booking)
+        .where(Booking.id == booking_id, Booking.customer_id == customer_id)
+        .with_for_update()
+    )
+    if booking is None:
+        raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy lịch đặt.")
+    if booking.status == "CANCELLED":
+        raise ApiProblem(409, "BOOKING_ALREADY_CANCELLED", "Lịch đặt này đã được hủy trước đó.")
+    if booking.status != "CONFIRMED":
+        raise ApiProblem(409, "BOOKING_NOT_CANCELLABLE", "Chỉ có thể hủy lịch đã xác nhận.")
+    booking.status = "CANCELLED"
+    booking.cancelled_at = now
+    db.commit()
+    return customer_booking_detail(db, customer_id, booking_id)
+
+
 def list_customer_bookings(
     db: Session,
     customer_id: UUID,

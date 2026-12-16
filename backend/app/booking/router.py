@@ -5,7 +5,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 
 from app.booking.schemas import BookingDetail, BookingPage, BookingTab
-from app.booking.service import customer_booking_detail, list_customer_bookings
+from app.booking.service import (
+    cancel_customer_booking,
+    customer_booking_detail,
+    list_customer_bookings,
+)
 from app.core.problems import ApiProblem
 from app.identity.dependencies import CurrentUser, Database
 from app.identity.sessions import utc_now
@@ -16,6 +20,16 @@ router = APIRouter(prefix="/me/bookings", tags=["bookings"])
 @router.get("/{bookingId}", response_model=BookingDetail, summary="Xem chi tiết lịch đặt của tôi")
 def get_my_booking(bookingId: UUID, user: CurrentUser, db: Database) -> BookingDetail:
     return customer_booking_detail(db, user.id, bookingId)
+
+
+@router.post("/{bookingId}/cancel", response_model=BookingDetail, summary="Hủy lịch đặt của tôi")
+def cancel_my_booking(
+    bookingId: UUID,
+    user: CurrentUser,
+    db: Database,
+    now: Annotated[datetime, Depends(utc_now)],
+) -> BookingDetail:
+    return cancel_customer_booking(db, user.id, bookingId, now)
 
 
 @router.get("", response_model=BookingPage, summary="Xem lịch đặt sân của tôi")

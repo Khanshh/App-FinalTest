@@ -22,6 +22,9 @@ export const bookingsApi = {
   async detail(token: string, id: string, signal: AbortSignal) {
     return (await http.get<BookingDetail>('/me/bookings/' + encodeURIComponent(id), { headers: headers(token), signal })).data;
   },
+  async cancel(token: string, id: string) {
+    return (await http.post<BookingDetail>('/me/bookings/' + encodeURIComponent(id) + '/cancel', undefined, { headers: headers(token) })).data;
+  },
   async list(token: string, tab: Tab, pending: boolean, page: number, signal: AbortSignal) {
     return (await http.get<Page<Booking> & { pendingReviewCount: number }>('/me/bookings', {
       headers: headers(token), signal, params: { tab, page, reviewStatus: pending ? 'pending' : undefined },
