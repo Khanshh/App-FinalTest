@@ -45,6 +45,20 @@ Các biến shell cùng tên ưu tiên hơn `.env` trong cả Compose và Pydant
 
 ## 2. Chạy PostgreSQL và backend
 
+### Chạy chung với Expo Go trên Android Emulator từ WSL
+
+Mở máy ảo Android, kiểm tra `adb devices` đã nhận máy và cài dependencies bằng `npm ci` trong `mobile/` nếu chưa cài. Từ thư mục gốc, chạy:
+
+```bash
+bash backend/scripts/dev_android.sh --migrate
+```
+
+Dùng `--migrate` khi DB local chưa lên revision hiện tại. Những lần sau có thể dùng `bash backend/scripts/dev_android.sh`. Script bật PostgreSQL trên Docker engine hiện tại, kiểm tra Alembic, chạy backend ở `8080`, rồi mở Expo Go qua Metro ở `8081`. URL API cho lần chạy này được đặt thành `http://10.0.2.2:8080/api/v1`. Script báo số cơ sở công khai để phân biệt DB trống với lỗi kết nối và ẩn nút nổi Expo Go để không che thao tác trên app.
+
+Nếu đã tự mở Uvicorn hoặc Metro, dừng chúng trước khi chạy script. `Ctrl+C` dừng Metro và backend do script mở; PostgreSQL tiếp tục chạy để lần sau dùng lại. Giữ cùng một Docker engine giữa các lần chạy để dùng đúng volume dữ liệu.
+
+### Chạy từng dịch vụ
+
 Từ thư mục gốc:
 
 ```sh
