@@ -18,6 +18,7 @@ import {
 import { BottomNav } from '@/components/BottomNav';
 import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
+import { useOptionalOwner } from '@/features/owner/OwnerProvider';
 import { fontFamily, spacing } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
 import type { AccountRoleView } from '../types';
@@ -71,11 +72,17 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
   const { session, signOut } = useSession();
   const { profile, stats, roleView, setRoleView, t } = useAccount();
   const statDivider = { borderEndWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.outlineVariant };
+  const ownerCtx = useOptionalOwner();
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [notice, setNotice] = useState('');
 
   const activeRole: AccountRoleView = forcedRole ?? roleView;
   const isOwnerView = activeRole === 'OWNER';
+  const latestApp = ownerCtx?.latestApplication ?? null;
+  const primaryVenue = ownerCtx?.venues?.[0];
+  const dynamicVenueSummary = primaryVenue
+    ? `${primaryVenue.name} · ${primaryVenue.activeCourtCount} sân đang hoạt động`
+    : stats.ownerVenueSummary;
 
   async function confirmLogout() {
     setLogoutOpen(false);
@@ -210,10 +217,14 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
         mode="contained"
         style={[styles.highlightCard, { backgroundColor: theme.colors.primaryContainer }]}
         onPress={() => {
-          if (isOwnerView) {
-            router.push('/account/owner');
+          if (!session) {
+            router.push({ pathname: '/', params: { screen: 'login' } });
+          } else if (isOwnerView) {
+            router.push('/owner/venues');
+          } else if (latestApp && latestApp.status === 'PENDING') {
+            router.push('/owner/application-status');
           } else {
-            setNotice(t('account.registerOwnerTitle'));
+            router.push('/owner/apply');
           }
         }}
       >
@@ -225,10 +236,18 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
           />
           <View style={styles.menuTextGroup}>
             <Text variant="titleSmall" style={[styles.bold, { color: theme.colors.onPrimaryContainer }]}>
-              {isOwnerView ? t('account.manageVenueTitle') : t('account.registerOwnerTitle')}
+              {isOwnerView
+                ? t('account.manageVenueTitle')
+                : latestApp && latestApp.status === 'PENDING'
+                  ? 'Hồ sơ chủ sân đang chờ duyệt'
+                  : t('account.registerOwnerTitle')}
             </Text>
             <Text variant="bodySmall" style={{ color: theme.colors.onPrimaryContainer }}>
-              {isOwnerView ? stats.ownerVenueSummary : t('account.registerOwnerSub')}
+              {isOwnerView
+                ? dynamicVenueSummary
+                : latestApp && latestApp.status === 'PENDING'
+                  ? `${latestApp.venueName} · #${latestApp.applicationCode}`
+                  : t('account.registerOwnerSub')}
             </Text>
           </View>
           <Icon source="chevron-right" size={20} color={theme.colors.onPrimaryContainer} />
@@ -266,6 +285,16 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
         mode="outlined"
         style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
       >
+        {isOwnerView ? (
+          <>
+            <MenuRow
+              icon="bell-outline"
+              title="Thông báo"
+              onPress={() => router.push('/notifications')}
+            />
+            <Divider />
+          </>
+        ) : null}
         <MenuRow
           icon="cog-outline"
           title={t('account.appSettings')}

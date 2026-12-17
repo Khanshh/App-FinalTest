@@ -29,6 +29,10 @@ jest.mock('react-native-paper-dates', () => {
 
 jest.mock('./api', () => ({ renewSession: jest.fn(), revokeSession: jest.fn() }));
 jest.mock('@/features/account/api', () => ({ updateAccountProfile: jest.fn() }));
+jest.mock('@/features/owner/api', () => ({
+  fetchMyOwnerApplications: jest.fn().mockResolvedValue([]),
+  fetchOwnerVenues: jest.fn().mockResolvedValue({ venues: [] }),
+}));
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 
 const login: LoginSession = {

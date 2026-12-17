@@ -93,7 +93,7 @@ export async function fetchOwnerPromotions(
   activeCount: number;
   totalDiscountVnd: string;
 }> {
-  const { data } = await http.get('/api/v1/owner/promotions', {
+  const { data } = await http.get('/owner/promotions', {
     params: status ? { status } : undefined,
     headers: authHeader(accessToken),
   });
@@ -104,7 +104,7 @@ export async function createOwnerPromotion(
   accessToken: string,
   payload: Omit<OwnerPromotion, 'id' | 'usedCount' | 'updatedAt'>,
 ): Promise<OwnerPromotion> {
-  const { data } = await http.post<OwnerPromotion>('/api/v1/owner/promotions', payload, {
+  const { data } = await http.post<OwnerPromotion>('/owner/promotions', payload, {
     headers: authHeader(accessToken),
   });
   return data;
@@ -115,7 +115,7 @@ export async function updateOwnerPromotion(
   id: string,
   payload: Partial<Omit<OwnerPromotion, 'id' | 'usedCount' | 'updatedAt'>>,
 ): Promise<OwnerPromotion> {
-  const { data } = await http.patch<OwnerPromotion>(`/api/v1/owner/promotions/${id}`, payload, {
+  const { data } = await http.patch<OwnerPromotion>(`/owner/promotions/${id}`, payload, {
     headers: authHeader(accessToken),
   });
   return data;
@@ -130,7 +130,7 @@ export async function submitSupportTicket(
   },
   accessToken?: string,
 ): Promise<SupportTicket> {
-  const { data } = await http.post<SupportTicket>('/api/v1/support/tickets', payload, {
+  const { data } = await http.post<SupportTicket>('/support/tickets', payload, {
     headers: authHeader(accessToken),
   });
   return data;

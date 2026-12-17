@@ -90,8 +90,8 @@ def _calculate_quote(body: QuoteRequest, court: Court, venue: Venue, now: dateti
     return _quote(court, venue, start, end, court.hourly_price_vnd, total)
 
 
-def occupied_bookings(court_id: UUID, start: datetime, end: datetime, now: datetime):
-    return select(Booking.start_at, Booking.end_at).where(
+def occupying_period(court_id: UUID, start: datetime, end: datetime, now: datetime):
+    return (
         Booking.court_id == court_id,
         Booking.start_at < end,
         Booking.end_at > start,
@@ -99,6 +99,12 @@ def occupied_bookings(court_id: UUID, start: datetime, end: datetime, now: datet
             Booking.status.in_(("CONFIRMED", "PENDING_PAYMENT")),
             (Booking.status == "HELD") & (Booking.hold_expires_at > now),
         ),
+    )
+
+
+def occupied_bookings(court_id: UUID, start: datetime, end: datetime, now: datetime):
+    return select(Booking.start_at, Booking.end_at).where(
+        *occupying_period(court_id, start, end, now)
     )
 
 

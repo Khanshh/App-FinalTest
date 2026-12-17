@@ -1,3 +1,4 @@
+import unicodedata
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -115,29 +116,38 @@ def _parse_amenities(raw: str | None) -> list[str]:
     return [part.strip() for part in raw.split(",") if part.strip()]
 
 
+def _normalize_vi(value: str) -> str:
+    decomposed = unicodedata.normalize("NFD", value.strip().lower().replace("đ", "d"))
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+
+
 def _relevance_score(venue: Venue, court_names: list[str], query: str) -> int:
     if not query:
         return 0
     score = 0
-    name_l = venue.name.lower()
-    addr_l = (venue.address or "").lower()
-    if name_l == query:
+    q_norm = _normalize_vi(query)
+    name_l = _normalize_vi(venue.name)
+    addr_l = _normalize_vi(venue.address or "")
+    if name_l == q_norm:
         score += 100
-    elif name_l.startswith(query):
+    elif name_l.startswith(q_norm):
         score += 70
-    elif query in name_l:
+    elif q_norm in name_l:
         score += 50
-    if any(query in cname.lower() for cname in court_names):
+    if any(q_norm in _normalize_vi(cname) for cname in court_names):
         score += 40
-    if query in addr_l:
+    if q_norm in addr_l:
         score += 30
     return score
 
 
 def _build_summary(venue: Venue, courts: list[Court], query: str) -> PublicVenueSummaryDto:
     prices = [court.hourly_price_vnd for court in courts]
+    q_norm = _normalize_vi(query) if query else ""
     matched_courts = (
-        [court.name for court in courts if query and query in court.name.lower()] if query else []
+        [court.name for court in courts if q_norm and q_norm in _normalize_vi(court.name)]
+        if q_norm
+        else []
     )
     return PublicVenueSummaryDto(
         id=venue.id,
@@ -188,10 +198,11 @@ def search_public_venues(db: Session, params: VenueSearchParams) -> VenueSearchP
 
         court_names = [court.name for court in courts]
         if query:
+            q_norm = _normalize_vi(query)
             matches_text = (
-                query in venue.name.lower()
-                or query in (venue.address or "").lower()
-                or any(query in cname.lower() for cname in court_names)
+                q_norm in _normalize_vi(venue.name)
+                or q_norm in _normalize_vi(venue.address or "")
+                or any(q_norm in _normalize_vi(cname) for cname in court_names)
             )
             if not matches_text:
                 continue

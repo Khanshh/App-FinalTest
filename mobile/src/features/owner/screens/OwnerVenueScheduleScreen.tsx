@@ -1,0 +1,437 @@
+import { useQuery } from '@tanstack/react-query';
+import { useCallback, useMemo, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { ActivityIndicator, Icon, Text, useTheme } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useSession } from '@/features/auth/SessionProvider';
+import { useOwner } from '../OwnerProvider';
+import type { OwnerScheduleSlot } from '../types';
+
+const WEEKDAY_LABELS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+
+function buildNextSevenDays(): { iso: string; weekday: string; day: string }[] {
+  const today = new Date();
+  return Array.from({ length: 7 }, (_, offset) => {
+    const d = new Date(today);
+    d.setDate(today.getDate() + offset);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return {
+      iso: `${yyyy}-${mm}-${dd}`,
+      weekday: WEEKDAY_LABELS[d.getDay()],
+      day: String(d.getDate()),
+    };
+  });
+}
+
+function formatK(vndStr: string): string {
+  const num = Number(vndStr.replace(/[^\d]/g, ''));
+  if (!num) return '0k';
+  if (num >= 1_000_000) {
+    return `${(num / 1_000_000).toFixed(1).replace('.', ',')}tr`;
+  }
+  return `${Math.round(num / 1000)}k`;
+}
+
+export function OwnerVenueScheduleScreen() {
+  const router = useRouter();
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const { session } = useSession();
+  const { venues, selectedVenueId, setSelectedVenueId, getVenueSchedule } = useOwner();
+
+  const days = useMemo(() => buildNextSevenDays(), []);
+  const [selectedDate, setSelectedDate] = useState(days[0].iso);
+  const [selectedCourtId, setSelectedCourtId] = useState<string | undefined>(undefined);
+  const [selectedSlotTime, setSelectedSlotTime] = useState<string | null>('18:00');
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+
+  const activeVenueId = selectedVenueId || venues[0]?.id;
+  const { data: schedule, isFetching: loading, isError, refetch } = useQuery({
+    queryKey: ['owner-venue-schedule', session?.userId, activeVenueId, selectedDate, selectedCourtId],
+    enabled: Boolean(activeVenueId),
+    queryFn: () => getVenueSchedule(activeVenueId!, selectedDate, selectedCourtId),
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      if (activeVenueId) void refetch({ cancelRefetch: false });
+    }, [activeVenueId, refetch]),
+  );
+
+  function handleSelectVenue(venueId: string) {
+    setSwitcherOpen(false);
+    if (venueId !== selectedVenueId) {
+      setSelectedVenueId(venueId);
+      setSelectedCourtId(undefined);
+    }
+  }
+
+  function handleSlotPress(slot: OwnerScheduleSlot) {
+    setSelectedSlotTime(slot.time);
+    if (slot.status === 'BOOKED' && slot.bookingId) {
+      router.push({
+        pathname: '/owner/bookings/[id]',
+        params: { id: slot.bookingId },
+      });
+    }
+  }
+
+  const currentVenue =
+    schedule?.venue ?? venues.find((v) => v.id === activeVenueId) ?? venues[0];
+
+  return (
+    <View style={[styles.root, { backgroundColor: theme.colors.surface }]}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) + 8 }]}>
+        <Pressable
+          onPress={() => router.back()}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Quay lại"
+        >
+          <Icon source="arrow-left" size={20} color="#111827" />
+        </Pressable>
+
+        <Pressable
+          onPress={() => setSwitcherOpen(true)}
+          style={styles.venueTrigger}
+          accessibilityRole="button"
+          accessibilityLabel="Chuyển cơ sở"
+        >
+          <View style={styles.venueTitleRow}>
+            <Text style={styles.venueTitle} numberOfLines={1}>
+              {currentVenue?.name ?? 'Cơ sở của tôi'}
+            </Text>
+            <Icon source="chevron-down" size={18} color="#111827" />
+          </View>
+          <Text style={styles.venueSubtitle} numberOfLines={1}>
+            {currentVenue
+              ? `${currentVenue.courtCount} sân · ${currentVenue.district} · ${
+                  currentVenue.isActive ? 'Đang hoạt động' : 'Tạm ngưng'
+                }`
+              : ''}
+          </Text>
+        </Pressable>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {isError ? <Text accessibilityRole="alert">Không tải được lịch cơ sở.</Text> : null}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.dateStrip}
+        >
+          {days.map((item) => {
+            const active = item.iso === selectedDate;
+            return (
+              <Pressable
+                key={item.iso}
+                onPress={() => setSelectedDate(item.iso)}
+                style={[styles.datePill, active && styles.datePillActive]}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.dateWeekday, active && styles.dateTextActive]}>
+                  {item.weekday}
+                </Text>
+                <Text style={[styles.dateDay, active && styles.dateTextActive]}>{item.day}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        <View style={styles.kpiCard}>
+          <View style={styles.kpiCol}>
+            <Text style={styles.kpiValue}>{schedule?.stats.bookingsCount ?? 0}</Text>
+            <Text style={styles.kpiLabel}>Lượt đặt</Text>
+          </View>
+          <View style={styles.kpiDivider} />
+          <View style={styles.kpiCol}>
+            <Text style={styles.kpiValue}>
+              {formatK(schedule?.stats.averageRevenueVnd ?? '0')}
+            </Text>
+            <Text style={styles.kpiLabel}>Trung bình</Text>
+          </View>
+          <View style={styles.kpiDivider} />
+          <View style={styles.kpiCol}>
+            <Text style={styles.kpiValue}>{schedule?.stats.occupancyPercent ?? 0}%</Text>
+            <Text style={styles.kpiLabel}>Lấp đầy</Text>
+          </View>
+        </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.courtTabs}
+        >
+          {(schedule?.courts ?? []).map((court) => {
+            const active = court.id === (schedule?.selectedCourtId ?? selectedCourtId);
+            return (
+              <Pressable
+                key={court.id}
+                onPress={() => setSelectedCourtId(court.id)}
+                style={[styles.courtTab, active && styles.courtTabActive]}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.courtTabText, active && styles.courtTabTextActive]}>
+                  {court.name}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        <View style={styles.legendRow}>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: '#E5E7EB' }]} />
+            <Text style={styles.legendText}>Còn trống</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: '#176B50' }]} />
+            <Text style={styles.legendText}>Đã đặt</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: '#111827' }]} />
+            <Text style={styles.legendText}>Đang chọn</Text>
+          </View>
+        </View>
+
+        {loading && !schedule ? (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator color="#176B50" />
+          </View>
+        ) : (
+          <View style={styles.slotGrid}>
+            {(schedule?.slots ?? []).map((slot) => {
+              const isBooked = slot.status === 'BOOKED';
+              const isSelected = selectedSlotTime === slot.time && isBooked;
+              return (
+                <Pressable
+                  key={slot.time}
+                  onPress={() => handleSlotPress(slot)}
+                  style={[
+                    styles.slotTile,
+                    isBooked && styles.slotTileBooked,
+                    isSelected && styles.slotTileSelected,
+                  ]}
+                  accessibilityRole="button"
+                >
+                  <Text
+                    style={[
+                      styles.slotTime,
+                      (isBooked || isSelected) && styles.slotTimeLight,
+                    ]}
+                  >
+                    {slot.time}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.slotMeta,
+                      (isBooked || isSelected) && styles.slotMetaLight,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {isBooked ? slot.customerShortName || 'Đã đặt' : formatK(slot.priceVnd)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </ScrollView>
+
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+        <Pressable
+          onPress={() =>
+            router.push({
+              pathname: '/owner/courts/new',
+              params: { venueId: activeVenueId },
+            })
+          }
+          style={({ pressed }) => [styles.addCourtBtn, pressed && { opacity: 0.9 }]}
+          accessibilityRole="button"
+        >
+          <Text style={styles.addCourtBtnText}>Thêm sân mới</Text>
+          <Icon source="plus" size={18} color="#FFFFFF" />
+        </Pressable>
+      </View>
+
+      <Modal
+        visible={switcherOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSwitcherOpen(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setSwitcherOpen(false)}>
+          <Pressable style={[styles.switcherCard, { marginTop: Math.max(insets.top, 24) + 56 }]}>
+            {venues.map((venue) => {
+              const active = venue.id === activeVenueId;
+              return (
+                <Pressable
+                  key={venue.id}
+                  onPress={() => handleSelectVenue(venue.id)}
+                  style={[styles.switcherRow, active && styles.switcherRowActive]}
+                >
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={styles.switcherVenueName}>{venue.name}</Text>
+                    <Text style={styles.switcherVenueSub}>
+                      {venue.courtCount} sân · {venue.district}
+                    </Text>
+                  </View>
+                  {active ? <Icon source="check" size={18} color="#176B50" /> : null}
+                </Pressable>
+              );
+            })}
+            <View style={styles.switcherDivider} />
+            <Pressable
+              onPress={() => {
+                setSwitcherOpen(false);
+                router.push({ pathname: '/owner/apply', params: { mode: 'additional' } });
+              }}
+              style={styles.switcherAddRow}
+              accessibilityRole="button"
+            >
+              <Icon source="plus" size={18} color="#176B50" />
+              <Text style={styles.switcherAddText}>Đăng ký thêm cơ sở</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+  },
+  backButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  venueTrigger: { flex: 1 },
+  venueTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  venueTitle: { fontSize: 17, fontWeight: '700', color: '#111827' },
+  venueSubtitle: { fontSize: 12, color: '#6B7280', marginTop: 1 },
+  content: { paddingHorizontal: 20, paddingBottom: 24, gap: 14 },
+  dateStrip: { gap: 8, paddingVertical: 2 },
+  datePill: {
+    width: 48,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    gap: 2,
+  },
+  datePillActive: { backgroundColor: '#111827' },
+  dateWeekday: { fontSize: 11, fontWeight: '500', color: '#6B7280' },
+  dateDay: { fontSize: 15, fontWeight: '700', color: '#111827' },
+  dateTextActive: { color: '#FFFFFF' },
+  kpiCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F3F4F6',
+    borderRadius: 16,
+    paddingVertical: 14,
+  },
+  kpiCol: { flex: 1, alignItems: 'center', gap: 2 },
+  kpiDivider: { width: 1, height: 28, backgroundColor: '#E5E7EB' },
+  kpiValue: { fontSize: 18, fontWeight: '700', color: '#111827' },
+  kpiLabel: { fontSize: 11, color: '#6B7280' },
+  courtTabs: { gap: 8 },
+  courtTab: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#F3F4F6',
+  },
+  courtTabActive: { backgroundColor: '#176B50' },
+  courtTabText: { fontSize: 13, fontWeight: '600', color: '#4B5563' },
+  courtTabTextActive: { color: '#FFFFFF' },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
+  legendText: { fontSize: 12, color: '#6B7280' },
+  loadingWrap: { paddingVertical: 40, alignItems: 'center' },
+  slotGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  slotTile: {
+    width: '31%',
+    borderRadius: 14,
+    backgroundColor: '#F3F4F6',
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    gap: 3,
+  },
+  slotTileBooked: { backgroundColor: '#176B50' },
+  slotTileSelected: { backgroundColor: '#111827' },
+  slotTime: { fontSize: 14, fontWeight: '700', color: '#111827' },
+  slotTimeLight: { color: '#FFFFFF' },
+  slotMeta: { fontSize: 11, color: '#6B7280', fontWeight: '500' },
+  slotMetaLight: { color: '#D1FAE5' },
+  footer: {
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    backgroundColor: '#FFFFFF',
+  },
+  addCourtBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#176B50',
+    borderRadius: 14,
+    paddingVertical: 15,
+  },
+  addCourtBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(17, 24, 39, 0.25)',
+    paddingHorizontal: 20,
+  },
+  switcherCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 8,
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    elevation: 6,
+  },
+  switcherRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  switcherRowActive: { backgroundColor: '#F3F4F6' },
+  switcherVenueName: { fontSize: 15, fontWeight: '700', color: '#111827' },
+  switcherVenueSub: { fontSize: 12, color: '#6B7280' },
+  switcherDivider: { height: 1, backgroundColor: '#F3F4F6', marginVertical: 4 },
+  switcherAddRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  switcherAddText: { fontSize: 14, fontWeight: '600', color: '#176B50' },
+});

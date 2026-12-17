@@ -8,14 +8,16 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, delete, func, select
 from sqlalchemy.orm import Session
 
+from app.account.service import ResourceNotFoundError
 from app.booking import sepay, service
 from app.booking.checkout import VIETNAM_TIME, get_checkout, hold
 from app.booking.models import Booking, BookingSlot, PaymentAttempt, PaymentEvent
+from app.booking.owner_service import get_owner_booking_detail, get_owner_venue_schedule
 from app.booking.schemas import HoldRequest, SepayTransfer
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.problems import ApiProblem
-from app.identity.models import User
+from app.identity.models import User, UserRole
 from app.main import create_app
 from app.venue.models import Court, Venue
 
@@ -50,6 +52,7 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
     with Session(engine) as db, db.begin():
         db.add_all([User(id=uid, email=f"{uid}@gmail.com") for uid in (first, second)])
         db.flush()
+        db.add_all([UserRole(user_id=uid, role_code="OWNER") for uid in (first, second)])
         db.add(
             Venue(
                 id=venue_id,
@@ -177,6 +180,17 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
             db.expire_all()
             paid = get_checkout(db, checkout.id, winner)
             assert paid.status == "CONFIRMED" and paid.payment is None
+            owner = db.get(User, first)
+            owner_booking = get_owner_booking_detail(db, owner, checkout.id)
+            assert owner_booking.paymentStatus == "PAID"
+            assert owner_booking.totalPriceVnd == "240000"
+            owner_schedule = get_owner_venue_schedule(
+                db, owner, venue_id, starts.date().isoformat(), court_id
+            )
+            owner_slot = next(slot for slot in owner_schedule.slots if slot.time == "09:00")
+            assert owner_slot.status == "BOOKED" and owner_slot.bookingId == checkout.id
+            with pytest.raises(ResourceNotFoundError):
+                get_owner_booking_detail(db, db.get(User, second), checkout.id)
             history = service.list_customer_bookings(
                 db,
                 winner,
@@ -262,5 +276,6 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
             db.execute(delete(Booking).where(Booking.customer_id.in_([first, second])))
             db.execute(delete(Court).where(Court.id == court_id))
             db.execute(delete(Venue).where(Venue.id == venue_id))
+            db.execute(delete(UserRole).where(UserRole.user_id.in_([first, second])))
             db.execute(delete(User).where(User.id.in_([first, second])))
         engine.dispose()

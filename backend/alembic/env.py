@@ -11,6 +11,7 @@ from app.core.database import Base
 from app.identity import models  # noqa: F401 — register model metadata
 from app.media import models as media_models  # noqa: F401
 from app.notifications import models as notification_models  # noqa: F401
+from app.ownerapplication import models as owner_application_models  # noqa: F401
 from app.reviews import models as review_models  # noqa: F401
 from app.venue import models as venue_models  # noqa: F401
 

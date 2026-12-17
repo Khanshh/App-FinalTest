@@ -80,6 +80,10 @@ class Court(Base):
     __table_args__ = (
         CheckConstraint("length(btrim(name)) > 0", name="ck_courts_name"),
         CheckConstraint("hourly_price_vnd > 0", name="ck_courts_price"),
+        CheckConstraint(
+            "opening_hour >= 0 AND opening_hour < closing_hour AND closing_hour <= 24",
+            name="ck_courts_operating_hours",
+        ),
         Index("ix_courts_venue_active", "venue_id", "is_active"),
     )
 
@@ -88,8 +92,20 @@ class Court(Base):
         PGUUID(as_uuid=True), ForeignKey("venues.id", ondelete="RESTRICT"), nullable=False
     )
     name: Mapped[str] = mapped_column(String(100), nullable=False)
+    court_category: Mapped[str] = mapped_column(
+        String(32), server_default=text("'STANDARD'"), default="STANDARD", nullable=False
+    )
     description: Mapped[str | None] = mapped_column(Text)
     hourly_price_vnd: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    opening_hour: Mapped[int] = mapped_column(
+        SmallInteger, server_default=text("6"), default=6, nullable=False
+    )
+    closing_hour: Mapped[int] = mapped_column(
+        SmallInteger, server_default=text("22"), default=22, nullable=False
+    )
+    image_urls: Mapped[str] = mapped_column(
+        Text, server_default=text("'[]'"), default="[]", nullable=False
+    )
     is_active: Mapped[bool] = mapped_column(
         Boolean, server_default=text("true"), default=True, nullable=False
     )
