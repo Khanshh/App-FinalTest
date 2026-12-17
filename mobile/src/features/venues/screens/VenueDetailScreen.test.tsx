@@ -14,7 +14,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'test-venue' }),
 }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: () => ({ session: null }) }));
-jest.mock('../api', () => ({ fetchVenueDetail: jest.fn() }));
+jest.mock('../api', () => ({ ...jest.requireActual('../api'), fetchVenueDetail: jest.fn() }));
 
 afterEach(() => {
   jest.restoreAllMocks();

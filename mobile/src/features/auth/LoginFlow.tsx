@@ -40,21 +40,43 @@ function useCountdown() {
   };
 }
 
+interface BookingReturn {
+  bookingCourtId?: string;
+  bookingStartsAt?: string;
+  bookingEndsAt?: string;
+  bookingPlayerCount?: string;
+}
+
 export default function LoginFlow() {
-  const { screen } = useLocalSearchParams<{ screen?: string }>();
+  const { screen, bookingCourtId, bookingStartsAt, bookingEndsAt, bookingPlayerCount } = useLocalSearchParams<{
+    screen?: string;
+    bookingCourtId?: string;
+    bookingStartsAt?: string;
+    bookingEndsAt?: string;
+    bookingPlayerCount?: string;
+  }>();
   const { session } = useSession();
-  if (session) return <Redirect href="/home" />;
-  if (screen === 'login') return <LoginScreen />;
-  if (screen === 'register') return <RegisterScreen />;
-  if (screen === 'forgot') return <ForgotPasswordScreen />;
+  const booking = { bookingCourtId, bookingStartsAt, bookingEndsAt, bookingPlayerCount };
+  if (session) {
+    if (bookingCourtId && bookingStartsAt && bookingEndsAt) {
+      return <Redirect href={{ pathname: '/booking/confirm', params: {
+        courtId: bookingCourtId, startsAt: bookingStartsAt, endsAt: bookingEndsAt,
+        playerCount: bookingPlayerCount,
+      } }} />;
+    }
+    return <Redirect href="/home" />;
+  }
+  if (screen === 'login') return <LoginScreen booking={booking} />;
+  if (screen === 'register') return <RegisterScreen booking={booking} />;
+  if (screen === 'forgot') return <ForgotPasswordScreen booking={booking} />;
   if (screen === 'guest') {
     return <HomeScreen onGuestLogin={() => go('login')} />;
   }
   return <Welcome onLogin={() => go('login')} onRegister={() => go('register')} onGuest={() => go('guest')} />;
 }
 
-function go(screen: 'login' | 'register' | 'forgot' | 'guest') {
-  router.replace({ pathname: '/', params: { screen } });
+function go(screen: 'login' | 'register' | 'forgot' | 'guest', booking?: BookingReturn) {
+  router.replace({ pathname: '/', params: { screen, ...booking } });
 }
 
 function ErrorMessage({ value }: { value: string }) {
@@ -62,7 +84,7 @@ function ErrorMessage({ value }: { value: string }) {
   return value ? <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{value}</Text> : null;
 }
 
-function LoginScreen() {
+function LoginScreen({ booking }: { booking: BookingReturn }) {
   const { colors } = useTheme();
   const { signIn } = useSession();
   const [email, setEmail] = useState('');
@@ -89,14 +111,14 @@ function LoginScreen() {
     <ErrorMessage value={error} />
     <PrimaryButton disabled={busy} loading={busy} onPress={submit}>Đăng nhập</PrimaryButton>
     <View style={styles.recovery}>
-      <Button compact onPress={() => go('forgot')}>Quên mật khẩu?</Button>
+      <Button compact onPress={() => go('forgot', booking)}>Quên mật khẩu?</Button>
       <Text style={[styles.hint, { color: colors.onSurfaceVariant }]}>Tài khoản OTP cũ cũng đặt mật khẩu tại đây.</Text>
     </View>
-    <Button mode="outlined" onPress={() => go('register')}>Tạo tài khoản mới</Button>
+    <Button mode="outlined" onPress={() => go('register', booking)}>Tạo tài khoản mới</Button>
   </AuthPage>;
 }
 
-function RegisterScreen() {
+function RegisterScreen({ booking }: { booking: BookingReturn }) {
   const { colors } = useTheme();
   const { signIn } = useSession();
   const [email, setEmail] = useState('');
@@ -153,7 +175,7 @@ function RegisterScreen() {
     } finally { setBusy(false); }
   }
 
-  return <AuthPage key={step} onBack={() => step === 'otp' ? resetToDetails() : go('login')}
+  return <AuthPage key={step} onBack={() => step === 'otp' ? resetToDetails() : go('login', booking)}
     backLabel={step === 'otp' ? 'Quay lại nhập Gmail' : undefined}
     progress={step === 'details' ? [1, 3] : [2, 3]} title={step === 'details' ? 'Đăng ký' : 'Xác minh Gmail'}
     subtitle={step === 'details' ? 'Dùng Gmail và mật khẩu có ít nhất 8 ký tự.' : `Nhập mã 6 số đã gửi đến ${email}.`}>
@@ -164,7 +186,7 @@ function RegisterScreen() {
       <PrimaryButton disabled={busy} loading={busy} onPress={send}>Gửi mã OTP</PrimaryButton>
       <TouchableRipple accessibilityRole="button" accessibilityLabel="Đặt mật khẩu cho tài khoản cũ"
         accessibilityHint="Dành cho bạn từng đăng nhập bằng mã OTP."
-        onPress={() => go('forgot')} style={[styles.legacyCard, { backgroundColor: colors.surface, borderColor: colors.outlineVariant }]}>
+        onPress={() => go('forgot', booking)} style={[styles.legacyCard, { backgroundColor: colors.surface, borderColor: colors.outlineVariant }]}>
         <View style={styles.legacyRow}>
           <View style={[styles.keyTile, { backgroundColor: colors.primaryContainer }]}>
             <Icon source="key-outline" size={21} color={colors.primary} />
@@ -190,7 +212,7 @@ function RegisterScreen() {
   </AuthPage>;
 }
 
-function ForgotPasswordScreen() {
+function ForgotPasswordScreen({ booking }: { booking: BookingReturn }) {
   const [email, setEmail] = useState('');
   const [digits, setDigits] = useState(emptyCode);
   const otp = digits.join('');
@@ -248,14 +270,14 @@ function ForgotPasswordScreen() {
     setBusy(true); setError('');
     try {
       await completePasswordReset(resetToken, newPassword);
-      setResetToken(''); setNewPassword(''); go('login');
+      setResetToken(''); setNewPassword(''); go('login', booking);
     } catch (err) {
       if (err instanceof ApiError && err.problem?.code === 'RESET_INVALID') setResetExpired(true);
       setError(errorText(err));
     } finally { setBusy(false); }
   }
 
-  return <AuthPage key={step} onBack={() => step === 'email' ? go('login') : resetToEmail()}
+  return <AuthPage key={step} onBack={() => step === 'email' ? go('login', booking) : resetToEmail()}
     backLabel={step === 'email' ? undefined : 'Quay lại nhập Gmail'}
     progress={[{ email: 1, otp: 2, password: 3 }[step], 3]}
     title={{ email: 'Quên mật khẩu', otp: 'Nhập mã xác minh', password: 'Đặt mật khẩu mới' }[step]} subtitle={step === 'email'

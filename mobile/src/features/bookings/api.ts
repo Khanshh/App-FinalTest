@@ -14,7 +14,7 @@ export type AvailabilitySlot = { startAt: string; endAt: string; available: bool
 type CourtAvailability = { courtId: string; date: string; slots: AvailabilitySlot[] };
 export type Review = { rating: number; comment: string | null; tags: Tag[]; media: MediaUpload[]; isAnonymous: boolean };
 type BookingDetail = Pick<Booking, 'venueName' | 'courtName' | 'startAt' | 'endAt' | 'status'> & {
-  bookingCode: string; address: string | null; contactPhone: string | null;
+  bookingCode: string; address: string | null; contactPhone: string | null; canCancel?: boolean;
 };
 type Input = { rating: number; comment: string; tagIds: string[]; mediaIds: string[]; isAnonymous: boolean };
 const headers = (token: string) => ({ Authorization: 'Bearer ' + token });
@@ -55,3 +55,57 @@ export const bookingsApi = {
     return (await http.post<MediaUpload>('/media', data, { headers: headers(token), timeout: 120000 })).data;
   },
 };
+
+export interface BookingSelection {
+  courtId: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface BookingQuote extends BookingSelection {
+  venue: { id: string; name: string; address: string | null };
+  court: { id: string; name: string; description: string | null };
+  durationMinutes: number;
+  hourlyPriceVnd: string;
+  totalVnd: string;
+}
+
+export interface Checkout {
+  id: string;
+  bookingCode: string;
+  status: 'HELD' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED';
+  quote: BookingQuote;
+  playerCount: number;
+  holdExpiresAt: string;
+  confirmedAt: string | null;
+  serverTime: string;
+  payment: {
+    reference: string;
+    amountVnd: string;
+    bankName: string;
+    recipientName: string;
+    accountNumber: string;
+    qrImageUrl: string;
+    expiresAt: string;
+  } | null;
+}
+
+export async function getBookingQuote(selection: BookingSelection, signal?: AbortSignal) {
+  return (await http.post<BookingQuote>('/bookings/quote', selection, { signal })).data;
+}
+
+export async function holdBooking(
+  selection: BookingSelection, playerCount: number, expectedTotalVnd: string, key: string, token: string,
+) {
+  const { data } = await http.post<Checkout>(
+    '/bookings', { ...selection, playerCount, expectedTotalVnd },
+    { headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': key } },
+  );
+  return data;
+}
+
+export async function readCheckout(id: string, token: string, signal?: AbortSignal) {
+  return (await http.get<Checkout>(`/bookings/${id}`, {
+    headers: { Authorization: `Bearer ${token}` }, signal,
+  })).data;
+}

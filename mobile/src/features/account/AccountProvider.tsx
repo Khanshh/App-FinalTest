@@ -4,12 +4,14 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type PropsWithChildren,
 } from 'react';
 import { AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
 
 import { useSession } from '@/features/auth/SessionProvider';
+import { ApiError } from '@/lib/http';
 import type { ThemeMode } from '@/theme/theme';
 import {
   createOwnerPromotion,
@@ -39,7 +41,6 @@ import type {
 import { usePreferences } from './PreferencesProvider';
 
 const PROFILE_KEY = 'shuttle.account.profile';
-const QR_KEY = 'shuttle.account.ownerQr';
 const PROMOS_KEY = 'shuttle.account.ownerPromotions';
 
 const DEFAULT_PROFILE: UserProfile = {
@@ -64,16 +65,6 @@ const DEFAULT_STATS: AccountStats = {
   ownerRevenueLabel: '14,2tr',
   occupancyPercent: 72,
   ownerVenueSummary: 'Tân Bình Arena · 6 sân đang hoạt động',
-};
-
-const DEFAULT_QR: OwnerPaymentQr = {
-  id: 'qr-default-001',
-  bankName: 'Vietcombank',
-  accountNumber: '1901 2345 789 01',
-  accountHolder: 'NGUYEN MINH CHU',
-  qrImageUrl: 'https://img.vietqr.io/image/VCB-1901234578901-compact.png',
-  isDefault: true,
-  updatedAt: new Date().toISOString(),
 };
 
 const DEFAULT_PROMOTIONS: OwnerPromotion[] = [
@@ -180,7 +171,9 @@ export function AccountProvider({ children }: PropsWithChildren) {
   const { preferences, updatePreferences } = usePreferences();
   const [roleView, setRoleView] = useState<AccountRoleView>('CUSTOMER');
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_PROFILE);
-  const [ownerQr, setOwnerQr] = useState<OwnerPaymentQr | null>(DEFAULT_QR);
+  const [loadedQr, setLoadedQr] = useState<{ ownerId: string; qr: OwnerPaymentQr | null } | null>(null);
+  const qrSession = useRef({ ownerId: session?.userId, revision: 0 });
+  const ownerQr = loadedQr && loadedQr.ownerId === session?.userId ? loadedQr.qr : null;
   const [promotions, setPromotions] = useState<OwnerPromotion[]>(DEFAULT_PROMOTIONS);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [locationPermission, setLocationPermission] = useState<PermissionState>('undetermined');
@@ -215,12 +208,8 @@ export function AccountProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     let active = true;
     void (async () => {
-      const [savedQr, savedPromos] = await Promise.all([
-        readJsonStorage<OwnerPaymentQr>(QR_KEY),
-        readJsonStorage<OwnerPromotion[]>(PROMOS_KEY),
-      ]);
+      const savedPromos = await readJsonStorage<OwnerPromotion[]>(PROMOS_KEY);
       if (!active) return;
-      if (savedQr) setOwnerQr(savedQr);
       if (savedPromos && savedPromos.length > 0) setPromotions(savedPromos);
     })();
     void refreshPermissions();
@@ -235,6 +224,9 @@ export function AccountProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     let active = true;
+    if (qrSession.current.ownerId !== session?.userId) {
+      qrSession.current = { ownerId: session?.userId, revision: 0 };
+    }
     if (!session?.accessToken) {
       void readJsonStorage<UserProfile>(PROFILE_KEY).then(saved => {
         if (active) setProfile(saved ? { ...DEFAULT_PROFILE, ...saved } : DEFAULT_PROFILE);
@@ -247,12 +239,16 @@ export function AccountProvider({ children }: PropsWithChildren) {
         if (!active) return;
         setProfile((prev) => ({ ...prev, ...remote, email: remote.email || session.email }));
         if (remote.isOwner) {
+          const qrConnection = qrSession.current;
+          const qrRevision = qrConnection.revision;
           const [qrs, promoList] = await Promise.all([
-            fetchOwnerPaymentQrs(session.accessToken).catch(() => []),
+            fetchOwnerPaymentQrs(session.accessToken).catch(() => null),
             fetchOwnerPromotions(session.accessToken).catch(() => null),
           ]);
           if (!active) return;
-          if (qrs.length > 0) setOwnerQr(qrs[0]);
+          if (qrs && qrConnection === qrSession.current && qrRevision === qrConnection.revision) {
+            setLoadedQr({ ownerId: session.userId, qr: qrs[0] ?? null });
+          }
           if (promoList && promoList.items.length > 0) setPromotions(promoList.items);
         }
       } catch {
@@ -342,36 +338,24 @@ export function AccountProvider({ children }: PropsWithChildren) {
 
   const saveOwnerQr = useCallback(
     async (next: Omit<OwnerPaymentQr, 'id' | 'updatedAt'> & { id?: string }) => {
-      const localRecord: OwnerPaymentQr = {
-        id: next.id ?? ownerQr?.id ?? `qr-${Date.now()}`,
+      if (!session?.accessToken) {
+        throw new ApiError(translate(preferences.language, 'qr.signInRequired'), 'http', 401);
+      }
+      const current = qrSession.current;
+      const qr = await saveOwnerPaymentQr(session.accessToken, {
+        id: next.id,
         bankName: next.bankName.trim(),
         accountNumber: next.accountNumber.trim(),
         accountHolder: next.accountHolder.trim().toUpperCase(),
         qrImageUrl: next.qrImageUrl,
         isDefault: next.isDefault,
-        updatedAt: new Date().toISOString(),
-      };
-      if (session?.accessToken) {
-        try {
-          const remote = await saveOwnerPaymentQr(session.accessToken, {
-            id: next.id,
-            bankName: localRecord.bankName,
-            accountNumber: localRecord.accountNumber,
-            accountHolder: localRecord.accountHolder,
-            qrImageUrl: localRecord.qrImageUrl,
-            isDefault: localRecord.isDefault,
-          });
-          setOwnerQr(remote);
-          await writeJsonStorage(QR_KEY, remote);
-          return;
-        } catch {
-          // Lưu local khi offline
-        }
+      });
+      if (qrSession.current === current && current.ownerId === session.userId) {
+        current.revision += 1;
+        setLoadedQr({ ownerId: session.userId, qr });
       }
-      setOwnerQr(localRecord);
-      await writeJsonStorage(QR_KEY, localRecord);
     },
-    [ownerQr?.id, session?.accessToken],
+    [session, preferences.language],
   );
 
   const addPromotion = useCallback(

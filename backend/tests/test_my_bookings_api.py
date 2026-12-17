@@ -109,6 +109,7 @@ def test_my_bookings_tabs_counts_and_ownership(test_database_url, tmp_path, monk
                 assert detail.status_code == 200
                 assert detail.json()["bookingCode"] == upcoming["items"][0]["bookingCode"]
                 assert detail.json()["venueName"] == "Test arena"
+                assert detail.json()["canCancel"] is True
                 assert client.get(f"{path}/{foreign_booking}").status_code == 404
                 assert [r["id"] for r in upcoming["items"]] == [str(ongoing)]
                 assert upcoming["pendingReviewCount"] == 1
@@ -241,7 +242,9 @@ def test_cancel_booking_moves_from_upcoming_to_cancelled():
     now = datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
     booking_id = uuid4()
     db = MagicMock()
-    booking = SimpleNamespace(id=booking_id, status="CONFIRMED", cancelled_at=None)
+    booking = SimpleNamespace(
+        id=booking_id, status="CONFIRMED", cancelled_at=None, idempotency_key=None
+    )
     db.scalar.return_value = booking
     detail = {
         "bookingCode": "B1",
@@ -252,6 +255,7 @@ def test_cancel_booking_moves_from_upcoming_to_cancelled():
         "startAt": now,
         "endAt": now + timedelta(hours=1),
         "status": "CANCELLED",
+        "canCancel": False,
     }
     db.execute.return_value.mappings.return_value.one_or_none.return_value = detail
     user = User(id=uuid4(), email="a@gmail.com")

@@ -56,11 +56,45 @@ def stage_existing_venues(table: Table, _connection, **_kwargs) -> None:
 
 def run_migrations() -> None:
     event.listen(Table, "before_create", stage_existing_venues)
+    event.listen(Table, "before_create", stage_existing_bookings)
     try:
         with context.begin_transaction():
             context.run_migrations()
     finally:
         event.remove(Table, "before_create", stage_existing_venues)
+        event.remove(Table, "before_create", stage_existing_bookings)
+
+
+def stage_existing_bookings(table: Table, _connection, **_kwargs) -> None:
+    if table.name != "bookings":
+        return
+    script = context.get_context().script
+    if not any(
+        rev.revision == "0012_merge_booking_payments"
+        for rev in script.iterate_revisions(context.get_revision_argument(), "base")
+    ):
+        return
+    creates_payment = "user_id" in table.c
+    legacy = "bookings_reviews_legacy" if creates_payment else "bookings_payments_legacy"
+    existing_column = "customer_id" if creates_payment else "user_id"
+    context.execute(
+        f"""
+        DO $$
+        BEGIN
+            IF EXISTS (
+                SELECT 1 FROM pg_attribute
+                WHERE attrelid = to_regclass('bookings')
+                    AND attname = '{existing_column}' AND NOT attisdropped
+            ) THEN
+                ALTER TABLE bookings RENAME TO {legacy};
+                ALTER TABLE {legacy} RENAME CONSTRAINT bookings_pkey TO {legacy}_pkey;
+                ALTER TABLE {legacy} RENAME CONSTRAINT bookings_booking_code_key
+                    TO {legacy}_booking_code_key;
+            END IF;
+        END
+        $$;
+        """
+    )
 
 
 def run_migrations_offline() -> None:

@@ -1,0 +1,266 @@
+import hmac
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, delete, func, select
+from sqlalchemy.orm import Session
+
+from app.booking import sepay, service
+from app.booking.checkout import VIETNAM_TIME, get_checkout, hold
+from app.booking.models import Booking, BookingSlot, PaymentAttempt, PaymentEvent
+from app.booking.schemas import HoldRequest, SepayTransfer
+from app.core.config import Settings, get_settings
+from app.core.database import get_db
+from app.core.problems import ApiProblem
+from app.identity.models import User
+from app.main import create_app
+from app.venue.models import Court, Venue
+
+
+def test_sepay_verifies_signature_over_exact_bytes():
+    now = datetime.now(UTC)
+    timestamp = str(int(now.timestamp()))
+    raw = (
+        b'{"id":1,"transactionDate":"2026-12-01 12:00:00","accountNumber":"123456789",'
+        b'"content":"SHT1234567890ABCDEF","transferType":"in","transferAmount":240000}'
+    )
+    signature = (
+        "sha256=" + hmac.digest(b"test-secret", timestamp.encode() + b"." + raw, "sha256").hex()
+    )
+    transfer, occurred = sepay.parse_transfer(raw, timestamp, signature, "test-secret", now)
+    assert transfer.transferAmount == 240000
+    assert occurred == datetime(2026, 12, 1, 5, tzinfo=UTC)
+    with pytest.raises(ApiProblem) as error:
+        sepay.parse_transfer(raw + b" ", timestamp, signature, "test-secret", now)
+    assert error.value.status == 401
+
+
+@pytest.mark.integration
+def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url):
+    engine = create_engine(test_database_url)
+    first, second, venue_id, court_id = (uuid4() for _ in range(4))
+    settings = Settings(
+        payment_mb_account_number="123456789",
+        payment_mb_recipient_name="TEST RECIPIENT",
+        sepay_webhook_secret="test-secret",
+    )
+    with Session(engine) as db, db.begin():
+        db.add_all([User(id=uid, email=f"{uid}@gmail.com") for uid in (first, second)])
+        db.flush()
+        db.add(
+            Venue(
+                id=venue_id,
+                name="Booking test",
+                address="Test address",
+                contact_phone="0900000000",
+                owner_id=first,
+                opening_hour=6,
+                closing_hour=23,
+            )
+        )
+        db.flush()
+        db.add(Court(id=court_id, venue_id=venue_id, name="Court 1", hourly_price_vnd=160000))
+
+    day = datetime.now(VIETNAM_TIME) + timedelta(days=1)
+    starts = day.replace(hour=9, minute=0, second=0, microsecond=0)
+    body = HoldRequest(
+        courtId=court_id,
+        startsAt=starts,
+        endsAt=starts + timedelta(minutes=90),
+        playerCount=4,
+        expectedTotalVnd="240000",
+    )
+    event_id = uuid4().int % (2**62) + 1
+    mismatch_event_id = event_id + 1
+    late_event_id = event_id + 2
+    excess_event_id = event_id + 3
+    unmatched_event_id = event_id + 4
+    unknown_reference = f"SHT{uuid4().hex[:16].upper()}"
+
+    def test_session():
+        with Session(engine) as db:
+            yield db
+
+    app = create_app()
+    app.dependency_overrides[get_db] = test_session
+    app.dependency_overrides[get_settings] = lambda: settings
+
+    def deliver(client, transfer, *, secret="test-secret"):
+        raw = transfer.model_dump_json().encode()
+        timestamp = str(int(datetime.now(UTC).timestamp()))
+        signature = hmac.digest(secret.encode(), timestamp.encode() + b"." + raw, "sha256").hex()
+        return client.post(
+            "/api/v1/payments/webhooks/sepay",
+            content=raw,
+            headers={
+                "Content-Type": "application/json",
+                "X-SePay-Timestamp": timestamp,
+                "X-SePay-Signature": f"sha256={signature}",
+            },
+        )
+
+    def try_hold(user_id):
+        with Session(engine) as db:
+            try:
+                checkout, created = hold(db, user_id, "hold", body, settings)
+                assert created
+                return user_id, checkout
+            except ApiProblem as exc:
+                assert exc.code == "BOOKING_SLOT_UNAVAILABLE"
+                return None
+
+    try:
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            outcomes = list(executor.map(try_hold, [first, second]))
+        [(winner, checkout)] = [result for result in outcomes if result is not None]
+        other = second if winner == first else first
+        assert checkout.payment is not None
+        assert checkout.payment.amountVnd == "240000"
+
+        with Session(engine) as db, TestClient(app) as client:
+            availability = client.get(
+                f"/api/v1/courts/{court_id}/availability",
+                params={"date": starts.date().isoformat()},
+            )
+            assert availability.status_code == 200
+            held_start = starts.astimezone(UTC).isoformat().replace("+00:00", "Z")
+            assert (
+                next(
+                    slot for slot in availability.json()["slots"] if slot["startAt"] == held_start
+                )["available"]
+                is False
+            )
+            original = body.model_dump(mode="json", exclude={"playerCount", "expectedTotalVnd"})
+            occupied = client.post("/api/v1/bookings/quote", json=original)
+            assert occupied.status_code == 409
+            assert occupied.json()["code"] == "BOOKING_SLOT_UNAVAILABLE"
+            invalid = client.post(
+                "/api/v1/bookings/quote", json={**original, "endsAt": original["startsAt"]}
+            )
+            assert invalid.status_code == 422
+            assert invalid.json()["code"] == "BOOKING_TIME_INVALID"
+            replayed, created = hold(db, winner, "hold", body, settings)
+            assert not created and replayed.payment == checkout.payment
+            assert replayed.holdExpiresAt == checkout.holdExpiresAt
+            with pytest.raises(ApiProblem) as error:
+                get_checkout(db, checkout.id, other)
+            assert error.value.status == 404
+
+            now = datetime.now(VIETNAM_TIME)
+            transfer = SepayTransfer(
+                id=event_id,
+                transactionDate=now.strftime("%Y-%m-%d %H:%M:%S"),
+                accountNumber=settings.payment_mb_account_number,
+                content=checkout.payment.reference,
+                transferType="in",
+                transferAmount=240000,
+            )
+            rejected = deliver(client, transfer, secret="incorrect-secret")
+            assert rejected.status_code == 401
+            assert db.get(PaymentEvent, event_id) is None
+            for wrong_id, wrong_amount in ((mismatch_event_id, 239000), (excess_event_id, 241000)):
+                wrong = transfer.model_copy(update={"id": wrong_id, "transferAmount": wrong_amount})
+                assert deliver(client, wrong).json() == {"success": True}
+                assert db.get(PaymentEvent, wrong_id).result == "AMOUNT_MISMATCH"
+            unmatched = transfer.model_copy(
+                update={"id": unmatched_event_id, "content": f"Test {unknown_reference}"}
+            )
+            assert deliver(client, unmatched).json() == {"success": True}
+            assert db.get(PaymentEvent, unmatched_event_id).result == "UNMATCHED"
+            assert db.get(PaymentEvent, unmatched_event_id).payment_attempt_id is None
+            assert get_checkout(db, checkout.id, winner).status == "HELD"
+            assert deliver(client, transfer).json() == {"success": True}
+            assert deliver(client, transfer).json() == {"success": True}
+            db.expire_all()
+            paid = get_checkout(db, checkout.id, winner)
+            assert paid.status == "CONFIRMED" and paid.payment is None
+            history = service.list_customer_bookings(
+                db,
+                winner,
+                now=datetime.now(UTC),
+                tab="upcoming",
+                pending_only=False,
+                page=0,
+                size=20,
+            )
+            assert [(item.id, item.status) for item in history.items] == [
+                (checkout.id, "CONFIRMED")
+            ]
+            assert (
+                service.customer_booking_detail(
+                    db, winner, checkout.id, datetime.now(UTC)
+                ).can_cancel
+                is False
+            )
+            with pytest.raises(ApiProblem) as error:
+                service.cancel_customer_booking(db, winner, checkout.id, datetime.now(UTC))
+            assert error.value.code == "BOOKING_NOT_CANCELLABLE"
+            db.rollback()
+            assert db.get(PaymentEvent, event_id).result == "CONFIRMED"
+            assert (
+                db.scalar(
+                    select(func.count())
+                    .select_from(PaymentEvent)
+                    .where(PaymentEvent.sepay_id == event_id)
+                )
+                == 1
+            )
+            assert (
+                db.scalar(
+                    select(PaymentAttempt.status).where(
+                        PaymentAttempt.booking_id == checkout.id,
+                    )
+                )
+                == "PAID"
+            )
+
+            later = body.model_copy(
+                update={
+                    "startsAt": body.endsAt,
+                    "endsAt": body.endsAt + timedelta(minutes=90),
+                }
+            )
+            expired, _ = hold(db, winner, "expired", later, settings)
+            db.get(Booking, expired.id).hold_expires_at = datetime.now(UTC) - timedelta(seconds=1)
+            db.commit()
+            assert get_checkout(db, expired.id, winner).status == "EXPIRED"
+            replacement, created = hold(db, other, "replacement", later, settings)
+            assert created and replacement.status == "HELD"
+            assert db.get(BookingSlot, expired.id).released_at is not None
+            assert expired.payment is not None
+            late = transfer.model_copy(
+                update={
+                    "id": late_event_id,
+                    "content": expired.payment.reference,
+                    "transactionDate": datetime.now(VIETNAM_TIME).strftime("%Y-%m-%d %H:%M:%S"),
+                },
+            )
+            assert deliver(client, late).json() == {"success": True}
+            assert db.get(PaymentEvent, late_event_id).result == "OUTSIDE_HOLD"
+            assert get_checkout(db, replacement.id, other).status == "HELD"
+    finally:
+        ids = select(Booking.id).where(Booking.customer_id.in_([first, second]))
+        with Session(engine) as db, db.begin():
+            db.execute(
+                delete(PaymentEvent).where(
+                    PaymentEvent.sepay_id.in_(
+                        [
+                            event_id,
+                            mismatch_event_id,
+                            late_event_id,
+                            excess_event_id,
+                            unmatched_event_id,
+                        ]
+                    )
+                )
+            )
+            db.execute(delete(PaymentAttempt).where(PaymentAttempt.booking_id.in_(ids)))
+            db.execute(delete(BookingSlot).where(BookingSlot.booking_id.in_(ids)))
+            db.execute(delete(Booking).where(Booking.customer_id.in_([first, second])))
+            db.execute(delete(Court).where(Court.id == court_id))
+            db.execute(delete(Venue).where(Venue.id == venue_id))
+            db.execute(delete(User).where(User.id.in_([first, second])))
+        engine.dispose()

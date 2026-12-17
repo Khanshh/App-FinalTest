@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -8,7 +9,10 @@ import { DEMO_VENUES } from '@/features/venues/mockData';
 import { AvailabilityScreen } from './AvailabilityScreen';
 import { bookingsApi } from './api';
 
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({ id: 'test-venue' }) }));
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn() },
+  useLocalSearchParams: () => ({ id: 'test-venue' }),
+}));
 jest.mock('@/features/venues/api', () => ({ fetchVenueDetail: jest.fn() }));
 
 afterEach(() => {
@@ -50,4 +54,11 @@ it('reviews consecutive available slots from the server without creating a booki
   expect(screen.getByText(`Cơ sở A · ${court.name}`)).toBeTruthy();
   expect(availability).toHaveBeenCalledTimes(2);
   expect(availability).toHaveBeenLastCalledWith(court.id, expect.any(String), expect.anything());
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Xác nhận đặt sân' }));
+  const date = availability.mock.calls[0][1];
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/booking/confirm',
+    params: { courtId: court.id, startsAt: `${date}T10:00:00Z`, endsAt: `${date}T11:00:00Z` },
+  });
 });

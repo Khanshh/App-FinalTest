@@ -61,7 +61,7 @@ export async function updateAccountProfile(
 }
 
 export async function fetchOwnerPaymentQrs(accessToken: string): Promise<OwnerPaymentQr[]> {
-  const { data } = await http.get<OwnerPaymentQr[]>('/api/v1/owner/payment-qrs', {
+  const { data } = await http.get<OwnerPaymentQr[]>('/owner/payment-qrs', {
     headers: authHeader(accessToken),
   });
   return data;
@@ -78,7 +78,7 @@ export async function saveOwnerPaymentQr(
     isDefault: boolean;
   },
 ): Promise<OwnerPaymentQr> {
-  const { data } = await http.put<OwnerPaymentQr>('/api/v1/owner/payment-qrs', payload, {
+  const { data } = await http.put<OwnerPaymentQr>('/owner/payment-qrs', payload, {
     headers: authHeader(accessToken),
   });
   return data;

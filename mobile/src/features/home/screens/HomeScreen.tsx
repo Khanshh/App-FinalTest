@@ -1,25 +1,30 @@
+import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
-import { Icon, Text } from 'react-native-paper';
+import { ActivityIndicator, Button, Icon, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomNav } from '@/components/BottomNav';
 import { MotionPressable, Reveal } from '@/components/Motion';
 import { NotificationBell } from '@/features/notifications/NotificationBell';
+import { searchVenues } from '@/features/venues/api';
+import { formatVnd } from '@/features/venues/searchLogic';
+import { DEFAULT_VENUE_FILTERS } from '@/features/venues/types';
+import { venueImageFor } from '@/features/venues/venueImages';
 
 import { usePageLayout } from '@/theme/usePageLayout';
 import { fontFamily, lime, useDesignColors } from '@/theme/theme';
 
 const coverInk = '#0C1311';
-const demoVenues = [
-  { name: 'Tân Bình Arena', details: '1.2 km · 6 sân', image: require('../../../../assets/home-demo/tan-binh.jpg') },
-  { name: 'Phú Nhuận Sport', details: '2.4 km · 4 sân', image: require('../../../../assets/home-demo/phu-nhuan.jpg') },
-];
 export function HomeScreen({ fullName, onGuestLogin }: { fullName?: string; onGuestLogin?: () => void }) {
   const { column, compact, gap, contentWidth } = usePageLayout({ spacing: 16 });
   const colors = useDesignColors();
   const styles = makeStyles(colors);
   const thumbnail = Math.min(88, Math.round(contentWidth * 0.21));
+  const venues = useQuery({
+    queryKey: ['home-venues'],
+    queryFn: ({ signal }) => searchVenues(DEFAULT_VENUE_FILTERS, 3, signal),
+  });
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
       <ScrollView contentContainerStyle={[column, styles.content, { gap }]}>
@@ -48,7 +53,6 @@ export function HomeScreen({ fullName, onGuestLogin }: { fullName?: string; onGu
         </MotionPressable>
 
         {__DEV__ ? <>
-          <Text style={styles.demo}>Dữ liệu minh họa</Text>
           {!onGuestLogin && <View style={styles.upcoming}>
             <View style={styles.rowBetween}>
               <Text style={styles.upcomingLabel}>SẮP DIỄN RA</Text>
@@ -69,26 +73,35 @@ export function HomeScreen({ fullName, onGuestLogin }: { fullName?: string; onGu
               </View>;
             })}
           </View>
-          <View style={styles.rowBetween}>
-            <Text style={styles.sectionTitle}>Sân gần bạn</Text>
-            <MotionPressable onPress={() => router.push('/venues')}>
-              <Text style={styles.subtle}>Xem tất cả  ›</Text>
-            </MotionPressable>
-          </View>
-          {demoVenues.map((venue, index) => <Reveal order={index + 1} style={styles.venue} key={venue.name}>
-            <Image source={venue.image} style={[styles.venueImage, { width: thumbnail }]} />
-            <View style={styles.venueText}>
-              <Text style={styles.bold}>{venue.name}</Text>
-              <Text style={styles.details}><Text style={styles.rating}>☆ 4.9</Text>   {venue.details}</Text>
-              <Text style={styles.price}>140k</Text>
-            </View>
-          </Reveal>)}
           <View style={[styles.promo, compact && styles.stackedPromo]}>
             <View style={compact ? styles.promoCopy : styles.venueText}><Text style={styles.promoTitle}>Giờ sáng giảm 20%</Text>
               <Text style={styles.promoDetails}>Áp dụng 06:00 – 10:00 các ngày trong tuần</Text></View>
             <View style={styles.promoButton}><Text style={styles.promoButtonText}>Dùng ngay  →</Text></View>
           </View>
-        </> : <Text style={styles.empty}>Chưa có dữ liệu sân</Text>}
+        </> : null}
+        <View style={styles.rowBetween}>
+          <Text style={styles.sectionTitle}>Cơ sở sân cầu lông</Text>
+          <MotionPressable accessibilityRole="button" onPress={() => router.push('/venues')}>
+            <Text style={styles.subtle}>Xem tất cả  ›</Text>
+          </MotionPressable>
+        </View>
+        {venues.isLoading && <ActivityIndicator />}
+        {venues.isError && <>
+          <Text style={styles.empty} accessibilityRole="alert">Không thể tải danh sách sân.</Text>
+          <Button onPress={() => void venues.refetch()}>Thử lại</Button>
+        </>}
+        {venues.data?.length === 0 && <Text style={styles.empty}>Chưa có dữ liệu sân</Text>}
+        {venues.data?.map((venue, index) => <MotionPressable key={venue.id} accessibilityRole="button"
+          onPress={() => router.push({ pathname: '/venues/[id]', params: { id: venue.id } })}>
+          <Reveal order={index + 1} style={styles.venue}>
+            <Image source={venueImageFor(venue.id)} style={[styles.venueImage, { width: thumbnail }]} />
+            <View style={styles.venueText}>
+              <Text style={styles.bold}>{venue.name}</Text>
+              <Text style={styles.details}>{venue.address} · {venue.activeCourtCount} sân</Text>
+              <Text style={styles.price}>{formatVnd(venue.minPriceVnd)}/giờ</Text>
+            </View>
+          </Reveal>
+        </MotionPressable>)}
       </ScrollView>
       <BottomNav active="home" isGuest={Boolean(onGuestLogin)} />
     </SafeAreaView>
@@ -113,7 +126,6 @@ const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.cr
     paddingHorizontal: 14, paddingVertical: 8, gap: 10 },
   searchText: { flex: 1, color: colors.muted, fontSize: 13.5 },
   filter: { width: 30, height: 30, borderRadius: 9, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
-  demo: { color: colors.muted, fontSize: 10, marginBottom: -8 },
   upcoming: { backgroundColor: coverInk, borderRadius: 20, padding: 16, gap: 11 },
   rowBetween: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
   upcomingLabel: { color: '#9CAAA5', letterSpacing: 1.4, fontSize: 10 },
@@ -134,7 +146,6 @@ const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.cr
   venueImage: { aspectRatio: 1, borderRadius: 15 },
   venueText: { flex: 1, minWidth: 0, gap: 5 },
   details: { color: colors.muted, fontSize: 11 },
-  rating: { color: colors.ink, fontFamily: fontFamily.semibold },
   price: { color: colors.accent, fontSize: 12, fontFamily: fontFamily.semibold },
   promo: { backgroundColor: lime, borderRadius: 20, paddingVertical: 16, paddingHorizontal: 18,
     flexDirection: 'row', alignItems: 'center', gap: 12 },

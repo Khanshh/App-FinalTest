@@ -339,7 +339,18 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
             <Text>Giá sân: {hourlyRate}</Text>
             <Text style={{ color: colors.muted }}>Khung giờ chưa được giữ chỗ.</Text>
           </Dialog.Content>
-          <Dialog.Actions><Button onPress={() => setShowReview(false)}>Đóng</Button></Dialog.Actions>
+          <Dialog.Actions>
+            <Button onPress={() => setShowReview(false)}>Đóng</Button>
+            {ready && first && last ? (
+              <Button onPress={() => {
+                setShowReview(false);
+                router.push({
+                  pathname: '/booking/confirm',
+                  params: { courtId: court.id, startsAt: first.startAt, endsAt: last.endAt },
+                });
+              }}>Xác nhận đặt sân</Button>
+            ) : null}
+          </Dialog.Actions>
         </Dialog>
       </Portal>
     </Screen>

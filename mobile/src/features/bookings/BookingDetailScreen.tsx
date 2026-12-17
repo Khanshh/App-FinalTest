@@ -32,7 +32,8 @@ export function BookingDetailScreen() {
   const footer = booking && <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.line }}>
     <View style={[column, styles.footer]}>
       <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/bookings/cancel/[id]', params: { id } })}
-        disabled={booking.status !== 'CONFIRMED'} style={[styles.button, { borderWidth: 1, borderColor: c.line }]}>
+        disabled={!(booking.canCancel ?? booking.status === 'CONFIRMED')}
+        style={[styles.button, { borderWidth: 1, borderColor: c.line }]}>
         <Icon source="close" size={15} color={c.ink} /><Text style={[styles.value, { color: c.ink }]}>Hủy lịch</Text>
       </Pressable>
       <Pressable accessibilityRole="button" disabled={!phone} onPress={contact}

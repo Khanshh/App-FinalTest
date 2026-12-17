@@ -64,9 +64,12 @@ function Navigation() {
           <Stack.Screen name="bookings/detail/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="bookings/cancel/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="bookings/[bookingId]" options={{ headerShown: false }} />
+          <Stack.Screen name="booking/[bookingId]" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Screen name="venues/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="venues/[id]/availability" options={{ headerShown: false }} />
+        <Stack.Screen name="booking/confirm" options={{ headerShown: false }} />
+        <Stack.Screen name="booking/select" options={{ headerShown: false }} />
         <Stack.Protected guard={Boolean(session) || __DEV__}>
           <Stack.Screen name="messages/index" options={{ headerShown: false }} />
           <Stack.Screen name="messages/owner" options={{ headerShown: false }} />

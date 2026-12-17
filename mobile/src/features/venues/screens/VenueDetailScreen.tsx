@@ -17,7 +17,7 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { messageInboxKey, messagesApi } from '@/features/messages/api';
 import { fontFamily, fontSize, iconSize, radius, spacing, touchTarget, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
-import { fetchVenueDetail } from '../api';
+import { fetchVenueDetail, venueDetailKey } from '../api';
 import { DEMO_VENUES } from '../mockData';
 import { formatVnd } from '../searchLogic';
 import { venueImageFor } from '../venueImages';
@@ -40,7 +40,7 @@ export function VenueDetailScreen() {
   const colors = useDesignColors();
   const { compact, contentWidth } = usePageLayout();
   const detail = useQuery({
-    queryKey: ['venue', id],
+    queryKey: venueDetailKey(id),
     queryFn: ({ signal }) => fetchVenueDetail(id, signal),
     enabled: Boolean(id),
   });

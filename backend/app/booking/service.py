@@ -2,9 +2,10 @@ from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, case, func, select, true
+from sqlalchemy import and_, case, func, or_, select, true
 from sqlalchemy.orm import Session
 
+from app.booking.checkout import occupied_bookings
 from app.booking.models import Booking
 from app.booking.schemas import (
     AvailabilitySlot,
@@ -21,6 +22,16 @@ from app.venue.service import VenueNotFoundError, court_locations, get_public_co
 
 VENUE_TIME_ZONE = ZoneInfo("Asia/Ho_Chi_Minh")
 SLOT_DURATION = timedelta(minutes=30)
+HISTORY_STATUS = case((Booking.status == "HELD", "PENDING_PAYMENT"), else_=Booking.status).label(
+    "status"
+)
+
+
+def visible_booking(now: datetime):
+    return and_(
+        Booking.status != "EXPIRED",
+        or_(Booking.status != "HELD", Booking.hold_expires_at > now),
+    )
 
 
 def get_court_availability(
@@ -36,14 +47,7 @@ def get_court_availability(
     midnight = datetime.combine(day, time.min, tzinfo=VENUE_TIME_ZONE)
     opens_at = (midnight + timedelta(hours=opening_hour)).astimezone(UTC)
     closes_at = (midnight + timedelta(hours=closing_hour)).astimezone(UTC)
-    occupied = db.execute(
-        select(Booking.start_at, Booking.end_at).where(
-            Booking.court_id == court_id,
-            Booking.status != "CANCELLED",
-            Booking.start_at < closes_at,
-            Booking.end_at > opens_at,
-        )
-    ).all()
+    occupied = db.execute(occupied_bookings(court_id, opens_at, closes_at, now)).all()
 
     slots = []
     start_at = opens_at
@@ -57,12 +61,27 @@ def get_court_availability(
     return CourtAvailability(court_id=court_id, date=day, slots=slots)
 
 
-def customer_booking_detail(db: Session, customer_id: UUID, booking_id: UUID) -> BookingDetail:
+def customer_booking_detail(
+    db: Session, customer_id: UUID, booking_id: UUID, now: datetime
+) -> BookingDetail:
     courts = court_locations()
     query = (
-        select(Booking.booking_code, Booking.start_at, Booking.end_at, Booking.status, courts)
+        select(
+            Booking.booking_code,
+            Booking.start_at,
+            Booking.end_at,
+            HISTORY_STATUS,
+            and_(Booking.status == "CONFIRMED", Booking.idempotency_key.is_(None)).label(
+                "can_cancel"
+            ),
+            courts,
+        )
         .join_from(Booking, courts, courts.c.court_id == Booking.court_id)
-        .where(Booking.id == booking_id, Booking.customer_id == customer_id)
+        .where(
+            Booking.id == booking_id,
+            Booking.customer_id == customer_id,
+            visible_booking(now),
+        )
     )
     row = db.execute(query).mappings().one_or_none()
     if row is None:
@@ -84,10 +103,16 @@ def cancel_customer_booking(
         raise ApiProblem(409, "BOOKING_ALREADY_CANCELLED", "Lịch đặt này đã được hủy trước đó.")
     if booking.status != "CONFIRMED":
         raise ApiProblem(409, "BOOKING_NOT_CANCELLABLE", "Chỉ có thể hủy lịch đã xác nhận.")
+    if booking.idempotency_key is not None:
+        raise ApiProblem(
+            409, "BOOKING_NOT_CANCELLABLE", "Chưa hỗ trợ hủy lịch đã thanh toán qua ứng dụng."
+        )
     booking.status = "CANCELLED"
     booking.cancelled_at = now
+    db.flush()
+    detail = customer_booking_detail(db, customer_id, booking_id, now)
     db.commit()
-    return customer_booking_detail(db, customer_id, booking_id)
+    return detail
 
 
 def list_customer_bookings(
@@ -108,7 +133,7 @@ def list_customer_bookings(
             Booking.court_id,
             Booking.start_at,
             Booking.end_at,
-            Booking.status,
+            HISTORY_STATUS,
             Booking.cancelled_at,
             reviews.c.review_id,
             reviews.c.rating,
@@ -123,7 +148,7 @@ def list_customer_bookings(
             ).label("can_review"),
         )
         .outerjoin(reviews, reviews.c.booking_id == Booking.id)
-        .where(Booking.customer_id == customer_id)
+        .where(Booking.customer_id == customer_id, visible_booking(now))
         .cte("history")
     )
 

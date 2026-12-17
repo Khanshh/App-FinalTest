@@ -52,7 +52,7 @@ export function BookingCancellationScreen() {
     ['Khung giờ', time(booking.startAt) + ' – ' + time(booking.endAt)],
     ['Sân', booking.courtName], ['Số tiền', 'Chưa cập nhật'],
   ] : [];
-  const disabled = booking?.status !== 'CONFIRMED' || cancelMutation.isPending;
+  const disabled = !(booking?.canCancel ?? booking?.status === 'CONFIRMED') || cancelMutation.isPending;
   const footer = booking && <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.line }}>
     <View style={[column, styles.footer]}>
       <Pressable accessibilityRole="button" disabled={disabled}
