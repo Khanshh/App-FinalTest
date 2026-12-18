@@ -21,7 +21,7 @@ export async function fetchAccountProfile(accessToken: string): Promise<UserProf
     email: data.email,
     fullName: data.fullName ?? '',
     phone: data.phone ?? '',
-    phoneVerified: Boolean(data.phone),
+    phoneVerified: data.phoneVerified === true,
     avatarUrl: data.avatarUrl ?? null,
     dateOfBirth: data.dateOfBirth ?? '',
     area: data.area ?? '',
@@ -50,7 +50,7 @@ export async function updateAccountProfile(
     email: data.email,
     fullName: data.fullName ?? '',
     phone: data.phone ?? '',
-    phoneVerified: Boolean(data.phone),
+    phoneVerified: data.phoneVerified === true,
     avatarUrl: data.avatarUrl ?? null,
     dateOfBirth: data.dateOfBirth ?? '',
     area: data.area ?? '',
@@ -87,6 +87,7 @@ export async function saveOwnerPaymentQr(
 export async function fetchOwnerPromotions(
   accessToken: string,
   status?: PromotionStatus,
+  signal?: AbortSignal,
 ): Promise<{
   items: OwnerPromotion[];
   totalUsed: number;
@@ -96,6 +97,7 @@ export async function fetchOwnerPromotions(
   const { data } = await http.get('/owner/promotions', {
     params: status ? { status } : undefined,
     headers: authHeader(accessToken),
+    signal,
   });
   return data;
 }

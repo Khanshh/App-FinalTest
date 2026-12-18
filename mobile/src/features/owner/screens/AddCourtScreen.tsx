@@ -23,7 +23,7 @@ function formatVndInput(raw: string): string {
 }
 
 function parseHoursRange(raw: string): { openingHour: number; closingHour: number } | null {
-  const match = raw.trim().match(/^(\d{1,2}):\d{2}\s*-\s*(\d{1,2}):\d{2}$/);
+  const match = raw.trim().match(/^(\d{1,2}):00\s*-\s*(\d{1,2}):00$/);
   if (!match) return null;
   const open = Number(match[1]);
   const close = Number(match[2]);
@@ -101,7 +101,7 @@ export function AddCourtScreen() {
     }
     const parsedHours = parseHoursRange(operatingHours);
     if (!parsedHours) {
-      setErrorMessage('Giờ mở cửa phải theo định dạng HH:MM - HH:MM (ví dụ: 06:00 - 22:00).');
+      setErrorMessage('Nhập giờ mở và đóng theo giờ tròn (ví dụ: 06:00 - 22:00).');
       return;
     }
 

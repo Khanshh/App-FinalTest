@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { PaperProvider } from 'react-native-paper';
 
@@ -22,6 +23,17 @@ jest.mock('../api', () => ({
 
 const { searchVenues } = jest.requireMock('../api') as { searchVenues: jest.Mock };
 
+function renderSearch() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <PaperProvider theme={lightTheme} settings={{ icon: () => null }}>
+        <VenueSearchScreen />
+      </PaperProvider>
+    </QueryClientProvider>,
+  );
+}
+
 describe('VenueSearchScreen', () => {
   beforeEach(() => {
     mockPush.mockReset();
@@ -31,11 +43,7 @@ describe('VenueSearchScreen', () => {
   it('renders venue results and navigates to venue detail on press', async () => {
     searchVenues.mockResolvedValue(DEMO_VENUES.slice(0, 2));
 
-    await render(
-      <PaperProvider theme={lightTheme} settings={{ icon: () => null }}>
-        <VenueSearchScreen />
-      </PaperProvider>,
-    );
+    await renderSearch();
 
     expect(await screen.findByText('Tân Bình Arena')).toBeTruthy();
     expect(screen.getByText('Sân Cầu Lông Phú Nhuận')).toBeTruthy();
@@ -50,11 +58,7 @@ describe('VenueSearchScreen', () => {
   it('shows empty state when no venues match', async () => {
     searchVenues.mockResolvedValue([]);
 
-    await render(
-      <PaperProvider theme={lightTheme} settings={{ icon: () => null }}>
-        <VenueSearchScreen />
-      </PaperProvider>,
-    );
+    await renderSearch();
 
     expect(await screen.findByText('Không tìm thấy sân phù hợp')).toBeTruthy();
   });
@@ -62,11 +66,7 @@ describe('VenueSearchScreen', () => {
   it('shows error state and retry button when search fails', async () => {
     searchVenues.mockRejectedValueOnce(new Error('boom'));
 
-    await render(
-      <PaperProvider theme={lightTheme} settings={{ icon: () => null }}>
-        <VenueSearchScreen />
-      </PaperProvider>,
-    );
+    await renderSearch();
 
     expect(await screen.findByText('Không thể tải danh sách sân. Vui lòng thử lại.')).toBeTruthy();
     expect(screen.getByText('Thử lại')).toBeTruthy();

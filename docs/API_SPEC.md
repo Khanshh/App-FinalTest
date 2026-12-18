@@ -19,6 +19,8 @@
 
 Trả `404 RESOURCE_NOT_FOUND` nếu sân không nhận đặt hoặc cơ sở chưa công khai; trả `422` nếu ngày không hợp lệ hay đã qua. Màn xem lại chỉ tóm tắt lựa chọn; thao tác này không tạo đơn hay giữ chỗ.
 
+Khung giờ hiệu lực là phần giao giữa giờ hoạt động của cơ sở và giờ riêng của sân. Sân không có giờ giao nhau không nhận đặt công khai. `GET /api/v1/venues/{venueId}` trả `openingTime`/`closingTime` hiệu lực cho từng phần tử `courts`; báo giá và giữ chỗ dùng cùng giới hạn. Lịch chủ sân vẫn hiện đơn đã có nếu giờ sân thay đổi.
+
 ### Lịch đặt sân cá nhân
 
 **Đánh giá lượt chơi** dùng cùng Bearer token với lịch cá nhân.
@@ -35,6 +37,8 @@ Chỉ khách đứng tên đơn CONFIRMED được gửi một lần từ thời
 `GET /api/v1/me/bookings` dùng Bearer token. Tham số `tab` nhận `upcoming` (mặc định), `past` hoặc `cancelled`. Đơn đã hủy luôn thuộc `cancelled`. Các đơn còn lại chuyển sang `past` ngay tại thời điểm kết thúc, kể cả đơn chờ thanh toán. Tab sắp tới xếp theo giờ bắt đầu tăng dần, tab đã qua theo giờ bắt đầu giảm dần, tab đã hủy theo thời điểm hủy giảm dần. Khi trùng thời điểm, xếp theo ID tăng dần.
 
 Phản hồi gồm `items`, `page` (từ 0), `size` (1–100, mặc định 20), `totalElements` theo bộ lọc và `pendingReviewCount` trên toàn bộ lịch cá nhân. Mỗi dòng có ID và mã đơn, ID và tên sân/cơ sở, `startAt`, `endAt`, `status`, `cancelledAt`, `canReview` và `review` (null hoặc id, rating, comment). Chỉ đơn CONFIRMED đã kết thúc và chưa được đánh giá mới có `canReview=true`. Dùng `tab=past&reviewStatus=pending` để lọc các đơn này. Trả 401 khi thiếu phiên hợp lệ, 422 khi bộ lọc hoặc phân trang sai.
+
+`canResumePayment=true` trên danh sách/chi tiết chỉ áp dụng cho đơn đang được giữ chỗ còn hạn. Mở lại QR qua `GET /api/v1/bookings/{bookingId}`; đơn cũ `PENDING_PAYMENT` không có QR dùng chi tiết lịch đặt thông thường. `GET /api/v1/me/bookings/{bookingId}` trả thêm `totalVnd` (chuỗi VND hoặc `null`) và `paymentStatus` (`PENDING`, `PAID`, `EXPIRED` hoặc `null` nếu không có giao dịch), độc lập với trạng thái đơn. Khi mở lại QR, nếu đơn đã hết hạn thì API checkout trả `EXPIRED`.
 
 `GET /api/v1/health` kiểm tra tiến trình. `GET /api/v1/health/ready` kiểm tra kết nối database và trả 503 khi DB không khả dụng. Các endpoint hộp thư yêu cầu access token Identity hợp lệ.
 

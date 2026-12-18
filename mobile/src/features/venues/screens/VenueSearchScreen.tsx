@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
@@ -32,7 +33,6 @@ import {
   type PriceRangeKey,
   type VenueSearchFilters,
   type VenueSort,
-  type VenueSummary,
 } from '../types';
 
 const SORT_OPTIONS: { value: VenueSort; label: string }[] = [
@@ -85,34 +85,12 @@ export function VenueSearchScreen() {
   const [draftFilters, setDraftFilters] = useState<VenueSearchFilters>(DEFAULT_VENUE_FILTERS);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
 
-  const [venues, setVenues] = useState<VenueSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [initialLoaded, setInitialLoaded] = useState(false);
-  const [error, setError] = useState('');
-  const latestRequest = useRef(0);
-
-  const loadVenues = useCallback(async (activeFilters: VenueSearchFilters) => {
-    const reqId = ++latestRequest.current;
-    setLoading(true);
-    setError('');
-    try {
-      const items = await searchVenues(activeFilters);
-      if (reqId !== latestRequest.current) return;
-      setVenues(items);
-    } catch {
-      if (reqId !== latestRequest.current) return;
-      setError('Không thể tải danh sách sân. Vui lòng thử lại.');
-    } finally {
-      if (reqId === latestRequest.current) {
-        setLoading(false);
-        setInitialLoaded(true);
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadVenues(filters);
-  }, [filters, loadVenues]);
+  const search = useQuery({
+    queryKey: ['venue-search', filters],
+    queryFn: ({ signal }) => searchVenues(filters, undefined, signal),
+    placeholderData: keepPreviousData,
+  });
+  const venues = search.data ?? [];
 
   const activeFilterCount = countActiveFilters(filters);
 
@@ -213,7 +191,7 @@ export function VenueSearchScreen() {
 
       <View style={styles.summaryRow}>
         <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-          {loading ? 'Đang tìm kiếm...' : `${venues.length} cơ sở phù hợp`}
+          {search.isFetching ? 'Đang tìm kiếm...' : `${venues.length} cơ sở phù hợp`}
         </Text>
         {activeFilterCount > 0 || filters.query.trim().length > 0 ? (
           <Button mode="text" compact onPress={resetAllFilters}>
@@ -222,14 +200,14 @@ export function VenueSearchScreen() {
         ) : null}
       </View>
 
-      {loading && !initialLoaded ? (
+      {search.isPending ? (
         <View style={styles.centerState}>
           <ActivityIndicator size="large" accessibilityLabel="Đang tải danh sách sân" />
           <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
             Đang tìm các sân phù hợp...
           </Text>
         </View>
-      ) : error ? (
+      ) : search.isError ? (
         <Card
           mode="outlined"
           style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
@@ -237,9 +215,9 @@ export function VenueSearchScreen() {
           <Card.Content style={styles.centerState}>
             <Icon source="alert-circle-outline" size={36} color={theme.colors.error} />
             <Text variant="bodyMedium" style={{ color: theme.colors.onSurface, textAlign: 'center' }}>
-              {error}
+              Không thể tải danh sách sân. Vui lòng thử lại.
             </Text>
-            <Button mode="contained" onPress={() => void loadVenues(filters)}>
+            <Button mode="contained" onPress={() => void search.refetch()}>
               Thử lại
             </Button>
           </Card.Content>

@@ -15,10 +15,12 @@ import {
 } from 'react-native-paper';
 
 import { Screen } from '@/components/Screen';
+import { useSession } from '@/features/auth/SessionProvider';
 import { spacing } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { useAccount } from '../AccountProvider';
-import type { SupportCategory } from '../types';
+import { submitSupportTicket } from '../api';
+import type { SupportCategory, SupportTicket } from '../types';
 
 const FAQS = [
   {
@@ -47,7 +49,11 @@ export function HelpSupportScreen() {
   const { compact, contentWidth } = usePageLayout();
   const cardWidth = compact ? contentWidth : (contentWidth - spacing.sm) / 2;
   const theme = useTheme();
-  const { createTicket, tickets, t } = useAccount();
+  const { t } = useAccount();
+  const { session } = useSession();
+  const userId = session?.userId;
+  const [receipt, setReceipt] = useState<{ userId?: string; ticket: SupportTicket }>();
+  const ticket = receipt?.userId === userId ? receipt?.ticket : undefined;
 
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<SupportCategory>('COURT_ISSUE');
@@ -73,16 +79,17 @@ export function HelpSupportScreen() {
     setError('');
     setSubmitting(true);
     try {
-      await createTicket({
+      const savedTicket = await submitSupportTicket({
         category,
         subject: subject.trim(),
         message: message.trim(),
-      });
+      }, session?.accessToken);
+      setReceipt({ userId, ticket: savedTicket });
       setSubject('');
       setMessage('');
       setToast(t('help.ticketSuccess'));
-    } catch {
-      setError(t('common.error'));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setSubmitting(false);
     }
@@ -220,10 +227,10 @@ export function HelpSupportScreen() {
         </Card.Content>
       </Card>
 
-      {tickets.length > 0 ? (
+      {ticket ? (
         <View style={[styles.noteBox, { backgroundColor: theme.colors.primaryContainer }]}>
           <Text variant="labelMedium" style={{ color: theme.colors.onPrimaryContainer }}>
-            {tickets[0].subject} — {tickets[0].status}
+            {ticket.subject} — {ticket.status}
           </Text>
         </View>
       ) : null}

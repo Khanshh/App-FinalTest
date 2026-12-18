@@ -15,7 +15,7 @@ from app.venue.models import Court, Venue
 
 
 @pytest.mark.integration
-def test_public_half_hour_availability_uses_venue_hours_and_bookings(test_database_url):
+def test_public_half_hour_availability_uses_effective_court_hours_and_bookings(test_database_url):
     engine = create_engine(test_database_url)
     now = datetime(2026, 12, 15, 17, tzinfo=UTC)  # Midnight on December 16 in Vietnam.
     try:
@@ -33,9 +33,22 @@ def test_public_half_hour_availability_uses_venue_hours_and_bookings(test_databa
             )
             db.add(venue)
             db.flush()
-            first, second, inactive = (
-                Court(venue_id=venue.id, name=name, hourly_price_vnd=120000, is_active=active)
-                for name, active in (("Court 1", True), ("Court 2", True), ("Inactive", False))
+            first = Court(
+                venue_id=venue.id,
+                name="Court 1",
+                hourly_price_vnd=120000,
+                opening_hour=0,
+                closing_hour=24,
+            )
+            second = Court(
+                venue_id=venue.id,
+                name="Court 2",
+                hourly_price_vnd=120000,
+                opening_hour=10,
+                closing_hour=18,
+            )
+            inactive = Court(
+                venue_id=venue.id, name="Inactive", hourly_price_vnd=120000, is_active=False
             )
             db.add_all([first, second, inactive])
             db.flush()
@@ -90,7 +103,10 @@ def test_public_half_hour_availability_uses_venue_hours_and_bookings(test_databa
                 other = client.get(
                     f"/api/v1/courts/{second.id}/availability", params={"date": "2026-12-16"}
                 ).json()
-                assert all(slot["available"] for slot in other["slots"][1:])
+                assert len(other["slots"]) == 16
+                assert other["slots"][0]["startAt"] == "2026-12-16T03:00:00Z"
+                assert other["slots"][-1]["endAt"] == "2026-12-16T11:00:00Z"
+                assert all(slot["available"] for slot in other["slots"])
                 assert (
                     client.get(
                         f"/api/v1/courts/{inactive.id}/availability", params={"date": "2026-12-16"}
@@ -103,6 +119,13 @@ def test_public_half_hour_availability_uses_venue_hours_and_bookings(test_databa
                 assert client.get(path, params={"date": "not-a-date"}).status_code == 422
                 detail = client.get(f"/api/v1/venues/{venue.id}").json()
                 assert detail["openingTime"] == "00:00"
+                second_court = next(
+                    court for court in detail["courts"] if court["id"] == str(second.id)
+                )
+                assert (second_court["openingTime"], second_court["closingTime"]) == (
+                    "10:00",
+                    "18:00",
+                )
             connection.rollback()
     finally:
         engine.dispose()

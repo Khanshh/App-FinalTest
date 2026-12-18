@@ -6,8 +6,8 @@
 
 ## Hiện trạng workspace
 
-- Mobile có Expo base và home mẫu. Backend có FastAPI base, health/readiness và Alembic.
-- Source có Identity/OTP/phiên, Notifications và migration đến `0005_password_auth`; Notifications API vẫn chờ gắn người dùng đã xác thực. Chưa có booking hoặc thanh toán. Tình trạng tích hợp trên máy thành viên khác phụ thuộc Git và migration.
+- `v3` có Identity, danh mục sân, lịch trống, báo giá/giữ chỗ, backend checkout SePay, lịch cá nhân, đánh giá, chat, inbox qua Bearer và luồng chủ sân local. Các phần này có mức độ tích hợp khác nhau; chưa coi là hoàn tất nghiệp vụ.
+- Alembic head là `0013_merge_owner_bookings`. Admin Web nằm ở nhánh riêng; chưa có luồng duyệt hồ sơ xuyên mobile–Admin trên `v3`. Chính sách hủy/hoàn tiền, đối soát giao dịch ngoại lệ và chuẩn bị thanh toán thật vẫn cần chốt.
 - Database test và local tách biệt. Chi tiết schema hiện hành và dự kiến: [DATABASE.md](DATABASE.md).
 
 ## Thứ tự đề xuất
@@ -24,10 +24,10 @@ Các điểm còn mở: xác minh tích hợp Identity trên PostgreSQL/Android 
 
 | Nhóm | Đã có trong repository | Cần làm/kiểm chứng tiếp |
 |---|---|---|
-| Mobile foundation | Expo Router, Home mẫu, đăng ký/đăng nhập/quên mật khẩu, Paper, HTTP client, query và test cơ sở. | Kiểm tra các luồng Identity trên emulator; chưa có booking và API nghiệp vụ sân. |
+| Mobile | Expo Router, Identity, tìm sân, chọn giờ, lịch cá nhân và màn checkout QR; có màn chủ sân local. | Kiểm chứng luồng production trên Android, OTP thật, cấu hình SePay và APK độc lập. |
 | Backend foundation | FastAPI, hai health endpoint, settings, SQLAlchemy/Alembic và test cơ sở. | Review/kiểm tra trên máy thành viên; không xem health là hoàn thành API nghiệp vụ. |
-| Identity schema | Model và migration đến `0005` cho Gmail/mật khẩu, OTP đăng ký/khôi phục và phiên. | Review/test PostgreSQL riêng, Gmail SMTP thật và role enforcement nghiệp vụ. |
-| Feature kinh doanh | Tài liệu màn hình và các đề xuất schema. | Xác nhận nghiệp vụ/API/schema theo từng module trước khi phát triển; chưa có booking, payment hay owner APIs. |
+| Identity schema | Model và migration bảo toàn tài khoản Gmail cũ, OTP đăng ký/khôi phục, phiên và role. | Kiểm chứng Gmail SMTP thật và luồng cấp quyền từ Admin. |
+| Nghiệp vụ | Có API sân, booking, payment, owner, khách đánh giá, chat và inbox. | Chốt đối soát/hủy/hoàn tiền; tích hợp Admin và xác định phạm vi ưu đãi, review công khai, push. |
 
 ### Cách giao và nghiệm thu task
 

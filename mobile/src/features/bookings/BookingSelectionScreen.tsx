@@ -47,6 +47,8 @@ function SelectionForm({ venue }: { venue: VenueDetail }) {
   const courts = venue.courts.filter(court => court.venueId === venue.id);
   const [courtId, setCourtId] = useState('');
   const selectedCourt = courts.find(court => court.id === courtId) ?? (courts.length === 1 ? courts[0] : undefined);
+  const openingTime = selectedCourt?.openingTime ?? venue.openingTime;
+  const closingTime = selectedCourt?.closingTime ?? venue.closingTime;
   const [day, setDay] = useState(() => vietnamDateKey(new Date()));
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [start, setStart] = useState('');
@@ -67,7 +69,7 @@ function SelectionForm({ venue }: { venue: VenueDetail }) {
       if (!/^\d+$/.test(players) || playerCount < 1 || playerCount > 2_147_483_647) {
         throw new Error('Số người phải là số nguyên dương hợp lệ.');
       }
-      period = bookingRangeInUtc(day, start, end, venue.openingTime, venue.closingTime);
+      period = bookingRangeInUtc(day, start, end, openingTime, closingTime);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Khung giờ không hợp lệ.');
       return;
@@ -116,7 +118,7 @@ function SelectionForm({ venue }: { venue: VenueDetail }) {
             if (date) { setDay(pickerDateKey(date)); setError(''); }
             setDatePickerOpen(false);
           }} />}
-        <Text variant="bodySmall">Giờ Việt Nam · {venue.openingTime}–{venue.closingTime} (HH:mm)</Text>
+        <Text variant="bodySmall">Giờ Việt Nam · {openingTime}–{closingTime} (HH:mm)</Text>
         <TextInput mode="outlined" label="Giờ bắt đầu" accessibilityLabel="Giờ bắt đầu" value={start} maxLength={5} editable={!pending}
           onChangeText={(value) => { setStart(value); setError(''); }} />
         <TextInput mode="outlined" label="Giờ kết thúc" accessibilityLabel="Giờ kết thúc" value={end} maxLength={5} editable={!pending}
