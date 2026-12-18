@@ -1,18 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { router } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Alert } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useSession } from '@/features/auth/SessionProvider';
 import { theme } from '@/theme/theme';
-import { messagesApi, type ChatMessage } from '../api';
+import { messageInboxKey, messagesApi, type ChatMessage, type Conversation } from '../api';
 import { ChatScreen } from './ChatScreen';
 
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), canGoBack: () => true },
-  useLocalSearchParams: () => ({ conversationId: 'chat-a' }),
+  useLocalSearchParams: jest.fn(),
 }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.setTimeout(60_000);
@@ -29,9 +29,25 @@ const received: ChatMessage = {
 
 let client: QueryClient;
 
-async function openChat() {
+const venueChat: Conversation = {
+  id: 'chat-a', kind: 'VENUE', venue: { id: 'venue-a', name: 'CLB Hải Lâm' },
+  otherParticipant: { id: 'user-b', displayName: 'Bình Nguyễn', memberKind: 'OWNER' },
+  lastMessage: null, unreadCount: 0, needsReply: false, supportAssignment: null,
+  updatedAt: '2026-12-13T10:00:00Z',
+};
+
+function inboxPage(items: Conversation[]) {
+  return { items, page: 0, size: 100, totalElements: items.length };
+}
+
+beforeEach(() => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({ conversationId: 'chat-a' });
+  jest.spyOn(messagesApi, 'list').mockResolvedValue(inboxPage([]));
+});
+
+async function openChat(userId = 'user-a', cached?: Conversation) {
   jest.mocked(useSession).mockReturnValue({
-    session: { userId: 'user-a', accessToken: 'token-a' } as ReturnType<typeof useSession>['session'],
+    session: { userId, accessToken: 'token-a' } as ReturnType<typeof useSession>['session'],
     signIn: jest.fn(), signInDevelopment: jest.fn(), signOut: jest.fn(),
   });
   jest.spyOn(messagesApi, 'markRead').mockResolvedValue({ lastReadSequence: 2, unreadCount: 0 });
@@ -39,6 +55,9 @@ async function openChat() {
     queries: { retry: false, gcTime: Infinity },
     mutations: { retry: false, gcTime: Infinity },
   } });
+  if (cached) {
+    client.setQueryData(messageInboxKey(userId, 'owner'), { pages: [inboxPage([cached])], pageParams: [0] });
+  }
   return render(<QueryClientProvider client={client}>
     <SafeAreaProvider><PaperProvider theme={theme} settings={{ icon: () => null }}>
       <ChatScreen />
@@ -76,16 +95,55 @@ it('offers recall only on the sender’s message and replaces it after confirmat
   expect(screen.getByText(received.text!)).toBeTruthy();
 });
 
-it('clears the thread through the displayed sequence only after confirmation', async () => {
-  const history = jest.spyOn(messagesApi, 'history').mockResolvedValue(mockHistory([own, received]));
-  const remove = jest.spyOn(messagesApi, 'deleteConversation').mockImplementation(async () => {
-    history.mockResolvedValue(mockHistory([]));
-  });
-  const confirm = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+it('renders message history without quick replies or a thread delete action', async () => {
+  jest.spyOn(messagesApi, 'history').mockResolvedValue(mockHistory([own, { ...received, text: 'Giữ chỗ 10 phút' }]));
   await openChat();
-  await fireEvent.press(await screen.findByLabelText('Xóa đoạn chat'));
-  expect(remove).not.toHaveBeenCalled();
-  await act(async () => confirm.mock.calls[0][2]!.find(button => button.text === 'Xóa đoạn chat')!.onPress!());
-  expect(remove).toHaveBeenCalledWith('token-a', 'chat-a', received.sequence);
-  await waitFor(() => expect(router.back).toHaveBeenCalled());
+  expect(await screen.findByText('Giữ chỗ 10 phút')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Gửi bảng giá|Gửi lịch trống|Giữ chỗ 10 phút/ })).toBeNull();
+  expect(screen.queryByLabelText('Xóa đoạn chat')).toBeNull();
+  expect(screen.getByLabelText('Chọn ảnh để gửi')).toBeTruthy();
+  expect(screen.getByLabelText('Gửi tin nhắn')).toBeTruthy();
+});
+
+it('shows the venue name to the customer even before the first message', async () => {
+  jest.mocked(messagesApi.list).mockResolvedValue(inboxPage([venueChat]));
+  jest.spyOn(messagesApi, 'history').mockResolvedValue(mockHistory([]));
+  await openChat();
+  await screen.findByText('Bắt đầu cuộc trò chuyện bằng một tin nhắn.');
+  expect(await screen.findByPlaceholderText('Trả lời CLB Hải Lâm…')).toBeTruthy();
+  expect(screen.queryByText('Bình Nguyễn')).toBeNull();
+  expect(screen.getByText('CH')).toBeTruthy();
+  expect(screen.getByText('Chủ sân')).toBeTruthy();
+  expect(screen.getAllByText('CLB Hải Lâm')).toHaveLength(1);
+});
+
+it('shows the customer to the owner and keeps the venue separate', async () => {
+  jest.spyOn(messagesApi, 'history').mockResolvedValue(mockHistory([own, received]));
+  await openChat('user-b', { ...venueChat, otherParticipant: own.sender });
+  expect(await screen.findByText('An')).toBeTruthy();
+  expect(screen.getByText('Khách hàng')).toBeTruthy();
+  expect(screen.getByText('CLB Hải Lâm')).toBeTruthy();
+});
+
+it('keeps the system support header separate from venue chat', async () => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({ conversationId: 'chat-a', kind: 'SUPPORT' });
+  jest.spyOn(messagesApi, 'history').mockResolvedValue(mockHistory([]));
+  await openChat();
+  expect(await screen.findByText('Shuttle · Hỗ trợ')).toBeTruthy();
+  expect(screen.getByText('Hỗ trợ hệ thống')).toBeTruthy();
+  expect(screen.queryByText('Trao đổi về đặt sân')).toBeNull();
+});
+
+it('keeps text sending available from the composer', async () => {
+  jest.spyOn(messagesApi, 'history').mockResolvedValue(mockHistory([own]));
+  const send = jest.spyOn(messagesApi, 'send').mockResolvedValue({
+    ...own, id: 'sent', sequence: 2, text: 'Xin chào',
+  });
+  await openChat();
+  await screen.findByText('Tin của tôi');
+  await fireEvent.changeText(screen.getByLabelText('Nhập tin nhắn'), 'Xin chào');
+  await fireEvent.press(screen.getByRole('button', { name: 'Gửi tin nhắn' }));
+  await waitFor(() => expect(send).toHaveBeenCalledWith('token-a', 'chat-a', {
+    type: 'TEXT', text: 'Xin chào', clientMessageId: expect.any(String),
+  }));
 });

@@ -55,7 +55,7 @@ export const messageHistoryKey = (userId?: string, conversationId?: string) =>
 export const messagesApi = {
   async list(
     accessToken: string,
-    box: 'customer' | 'owner',
+    box: 'customer' | 'owner' | undefined,
     page: number,
     size = 50,
     signal?: AbortSignal,
