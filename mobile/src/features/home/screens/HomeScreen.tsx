@@ -99,7 +99,7 @@ export function HomeScreen({ fullName, onGuestLogin }: { fullName?: string; onGu
           </Reveal>
         </MotionPressable>)}
       </ScrollView>
-      <BottomNav active="home" isGuest={Boolean(onGuestLogin)} />
+      <BottomNav isGuest={Boolean(onGuestLogin)} />
     </SafeAreaView>
   );
 }

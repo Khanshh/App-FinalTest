@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { IconButton } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,7 +13,7 @@ import { ApiError, http } from '@/lib/http';
 import type { Page } from '@/lib/apiTypes';
 import { fontFamily, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
-import { messageInboxKey, messagesApi, type ChatMessage, type Conversation, type MessageHistory } from '../api';
+import { messageHistoryKey, messageInboxKey, messagesApi, type ChatMessage, type Conversation, type MessageHistory } from '../api';
 
 import { Icon, Text } from '../presentation';
 
@@ -51,7 +51,7 @@ export function ChatScreen() {
   const { contentWidth, horizontalInset: gutter } = usePageLayout({ spacing: 12 });
   const colors = useDesignColors();
   const styles = makeStyles(colors);
-  const { conversationId } = useLocalSearchParams<{ conversationId: string }>();
+  const { conversationId, kind } = useLocalSearchParams<{ conversationId: string; kind?: string }>();
   const id = Array.isArray(conversationId) ? conversationId[0] : conversationId;
   const { session } = useSession();
   const client = useQueryClient();
@@ -59,7 +59,7 @@ export function ChatScreen() {
   const [pendingImage, setPendingImage] = useState<{ uri: string; mediaAssetId: string } | null>(null);
   const readThrough = useRef(0);
   const listRef = useRef<FlatList<ChatMessage>>(null);
-  const historyKey = ['messages', 'history', session?.userId, id] as const;
+  const historyKey = messageHistoryKey(session?.userId, id);
 
   const history = useInfiniteQuery({
     queryKey: historyKey,
@@ -78,7 +78,7 @@ export function ChatScreen() {
     readThrough.current = 0;
   }, [id, session?.userId]);
 
-  const inboxConversation = useMemo(() => {
+  const cachedConversation = (() => {
     if (!id || !session) return undefined;
     for (const box of ['owner', 'customer'] as const) {
       const cached = client.getQueryData<InfiniteData<Page<Conversation>>>(messageInboxKey(session.userId, box));
@@ -86,7 +86,20 @@ export function ChatScreen() {
       if (match) return match;
     }
     return undefined;
-  }, [client, id, session]);
+  })();
+  const summary = useQuery({
+    queryKey: ['messages', session?.userId, 'conversation-summary', id],
+    enabled: Boolean(id && session?.accessToken && !cachedConversation && kind !== 'SUPPORT'),
+    queryFn: async ({ signal }) => {
+      for (let page = 0; ; page++) {
+        const result = await messagesApi.list(session!.accessToken, undefined, page, 100, signal);
+        const match = result.items.find(item => item.id === id);
+        if (match) return match;
+        if (!result.items.length || (result.page + 1) * result.size >= result.totalElements) return null;
+      }
+    },
+  });
+  const conversation = cachedConversation ?? summary.data;
 
   const messages = useMemo(() => history.data
     ? mergeMessages(...history.data.pages.map(page => page.items))
@@ -94,33 +107,25 @@ export function ChatScreen() {
   const latestVisibleSequence = messages.at(-1)?.sequence;
   const latestHistorySequence = history.data?.pages[0]?.latestSequence;
   const currentUserId = session?.userId;
-  const counterpart = messages.find(message => message.sender.id !== currentUserId)?.sender.displayName;
-  const title = inboxConversation?.otherParticipant?.displayName || counterpart || 'Hội thoại';
-  const memberKind = inboxConversation?.otherParticipant?.memberKind;
-  const subtitle = inboxConversation?.kind === 'SUPPORT' ? 'Hỗ trợ'
-    : memberKind === 'CUSTOMER'
-      ? 'Khách hàng'
-      : memberKind === 'OWNER'
-        ? 'Chủ sân'
-        : memberKind || 'Khách hàng';
-  const contextLabel = inboxConversation?.venue?.name || 'Trao đổi về đặt sân';
+  const otherSender = session && messages.find(({ sender }) =>
+    sender.id !== session.userId && (sender.memberKind === 'OWNER' || sender.memberKind === 'CUSTOMER'),
+  )?.sender;
+  const participant = conversation?.otherParticipant ?? otherSender;
+  const isSupport = (conversation?.kind ?? kind) === 'SUPPORT';
+  const isVenueContact = participant?.memberKind === 'OWNER';
+  const venueName = conversation?.venue?.name?.trim();
+  const title = isSupport ? 'Shuttle · Hỗ trợ'
+    : isVenueContact ? venueName || 'Cơ sở sân' : participant?.displayName.trim() || 'Hội thoại';
+  const subtitle = isSupport ? 'Hỗ trợ hệ thống'
+    : isVenueContact ? 'Chủ sân'
+      : participant?.memberKind === 'CUSTOMER' ? 'Khách hàng' : undefined;
+  const contextLabel = venueName || 'Trao đổi về đặt sân';
   const imageBase = http.defaults.baseURL ?? '';
 
   const invalidateInboxes = (userId: string) => Promise.all([
     client.invalidateQueries({ queryKey: messageInboxKey(userId, 'customer') }),
     client.invalidateQueries({ queryKey: messageInboxKey(userId, 'owner') }),
   ]);
-
-  const removeConversation = useMutation({
-    mutationFn: (throughSequence: number) => messagesApi.deleteConversation(session!.accessToken, id!, throughSequence),
-    onSuccess: async () => {
-      await client.resetQueries({ queryKey: historyKey });
-      await invalidateInboxes(session!.userId);
-      if (router.canGoBack()) router.back();
-      else router.replace('/messages');
-    },
-    onError: error => Alert.alert('Không thể xóa đoạn chat', errorText(error)),
-  });
 
   const removeMessage = useMutation({
     mutationFn: (messageId: string) => messagesApi.deleteMessage(session!.accessToken, id!, messageId),
@@ -206,36 +211,18 @@ export function ChatScreen() {
     send.mutate({ type: 'IMAGE', mediaAssetIds: [pendingImage.mediaAssetId], clientMessageId: makeMessageId() });
   }
 
-  function confirmConversationDeletion() {
-    const latestPage = history.data?.pages[0];
-    if (!latestPage || removeConversation.isPending) return;
-    Alert.alert('Xóa đoạn chat?', 'Lịch sử đến thời điểm này sẽ biến mất ở phía bạn. Đoạn chat sẽ hiện lại khi có tin nhắn mới.', [
-      { text: 'Hủy', style: 'cancel' },
-      { text: 'Xóa đoạn chat', style: 'destructive', onPress: () => removeConversation.mutate(latestPage.latestSequence ?? 0) },
-    ]);
-  }
-
   function confirmMessageDeletion(messageId: string) {
-    if (removeMessage.isPending || removeConversation.isPending) return;
+    if (removeMessage.isPending) return;
     Alert.alert('Thu hồi tin nhắn?', 'Cả hai bên sẽ thấy thông báo tin nhắn đã được thu hồi.', [
       { text: 'Hủy', style: 'cancel' },
       { text: 'Thu hồi', style: 'destructive', onPress: () => removeMessage.mutate(messageId) },
     ]);
   }
 
-  const context = (
+  const context = !isSupport && !isVenueContact && (
     <View style={[styles.context, { marginHorizontal: compact ? 0 : gutter }]}>
       <Icon source="calendar-check" size={14} color={colors.muted} />
       <Text numberOfLines={1} style={styles.contextText}>{contextLabel}</Text>
-    </View>
-  );
-  const quickReplies = (
-    <View style={[styles.quickReplies, { marginHorizontal: compact ? 0 : gutter }]}>
-      {['Gửi bảng giá', 'Gửi lịch trống', 'Giữ chỗ 10 phút'].map(action => (
-        <Pressable key={action} accessibilityRole="button" onPress={() => setText(action)} style={styles.quickReply}>
-          <Text style={styles.quickReplyText}>{action}</Text>
-        </Pressable>
-      ))}
     </View>
   );
 
@@ -247,13 +234,8 @@ export function ChatScreen() {
         <View style={styles.avatar}><Text style={styles.avatarText}>{initials(title)}</Text></View>
         <View style={styles.headerCopy}>
           <Text numberOfLines={1} style={styles.headerTitle}>{title}</Text>
-          <Text numberOfLines={1} style={styles.headerSubtitle}>{subtitle}</Text>
+          {subtitle && <Text numberOfLines={1} style={styles.headerSubtitle}>{subtitle}</Text>}
         </View>
-        {session && history.data && (
-          <IconButton icon="delete-outline" size={20} iconColor={colors.ink}
-            accessibilityLabel="Xóa đoạn chat" disabled={removeConversation.isPending || removeMessage.isPending || send.isPending}
-            onPress={confirmConversationDeletion} />
-        )}
       </View>
 
       {!compact && context}
@@ -264,7 +246,6 @@ export function ChatScreen() {
         <FlatList
           style={{ flex: 1 }}
           keyboardShouldPersistTaps="handled"
-          ListFooterComponent={compact ? quickReplies : undefined}
           ref={listRef}
           data={messages}
           keyExtractor={item => item.id}
@@ -302,7 +283,7 @@ export function ChatScreen() {
                 <View style={styles.messageMeta}>
                   <Text style={styles.messageTime}>{formatTime(item.createdAt)}</Text>
                   {canDelete && <Pressable accessibilityRole="button" accessibilityLabel="Thu hồi tin nhắn"
-                    hitSlop={8} disabled={removeMessage.isPending || removeConversation.isPending}
+                    hitSlop={8} disabled={removeMessage.isPending}
                     onPress={() => confirmMessageDeletion(item.id)}>
                     <Text style={styles.messageTime}>Thu hồi</Text>
                   </Pressable>}
@@ -317,8 +298,6 @@ export function ChatScreen() {
         onRetry={() => { if (send.variables) send.mutate(send.variables); }} />}
       {upload.isError && <FeedbackState kind="error" message={errorText(upload.error)}
         onRetry={() => { if (upload.variables) upload.mutate(upload.variables); }} />}
-
-      {!compact && quickReplies}
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={[styles.composer, { paddingHorizontal: gutter }]}>
@@ -345,7 +324,7 @@ export function ChatScreen() {
           </View>
           <MotionPressable accessibilityRole="button" style={styles.sendButton}
             accessibilityLabel={pendingImage ? 'Gửi ảnh' : 'Gửi tin nhắn'}
-            disabled={(!pendingImage && !text.trim()) || send.isPending || removeConversation.isPending || !session}
+            disabled={(!pendingImage && !text.trim()) || send.isPending || !session}
             onPress={pendingImage ? sendImage : sendText}>
             <Icon source="send" size={18} color={colors.onAccent} />
           </MotionPressable>
@@ -366,7 +345,6 @@ const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.cr
   headerSubtitle: { color: colors.muted, fontSize: 10.5 },
   context: { marginVertical: 12, paddingHorizontal: 11, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.surface, borderRadius: 12 },
   contextText: { flex: 1, color: colors.muted, fontSize: 11.5 },
-  orderChipText: { color: colors.accent, fontSize: 10.5, fontWeight: '600' },
   messageList: { flexGrow: 1, paddingVertical: 4, justifyContent: 'flex-end', gap: 10 },
   dateLabel: { alignSelf: 'center', color: colors.faint, fontSize: 10 },
   loadOlder: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 12 },
@@ -381,9 +359,6 @@ const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.cr
   messageTextOwn: { color: colors.onAccent },
   messageImage: { aspectRatio: 22 / 17, borderRadius: 10, backgroundColor: colors.line },
   messageTime: { color: colors.faint, fontSize: 9.5 },
-  quickReplies: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 12, gap: 6 },
-  quickReply: { paddingHorizontal: 9, paddingVertical: 7, borderRadius: 9, backgroundColor: colors.surface },
-  quickReplyText: { color: colors.muted, fontSize: 10.5, fontWeight: '500' },
   composer: { paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
   inputPill: { flex: 1, minHeight: 44, borderRadius: 22, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.surface },
   attachButton: { width: 26, height: 40, margin: 0 },

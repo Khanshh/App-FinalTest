@@ -5,6 +5,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FeedbackState } from '@/components/FeedbackState';
+import { BottomNav } from '@/components/BottomNav';
 import { ApiError } from '@/lib/http';
 import { useSession } from '@/features/auth/SessionProvider';
 import { MotionPressable } from '@/components/Motion';
@@ -12,8 +13,9 @@ import { spacing, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { messageInboxKey, messagesApi, type Conversation } from '../api';
 
-import { InboxNavigation } from '../InboxNavigation';
 import { Icon, Text } from '../presentation';
+import { SwipeableConversation } from '../SwipeableConversation';
+import { useInboxDeletion } from '../useInboxDeletion';
 
 type OwnerFilter = 'all' | 'pending' | 'replied';
 const filters: { key: OwnerFilter; label: string }[] = [
@@ -55,6 +57,7 @@ export function OwnerInboxScreen() {
   const colors = useDesignColors();
   const styles = makeStyles(colors);
   const { session } = useSession();
+  const deletion = useInboxDeletion();
   const [filter, setFilter] = useState<OwnerFilter>('all');
   const key = messageInboxKey(session?.userId ?? 'signed-out', 'owner');
   const inbox = useInfiniteQuery({
@@ -123,7 +126,7 @@ export function OwnerInboxScreen() {
                     key={option.key}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
-                    onPress={() => setFilter(option.key)}
+                    onPress={() => { deletion.closeRow(); setFilter(option.key); }}
                     style={[styles.segment, selected && styles.segmentSelected]}
                   >
                     <Text style={[styles.filterText, selected && styles.filterTextSelected]}>{option.label}</Text>
@@ -133,15 +136,20 @@ export function OwnerInboxScreen() {
             </View>
           </>
         )}
-        renderItem={({ item }) => (
-          <OwnerConversationRow
-            styles={styles}
-            item={item}
-            onPress={() => router.push(`/messages/${item.id}`)}
-          />
-        )}
+        renderItem={({ item }) => {
+          const row = <OwnerConversationRow styles={styles} item={item} onPress={() => {
+            deletion.closeRow();
+            router.push(`/messages/${item.id}`);
+          }} />;
+          return session?.accessToken ? (
+            <SwipeableConversation disabled={deletion.isPending} onSwipe={deletion.onSwipe} onDelete={() => deletion.confirm(item)}>
+              {row}
+            </SwipeableConversation>
+          ) : row;
+        }}
         ItemSeparatorComponent={() => <View style={styles.divider} />}
         onEndReached={loadMore}
+        onScrollBeginDrag={deletion.closeRow}
         onEndReachedThreshold={0.25}
         ListEmptyComponent={!session ? <FeedbackState kind="empty" message="Đăng nhập để xem tin nhắn." /> : inbox.isLoading ? (
           <FeedbackState kind="loading" />
@@ -153,7 +161,7 @@ export function OwnerInboxScreen() {
         refreshing={inbox.isRefetching && !inbox.isFetchingNextPage}
         onRefresh={session ? () => void inbox.refetch() : undefined}
       />
-      <InboxNavigation onSwitchBox={() => void openCustomerInbox()} />
+      <BottomNav outline isGuest={!session} onActivePress={() => void openCustomerInbox()} />
     </SafeAreaView>
   );
 }

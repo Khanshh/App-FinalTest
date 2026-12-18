@@ -10,6 +10,7 @@ const mockPush = jest.fn();
 
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), push: jest.fn() },
+  usePathname: () => '/venues',
   useRouter: () => ({ push: mockPush, back: jest.fn() }),
 }));
 

@@ -123,7 +123,7 @@ export function VenueSearchScreen() {
   }
 
   return (
-    <Screen safeTop footer={<BottomNav active="venues" isGuest={!session} />}>
+    <Screen safeTop footer={<BottomNav isGuest={!session} />}>
       <Text style={[styles.heading, { color: theme.colors.onBackground }]}>
         Tìm sân
       </Text>

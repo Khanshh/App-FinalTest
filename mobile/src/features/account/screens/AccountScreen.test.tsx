@@ -14,6 +14,7 @@ const createTestClient = () => new QueryClient({
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: jest.fn() }),
+  usePathname: () => '/account',
 }));
 
 jest.mock('expo-secure-store', () => ({

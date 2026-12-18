@@ -1,6 +1,7 @@
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import '@/config/env';
 import { MotionPage, ReducedMotion, useSystemReducedMotion } from '@/components/Motion';
@@ -21,9 +22,11 @@ export default function RootLayout() {
 
   if (!fontsReady && !fontError) return null;
   return (
-    <AppProviders>
-      <Navigation />
-    </AppProviders>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <AppProviders>
+        <Navigation />
+      </AppProviders>
+    </GestureHandlerRootView>
   );
 }
 

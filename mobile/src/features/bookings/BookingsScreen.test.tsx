@@ -6,7 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { bookingsApi, type Booking } from './api';
 import { BookingsScreen } from './BookingsScreen';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn() }, usePathname: () => '/bookings' }));
 jest.mock('@/features/auth/SessionProvider', () => ({
   useSession: () => ({ session: { userId: 'user', accessToken: 'token' } }),
 }));

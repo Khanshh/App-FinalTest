@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { Icon, Text, useTheme } from 'react-native-paper';
 
@@ -19,12 +19,29 @@ const TABS: { key: MainTab; icon: string; label: string; route: '/home' | '/venu
 
 const outlineIcons: Record<MainTab, IconName> = { home: 'house', venues: 'search', bookings: 'calendar-check', messages: 'message-circle', account: 'user-round' };
 
-export function BottomNav({ active, isGuest = false, compact = false }: { active: MainTab; isGuest?: boolean; compact?: boolean }) {
+export function mainTabForPath(pathname: string): MainTab | undefined {
+  if (pathname === '/') return 'home';
+  const section = pathname.split('/')[1];
+  if (section === 'booking') return 'bookings';
+  if (section === 'owner') return 'account';
+  return TABS.find(tab => tab.key === section)?.key;
+}
+
+export function BottomNav({ isGuest = false, compact = false, outline = false, onActivePress }: {
+  isGuest?: boolean;
+  compact?: boolean;
+  outline?: boolean;
+  onActivePress?: () => void;
+}) {
+  const active = mainTabForPath(usePathname());
   const theme = useTheme();
   const { column } = usePageLayout({ inset: 12 });
 
   function handlePress(tab: (typeof TABS)[number]) {
-    if (tab.key === active || !tab.route) return;
+    if (tab.key === active) {
+      onActivePress?.();
+      return;
+    }
     if (tab.key === 'home' && isGuest) {
       router.replace({ pathname: '/', params: { screen: 'guest' } });
       return;
@@ -49,17 +66,17 @@ export function BottomNav({ active, isGuest = false, compact = false }: { active
       <View style={[column, styles.row, compact && { paddingTop: 11, paddingBottom: 4 }]}>
         {TABS.map((tab) => {
           const isActive = tab.key === active;
-          const available = Boolean(tab.route);
           return (
             <MotionPressable
               key={tab.key}
               style={[styles.item, compact && { minHeight: 39 }]}
               accessibilityRole="button"
-              accessibilityLabel={`${tab.label}${available ? '' : ', chưa khả dụng'}`}
+              accessibilityLabel={tab.label}
+              accessibilityHint={isActive && onActivePress ? 'Chuyển hộp thư khách hàng hoặc chủ sân' : undefined}
               accessibilityState={{ selected: isActive }}
               onPress={() => handlePress(tab)}
             >
-              {compact ? <OutlineIcon source={outlineIcons[tab.key]} size={21}
+              {compact || outline ? <OutlineIcon source={outlineIcons[tab.key]} size={21}
                 color={isActive ? theme.colors.primary : theme.colors.onSurfaceVariant} /> : <Icon
                 source={tab.icon}
                 size={22}
