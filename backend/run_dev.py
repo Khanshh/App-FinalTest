@@ -72,14 +72,16 @@ def port_available(port: int) -> bool:
     return True
 
 
-def watch_output(process: subprocess.Popen[str], receive: Callable[[str], None]) -> None:
+def watch_output(process: subprocess.Popen[str], receive: Callable[[str], None]) -> Thread:
     def read() -> None:
         assert process.stdout is not None
         with process.stdout:
             for line in process.stdout:
                 receive(line)
 
-    Thread(target=read, daemon=True).start()
+    reader = Thread(target=read, daemon=True)
+    reader.start()
+    return reader
 
 
 class TunnelStatus:
@@ -151,13 +153,18 @@ def main() -> int:
     local_url = f"http://{HOST}:{port}"
     backend = tunnel = None
     tunnel_status = None
+    tunnel_reader = None
     try:
+        uvicorn_command = (
+            [str(Path(__file__).with_name("dev_uvicorn.py"))]
+            if sys.platform == "win32"
+            else ["-m", "uvicorn"]
+        )
         try:
             backend = start_process(
                 [
                     sys.executable,
-                    "-m",
-                    "uvicorn",
+                    *uvicorn_command,
                     "app.main:app",
                     "--reload",
                     "--host",
@@ -194,6 +201,7 @@ def main() -> int:
 
         print(f"FastAPI Local URL: {local_url}")
         print(f"Swagger URL: {local_url}/docs")
+        print(f"SePay Webhook URL (local): {local_url}{SEPAY_PATH}")
         if not settings.ngrok_enabled or settings.app_env != "local":
             print("Trạng thái tunnel: tắt.")
         elif (public_url := public_url_for(settings.ngrok_domain)) is None:
@@ -214,6 +222,8 @@ def main() -> int:
                         "stdout",
                         "--log-format",
                         "json",
+                        "--log-level",
+                        "info",
                     ],
                     BACKEND_DIR,
                 )
@@ -221,7 +231,7 @@ def main() -> int:
                 print("Trạng thái tunnel: lỗi. Không thể chạy ngrok CLI từ PATH.")
             else:
                 tunnel_status = TunnelStatus(public_url)
-                watch_output(tunnel, tunnel_status.receive)
+                tunnel_reader = watch_output(tunnel, tunnel_status.receive)
                 if wait_until_ready(
                     tunnel,
                     lambda: (
@@ -237,6 +247,8 @@ def main() -> int:
                     print("Trạng thái tunnel: online, đã kiểm tra readiness qua URL công khai.")
                 else:
                     if not stopping.is_set():
+                        if tunnel.poll() is not None:
+                            tunnel_reader.join(timeout=0.5)
                         reason = tunnel_status.failure(
                             "Ngrok thoát khi khởi động."
                             if tunnel.poll() is not None
@@ -247,7 +259,8 @@ def main() -> int:
                     tunnel = None
         while not stopping.is_set() and backend.poll() is None:
             if tunnel is not None and tunnel.poll() is not None:
-                assert tunnel_status is not None
+                assert tunnel_status is not None and tunnel_reader is not None
+                tunnel_reader.join(timeout=0.5)
                 reason = tunnel_status.failure("Tiến trình ngrok đã dừng.")
                 print(f"Trạng thái tunnel: offline. {reason} Backend local vẫn chạy.")
                 stop_process(tunnel)
@@ -258,11 +271,14 @@ def main() -> int:
             return 1
         return 0
     finally:
-        if tunnel is not None:
-            stop_process(tunnel)
-        if backend is not None:
-            stop_process(backend)
+        try:
+            if tunnel is not None:
+                stop_process(tunnel)
+        finally:
+            if backend is not None:
+                stop_process(backend)
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     sys.exit(main())
