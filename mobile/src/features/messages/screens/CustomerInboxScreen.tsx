@@ -6,6 +6,7 @@ import { IconButton } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FeedbackState } from '@/components/FeedbackState';
+import { BottomNav } from '@/components/BottomNav';
 import { ApiError } from '@/lib/http';
 import { useSession } from '@/features/auth/SessionProvider';
 import { MotionPressable } from '@/components/Motion';
@@ -14,7 +15,6 @@ import { usePageLayout } from '@/theme/usePageLayout';
 import { messageInboxKey, messagesApi, type Conversation } from '../api';
 import { customerPreviewConversations } from '../previewData';
 
-import { InboxNavigation } from '../InboxNavigation';
 import { Icon, Text } from '../presentation';
 
 type InboxFilter = 'all' | 'unread' | 'venue' | 'support';
@@ -204,7 +204,7 @@ export function CustomerInboxScreen() {
         onRefresh={() => void inbox.refetch()}
       />
 
-      <InboxNavigation onSwitchBox={() => void openOwnerInbox()} />
+      <BottomNav outline isGuest={!session} onActivePress={() => void openOwnerInbox()} />
     </SafeAreaView>
   );
 }

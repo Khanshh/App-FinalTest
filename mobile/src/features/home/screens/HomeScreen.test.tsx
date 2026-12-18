@@ -8,7 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import HomeRoute from '@/app/home';
 import { HomeScreen } from './HomeScreen';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() }, usePathname: () => '/home' }));
 jest.mock('@/features/notifications/NotificationBell', () => ({ NotificationBell: () => null }));
 jest.mock('@/features/venues/api', () => ({
   searchVenues: jest.fn().mockResolvedValue([{

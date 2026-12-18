@@ -90,7 +90,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
   }
 
   return (
-    <Screen safeTop={!forcedRole} footer={!forcedRole ? <BottomNav active="account" isGuest={!session} /> : undefined}>
+    <Screen safeTop={!forcedRole} footer={!forcedRole ? <BottomNav isGuest={!session} /> : undefined}>
       <View style={styles.topHeader}>
         <Text variant="headlineSmall" style={[styles.heading, { color: theme.colors.onBackground }]}>
           {t('account.title')}

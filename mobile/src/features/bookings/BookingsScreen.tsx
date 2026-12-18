@@ -157,7 +157,7 @@ export function BookingsScreen() {
         <FeedbackState kind="empty" message={pending ? 'Bạn đã đánh giá tất cả lượt chơi đủ điều kiện.' : 'Chưa có lịch ' + tabs[tab].toLowerCase() + '.'} />}
       ListFooterComponent={list.hasNextPage ? <Button loading={list.isFetchingNextPage} disabled={list.isFetching} onPress={() => void list.fetchNextPage()}>
         {list.isFetchNextPageError ? 'Thử tải lại' : 'Xem thêm'}</Button> : undefined} />
-    <BottomNav active="bookings" compact />
+    <BottomNav compact />
   </SafeAreaView>;
 }
 const styles = StyleSheet.create({

@@ -8,6 +8,7 @@ import { AccountScreen } from './AccountScreen';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
+  usePathname: () => '/account',
 }));
 
 jest.mock('expo-secure-store', () => ({
