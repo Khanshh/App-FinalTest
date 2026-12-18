@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.identity.models import User, UserRole
+from app.identity.otp import hash_password
 from app.main import create_app
 from app.media.models import MediaAsset
 from app.venue.service import create_venue
@@ -99,6 +100,10 @@ def test_chat_deletion_preserves_other_member_and_recalls_only_sender_message(
                 assert client.get(asset, headers=owner_headers).status_code == 200
                 assert client.delete(item_url, headers=owner_headers).status_code == 403
                 assert client.delete(item_url, headers=actor(outsider)).status_code == 404
+                assert (
+                    client.delete(chat, params=cutoff, headers=actor(outsider)).status_code == 404
+                )
+                assert client.get(history, headers=actor(outsider)).status_code == 404
 
                 assert client.delete(chat, params=cutoff, headers=owner_headers).status_code == 204
                 assert client.get(CONVERSATIONS, headers=owner_headers).json()["totalElements"] == 0
@@ -134,5 +139,85 @@ def test_chat_deletion_preserves_other_member_and_recalls_only_sender_message(
                 assert [item["id"] for item in owner_history["items"]] == [new_message.json()["id"]]
                 assert not owner_history["hasMoreBefore"]
                 assert len(client.get(history, headers=customer_headers).json()["items"]) == 2
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.integration
+def test_support_reuses_conversation_and_requires_admin_claim_before_reply(test_database_url):
+    engine = create_engine(test_database_url)
+    try:
+        with engine.connect() as connection, connection.begin() as transaction:
+            roles = {"requester": "CUSTOMER", "admin": "ADMIN", "other_admin": "ADMIN"}
+            accounts = {
+                name: {"email": f"{uuid4().hex}@gmail.com", "password": uuid4().hex}
+                for name in roles
+            }
+            with (
+                Session(connection, join_transaction_mode="create_savepoint") as seed,
+                seed.begin(),
+            ):
+                for name, credentials in accounts.items():
+                    user = User(
+                        id=uuid4(),
+                        email=credentials["email"],
+                        password_hash=hash_password(credentials["password"]),
+                    )
+                    seed.add(user)
+                    seed.flush()
+                    seed.add(UserRole(user_id=user.id, role_code=roles[name]))
+
+            def request_db():
+                with Session(connection, join_transaction_mode="create_savepoint") as session:
+                    yield session
+
+            app = create_app()
+            app.dependency_overrides[get_db] = request_db
+            with TestClient(app) as client:
+                headers = {}
+                for name, credentials in accounts.items():
+                    result = client.post("/api/v1/auth/login", json=credentials)
+                    assert result.status_code == 200
+                    headers[name] = {"Authorization": f"Bearer {result.json()['accessToken']}"}
+
+                requester = headers["requester"]
+                admin = headers["admin"]
+                other_admin = headers["other_admin"]
+                create = client.post(CONVERSATIONS, headers=requester, json={"kind": "SUPPORT"})
+                assert create.status_code == 201
+                convo = create.json()
+                duplicate = client.post(CONVERSATIONS, headers=requester, json={"kind": "SUPPORT"})
+                assert duplicate.status_code == 200
+                assert duplicate.json() == convo
+
+                chat = f"{CONVERSATIONS}/{convo['id']}"
+                messages = f"{chat}/messages"
+                queue = {"box": "support"}
+                assert client.get(CONVERSATIONS, headers=requester, params=queue).status_code == 403
+                items = client.get(CONVERSATIONS, headers=admin, params=queue).json()["items"]
+                assert any(
+                    item["id"] == convo["id"] and item["supportAssignment"] == "UNASSIGNED"
+                    for item in items
+                )
+                customer_message = {
+                    "clientMessageId": str(uuid4()),
+                    "type": "TEXT",
+                    "text": "Hello",
+                }
+                reply = {"clientMessageId": str(uuid4()), "type": "TEXT", "text": "Support reply"}
+                assert (
+                    client.post(messages, headers=requester, json=customer_message).status_code
+                    == 201
+                )
+                assert client.post(messages, headers=admin, json=reply).status_code == 404
+                assert client.post(f"{chat}/claim", headers=admin).status_code == 200
+                assert client.post(f"{chat}/claim", headers=other_admin).status_code == 409
+                assert client.get(messages, headers=other_admin).status_code == 404
+                sent = client.post(messages, headers=admin, json=reply)
+                assert sent.status_code == 201
+                history = client.get(messages, headers=requester).json()["items"]
+                assert [message["text"] for message in history] == ["Hello", "Support reply"]
+
+            transaction.rollback()
     finally:
         engine.dispose()
