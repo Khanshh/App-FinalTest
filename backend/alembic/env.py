@@ -55,15 +55,50 @@ def stage_existing_venues(table: Table, _connection, **_kwargs) -> None:
     )
 
 
+def stage_existing_applications(table: Table, _connection, **_kwargs) -> None:
+    # Both published 0008 revisions create owner_applications. Keep the first
+    # table and its foreign keys intact until the 0014 reconciliation.
+    if table.name != "owner_applications":
+        return
+    script = context.get_context().script
+    if not any(
+        rev.revision == "0014_merge_owner_applications"
+        for rev in script.iterate_revisions(context.get_revision_argument(), "base")
+    ):
+        return
+    creating_admin = "facility_name" in table.c
+    existing_column = "venue_name" if creating_admin else "facility_name"
+    legacy = "owner_mobile_legacy" if creating_admin else "owner_admin_legacy"
+    context.execute(
+        f"""
+        DO $$
+        BEGIN
+            IF EXISTS (
+                SELECT 1 FROM pg_attribute
+                WHERE attrelid = to_regclass('owner_applications')
+                  AND attname = '{existing_column}' AND NOT attisdropped
+            ) THEN
+                ALTER TABLE owner_applications RENAME TO {legacy};
+                ALTER TABLE {legacy} RENAME CONSTRAINT owner_applications_pkey
+                    TO {legacy}_pkey;
+            END IF;
+        END
+        $$;
+        """
+    )
+
+
 def run_migrations() -> None:
     event.listen(Table, "before_create", stage_existing_venues)
     event.listen(Table, "before_create", stage_existing_bookings)
+    event.listen(Table, "before_create", stage_existing_applications)
     try:
         with context.begin_transaction():
             context.run_migrations()
     finally:
         event.remove(Table, "before_create", stage_existing_venues)
         event.remove(Table, "before_create", stage_existing_bookings)
+        event.remove(Table, "before_create", stage_existing_applications)
 
 
 def stage_existing_bookings(table: Table, _connection, **_kwargs) -> None:

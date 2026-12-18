@@ -1,0 +1,254 @@
+.account-page {
+  max-width: 1120px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.account-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.account-title {
+  margin: 0 !important;
+  color: #0e1613 !important;
+  font-size: 26px !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+}
+
+.account-subtitle {
+  margin: 4px 0 0;
+  color: #6d7a75;
+  font-size: 14px;
+}
+
+.account-admin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background-color: #e9f5f0;
+  color: #0e7a5a;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.account-grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 1fr) minmax(0, 1.25fr);
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 991px) {
+  .account-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.account-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.account-profile-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px;
+  border-radius: 18px;
+  background-color: #f5f7f6;
+}
+
+.account-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background-color: #e9f5f0;
+  color: #0e7a5a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.account-profile-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.account-profile-name {
+  color: #0e1613;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.account-profile-email {
+  color: #6d7a75;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.account-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.account-badge-primary {
+  background-color: #e9f5f0;
+  color: #0e7a5a;
+}
+
+.account-badge-light {
+  background-color: #ffffff;
+  color: #6d7a75;
+}
+
+.account-stats-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 16px;
+  border-radius: 18px;
+  background-color: #f5f7f6;
+}
+
+.account-stat-item {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.account-stat-val {
+  color: #0e1613;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.account-stat-label {
+  color: #6d7a75;
+  font-size: 12px;
+  text-align: center;
+}
+
+.account-stat-div {
+  width: 1px;
+  height: 32px;
+  background-color: #e7ebe9;
+  flex-shrink: 0;
+}
+
+.account-menu-group {
+  background-color: #f5f7f6;
+  border-radius: 18px;
+  padding: 6px 18px;
+  display: flex;
+  flex-direction: column;
+}
+
+.account-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding: 13px 8px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.account-menu-row:hover {
+  background-color: #edf1ef;
+}
+
+.account-menu-row:focus-visible {
+  outline: 2px solid #0e7a5a;
+  outline-offset: -2px;
+}
+
+.account-tile {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background-color: #ffffff;
+  color: #0e7a5a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.account-row-label {
+  flex: 1 1 0;
+  color: #0e1613;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+.account-row-meta {
+  color: #9da9a4;
+  font-size: 12.5px;
+}
+
+.account-row-divider {
+  height: 1px;
+  width: 100%;
+  background-color: #e7ebe9;
+}
+
+.account-chevron {
+  flex-shrink: 0;
+  color: #9da9a4;
+}
+
+.account-logout-btn {
+  height: 48px;
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid #e7ebe9;
+  background-color: #ffffff;
+  color: #6d7a75;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.account-logout-btn:hover {
+  background-color: #f8faf9;
+  color: #0e1613;
+}

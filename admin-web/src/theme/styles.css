@@ -1,0 +1,9 @@
+body {
+  margin: 0;
+}
+
+.shuttle-app {
+  min-height: 100vh;
+  display: flow-root;
+  background-color: var(--ant-color-bg-layout);
+}
