@@ -59,9 +59,11 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
   const [applicantName, setApplicantName] = useState(
     editingApp?.applicantName || profile.fullName || '',
   );
+  const [phoneDraft, setPhoneDraft] = useState<string>();
+  const contactPhone = phoneDraft ?? editingApp?.contactPhone ?? profile.phone ?? '';
   const [venueName, setVenueName] = useState(editingApp?.venueName || '');
   const [hourlyPrice, setHourlyPrice] = useState(
-    editingApp ? formatVndInput(editingApp.hourlyPriceVnd) : '120.000',
+    editingApp ? formatVndInput(editingApp.hourlyPriceVnd) : '',
   );
   const [address, setAddress] = useState(editingApp?.address || '');
   const [attachments, setAttachments] = useState<PickedAttachment[]>(() =>
@@ -156,6 +158,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
           venueName: venueName.trim(),
           hourlyPriceVnd: priceDigits,
           address: address.trim(),
+          contactPhone: contactPhone.trim(),
           attachments: attachmentUris,
         });
       } else {
@@ -164,7 +167,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
           venueName: venueName.trim(),
           hourlyPriceVnd: priceDigits,
           address: address.trim(),
-          contactPhone: profile.phone || undefined,
+          contactPhone: contactPhone.trim() || undefined,
           attachments: attachmentUris,
         });
       }
@@ -224,11 +227,29 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
             <TextInput
               value={applicantName}
               onChangeText={setApplicantName}
-              placeholder="Nguyễn Minh"
+              placeholder="Nhập họ tên"
               placeholderTextColor="#9CA3AF"
               style={styles.textInput}
             />
           </View>
+        </View>
+
+        <View style={styles.fieldGroup}>
+          <Text style={styles.fieldLabel}>Số điện thoại liên hệ</Text>
+          <View style={styles.inputBox}>
+            <TextInput
+              value={contactPhone}
+              onChangeText={setPhoneDraft}
+              keyboardType="phone-pad"
+              maxLength={20}
+              placeholder="Nhập số điện thoại liên hệ"
+              placeholderTextColor="#9CA3AF"
+              style={styles.textInput}
+            />
+          </View>
+          {!contactPhone.trim() && (
+            <Text>Cơ sở cần số liên hệ để hiển thị trong kết quả tìm sân.</Text>
+          )}
         </View>
 
         <View style={styles.fieldGroup}>
@@ -237,7 +258,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
             <TextInput
               value={venueName}
               onChangeText={setVenueName}
-              placeholder="Tân Bình Arena"
+              placeholder="Nhập tên cơ sở"
               placeholderTextColor="#9CA3AF"
               style={styles.textInput}
             />
@@ -265,7 +286,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
             <TextInput
               value={address}
               onChangeText={setAddress}
-              placeholder="145 Trường Chinh, P. Tân Hưng Thuận, Q.12"
+              placeholder="Nhập địa chỉ cơ sở"
               placeholderTextColor="#9CA3AF"
               style={styles.textInput}
               multiline

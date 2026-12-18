@@ -2,7 +2,6 @@ from fastapi import APIRouter
 
 from app.api.routes.account import router as account_router
 from app.api.routes.admin import router as admin_router
-from app.api.routes.dev_session import router as dev_session_router
 from app.api.routes.health import router as health_router
 from app.api.routes.otp import router as otp_router
 from app.api.routes.owner_applications import router as owner_applications_router
@@ -28,7 +27,6 @@ api_router.include_router(account_router, tags=["account"])
 api_router.include_router(owner_applications_router, tags=["owner-applications"])
 api_router.include_router(owner_venues_router, tags=["owner-venues"])
 api_router.include_router(venues_router, tags=["venues"])
-api_router.include_router(dev_session_router, tags=["development"])
 api_router.include_router(conversations_router, tags=["chat"])
 api_router.include_router(media_router, tags=["media"])
 api_router.include_router(venue_creation_router, tags=["venues"])

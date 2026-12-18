@@ -3,9 +3,10 @@ from hashlib import sha256
 from urllib.parse import urlencode
 from uuid import UUID, uuid4
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.booking.availability import occupied_bookings
 from app.booking.models import Booking, BookingSlot, PaymentAttempt
 from app.booking.schemas import (
     BookingCheckout,
@@ -77,24 +78,6 @@ def _calculate_quote(body: QuoteRequest, court: Court, venue: Venue, now: dateti
             422, "BOOKING_PRICE_INVALID", "Không thể thanh toán số tiền của khung giờ này."
         )
     return _quote(court, venue, start, end, court.hourly_price_vnd, total)
-
-
-def occupying_period(court_id: UUID, start: datetime, end: datetime, now: datetime):
-    return (
-        Booking.court_id == court_id,
-        Booking.start_at < end,
-        Booking.end_at > start,
-        or_(
-            Booking.status.in_(("CONFIRMED", "PENDING_PAYMENT")),
-            (Booking.status == "HELD") & (Booking.hold_expires_at > now),
-        ),
-    )
-
-
-def occupied_bookings(court_id: UUID, start: datetime, end: datetime, now: datetime):
-    return select(Booking.start_at, Booking.end_at).where(
-        *occupying_period(court_id, start, end, now)
-    )
 
 
 def _check_availability(db: Session, body: QuoteRequest, now: datetime) -> None:

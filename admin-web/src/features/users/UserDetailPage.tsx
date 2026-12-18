@@ -35,6 +35,14 @@ const applicationStatusLabels: Record<string, string> = {
   REJECTED: 'Từ chối',
 };
 
+const bookingStatusLabels: Record<string, string> = {
+  CONFIRMED: 'Đã xác nhận',
+  CANCELLED: 'Đã hủy',
+  PENDING_PAYMENT: 'Chờ thanh toán',
+  HELD: 'Đang giữ chỗ',
+  EXPIRED: 'Hết hạn',
+};
+
 const bookingBadgeClasses: Record<string, string> = {
   CONFIRMED: 'user-booking-badge user-booking-badge-confirmed',
   COMPLETED: 'user-booking-badge user-booking-badge-completed',
@@ -99,7 +107,7 @@ export function UserDetailPage() {
         <Typography.Title id="user-detail-title" level={1} className="users-title">
           {user.name}
         </Typography.Title>
-        <p className="users-subtitle">Khách hàng · Tham gia {formatShortDate(user.joinedAt)}</p>
+        <p className="users-subtitle">{user.roles.includes('ADMIN') ? 'Admin' : user.roles.includes('OWNER') ? 'Chủ sân' : 'Khách hàng'} · Tham gia {formatShortDate(user.joinedAt)}</p>
       </div>
 
       <div className="user-detail-grid">
@@ -133,7 +141,7 @@ export function UserDetailPage() {
             </div>
             <div className="user-detail-kv">
               <span className="user-detail-key">Trạng thái</span>
-              <span className="user-detail-val">{user.accountStatus}</span>
+              <span className="user-detail-val">{user.accountStatus ?? '—'}</span>
             </div>
             <div className="user-detail-kv">
               <span className="user-detail-key">Hồ sơ chủ sân</span>
@@ -167,7 +175,7 @@ export function UserDetailPage() {
                     bookingBadgeClasses[booking.status] ?? 'user-booking-badge user-booking-badge-completed'
                   }
                 >
-                  {booking.status}
+                  {bookingStatusLabels[booking.status] ?? booking.status}
                 </span>
               </div>
             ))

@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { messagesApi } from '@/features/messages/api';
+import { Pressable, StyleSheet, View } from 'react-native';
 import {
   Button,
   Card,
@@ -95,6 +97,23 @@ export function HelpSupportScreen() {
     }
   }
 
+  const [openingChat, setOpeningChat] = useState(false);
+  async function openChat() {
+    if (!session?.accessToken) {
+      setToast('Vui lòng đăng nhập để trò chuyện với hỗ trợ.');
+      return;
+    }
+    setOpeningChat(true);
+    try {
+      const conversation = await messagesApi.openSupport(session.accessToken);
+      router.push(`/messages/${conversation.id}`);
+    } catch {
+      setToast(t('common.error'));
+    } finally {
+      setOpeningChat(false);
+    }
+  }
+
   return (
     <Screen>
       <Searchbar
@@ -107,20 +126,12 @@ export function HelpSupportScreen() {
       <View style={styles.quickGrid}>
         <Pressable
           style={[styles.quickCard, { width: cardWidth, backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
-          onPress={() => setToast(t('help.quickChat'))}
+          onPress={openChat}
+          disabled={openingChat}
         >
           <Icon source="chat-outline" size={22} color={theme.colors.primary} />
           <Text variant="titleSmall" style={styles.bold}>
             {t('help.quickChat')}
-          </Text>
-        </Pressable>
-        <Pressable
-          style={[styles.quickCard, { width: cardWidth, backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
-          onPress={() => void Linking.openURL('tel:19001234')}
-        >
-          <Icon source="phone-outline" size={22} color={theme.colors.primary} />
-          <Text variant="titleSmall" style={styles.bold}>
-            {t('help.quickHotline')}
           </Text>
         </Pressable>
         <Pressable
@@ -141,26 +152,6 @@ export function HelpSupportScreen() {
             {t('help.quickReport')}
           </Text>
         </Pressable>
-      </View>
-
-      <View style={styles.darkBanner}>
-        <View style={styles.bannerText}>
-          <Text variant="titleSmall" style={styles.bannerTitle}>
-            {t('help.bannerTitle')}
-          </Text>
-          <Text variant="bodySmall" style={styles.bannerSub}>
-            {t('help.bannerSub')}
-          </Text>
-        </View>
-        <Button
-          mode="contained"
-          compact
-          buttonColor="#A3E635"
-          textColor="#0F172A"
-          onPress={() => void Linking.openURL('tel:19001234')}
-        >
-          {t('help.bannerCta')}
-        </Button>
       </View>
 
       <Text variant="titleSmall" style={styles.bold}>
@@ -252,19 +243,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   bold: { fontWeight: '700' },
-  darkBanner: {
-    backgroundColor: '#0C1311',
-    borderRadius: 16,
-    padding: spacing.md,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  bannerText: { flexGrow: 1, flexShrink: 1, flexBasis: 140, gap: 2 },
-  bannerTitle: { color: '#FFFFFF', fontWeight: '700' },
-  bannerSub: { color: '#A9B6B1' },
   card: { borderRadius: 16, overflow: 'hidden' },
   faqAnswer: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
   formGap: { gap: spacing.sm },

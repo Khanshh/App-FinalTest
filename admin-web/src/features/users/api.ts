@@ -35,7 +35,7 @@ export interface AdminUserDetailResponse {
   phone: string | null;
   roles: string[];
   joinedAt: string;
-  accountStatus: string;
+  accountStatus: string | null;
   ownerApplicationStatus: string | null;
   stats: AdminUserStatsDto;
   recentBookings: AdminUserBookingDto[];

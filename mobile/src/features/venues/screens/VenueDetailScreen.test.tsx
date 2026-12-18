@@ -6,7 +6,7 @@ import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { fetchVenueDetail } from '../api';
-import { DEMO_VENUES } from '../mockData';
+import { DEMO_VENUES } from '../__fixtures__/venues';
 import { VenueDetailScreen } from './VenueDetailScreen';
 
 jest.mock('expo-router', () => ({
@@ -47,10 +47,4 @@ it('opens directions to the public address and lets guests choose a court time',
     pathname: '/venues/[id]/availability',
     params: { id: venue.id },
   });
-});
-
-it('shows why time selection is disabled for a demo venue', async () => {
-  await renderDetail(DEMO_VENUES[0]);
-  expect(await screen.findByRole('button', { name: 'Chọn khung giờ' })).toBeDisabled();
-  expect(screen.getByText('Sân minh họa chưa có lịch trống từ hệ thống.')).toBeTruthy();
 });

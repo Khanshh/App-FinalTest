@@ -1,6 +1,6 @@
 # Frontend Sân Cầu
 
-Ứng dụng Android trên `v3` đã kết nối backend cho Identity, danh mục sân, khung giờ, giữ chỗ, checkout QR, lịch đặt, đánh giá, tin nhắn, thông báo và các màn chủ sân. Lịch cá nhân có thể mở lại mã QR của đơn đang được giữ chỗ. Dữ liệu mẫu ở màn tìm sân chỉ dùng cho development. Checkout cần backend đã cấu hình thanh toán và chưa được nghiệm thu giao dịch thật.
+Ứng dụng Android trên `v4` đã kết nối backend cho Identity, danh mục sân, khung giờ, giữ chỗ, checkout QR, lịch đặt, đánh giá, tin nhắn, thông báo và các màn chủ sân. Lịch cá nhân có thể mở lại mã QR của đơn đang được giữ chỗ. Tìm sân và các màn tài khoản dùng API ở cả bản phát triển. Dữ liệu giả chỉ nằm trong kiểm thử. Checkout cần backend đã cấu hình thanh toán và chưa được nghiệm thu giao dịch thật.
 
 ## Cài đặt
 
@@ -64,7 +64,7 @@ src/
   theme/               Màu Material 3 và spacing
 ```
 
-Các nhóm nghiệp vụ nằm trong `src/features/`; route nằm trong `src/app/`. Chủ sân có màn hồ sơ, lịch cơ sở và thêm sân; Admin Web chưa tích hợp vào `v3`. Ảnh đại diện sân trên Home hiện là ảnh minh họa local.
+Các nhóm nghiệp vụ nằm trong `src/features/`; route nằm trong `src/app/`. Hồ sơ chủ sân do Admin Web xét duyệt. Mobile kiểm tra trạng thái hồ sơ đang chờ mỗi 15 giây và chỉ mở quyền chủ sân khi API xác nhận. Không còn đăng nhập bằng phiên mẫu hoặc tự duyệt hồ sơ.
 
 ## Kiểm tra và quy ước
 

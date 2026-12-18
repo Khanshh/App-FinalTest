@@ -1,14 +1,12 @@
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import String, and_, case, cast, func, or_, select, true
 from sqlalchemy.orm import Session
 
-from app.booking.checkout import occupied_bookings
+from app.booking.availability import VENUE_TIME_ZONE, build_slots, occupied_bookings
 from app.booking.models import Booking, PaymentAttempt
 from app.booking.schemas import (
-    AvailabilitySlot,
     BookingDetail,
     BookingItem,
     BookingPage,
@@ -20,8 +18,6 @@ from app.core.problems import ApiProblem
 from app.reviews.service import customer_review_summaries
 from app.venue.service import VenueNotFoundError, court_locations, get_public_court_hours
 
-VENUE_TIME_ZONE = ZoneInfo("Asia/Ho_Chi_Minh")
-SLOT_DURATION = timedelta(minutes=30)
 HISTORY_STATUS = case((Booking.status == "HELD", "PENDING_PAYMENT"), else_=Booking.status).label(
     "status"
 )
@@ -51,15 +47,7 @@ def get_court_availability(
     closes_at = (midnight + timedelta(hours=closing_hour)).astimezone(UTC)
     occupied = db.execute(occupied_bookings(court_id, opens_at, closes_at, now)).all()
 
-    slots = []
-    start_at = opens_at
-    while start_at + SLOT_DURATION <= closes_at:
-        end_at = start_at + SLOT_DURATION
-        available = start_at > now and not any(
-            booked_start < end_at and booked_end > start_at for booked_start, booked_end in occupied
-        )
-        slots.append(AvailabilitySlot(start_at=start_at, end_at=end_at, available=available))
-        start_at = end_at
+    slots = build_slots(opens_at, closes_at, occupied, now)
     return CourtAvailability(court_id=court_id, date=day, slots=slots)
 
 

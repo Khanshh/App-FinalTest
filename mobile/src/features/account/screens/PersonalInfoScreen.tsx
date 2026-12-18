@@ -19,15 +19,9 @@ import { useAccount } from '../AccountProvider';
 import { parseBirthday } from '../birthday';
 import type { Gender } from '../types';
 
-const SAMPLE_AVATARS = [
-  null,
-  'https://api.dicebear.com/9.x/initials/png?seed=NM&backgroundColor=176b50',
-  'https://api.dicebear.com/9.x/initials/png?seed=SM&backgroundColor=2b5f4f',
-];
-
 function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'NM';
+  if (parts.length === 0) return '?';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
@@ -36,22 +30,15 @@ export function PersonalInfoScreen() {
   const theme = useTheme();
   const { profile, saveProfile, t } = useAccount();
 
-  const [avatarIndex, setAvatarIndex] = useState(0);
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(profile.avatarUrl);
+  const { avatarUrl } = profile;
   const [fullName, setFullName] = useState(profile.fullName);
   const [phone, setPhone] = useState(profile.phone);
   const [dateOfBirth, setDateOfBirth] = useState(profile.dateOfBirth);
   const [area, setArea] = useState(profile.area);
-  const [gender, setGender] = useState<Gender>(profile.gender);
+  const [gender, setGender] = useState<Gender | null>(profile.gender);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
-
-  function handleCycleAvatar() {
-    const nextIdx = (avatarIndex + 1) % SAMPLE_AVATARS.length;
-    setAvatarIndex(nextIdx);
-    setAvatarUrl(SAMPLE_AVATARS[nextIdx]);
-  }
 
   async function handleSave() {
     const cleanedName = fullName.trim();
@@ -106,13 +93,7 @@ export function PersonalInfoScreen() {
             <Text variant="titleMedium" style={styles.bold}>
               {t('profile.avatarTitle')}
             </Text>
-            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-              {t('profile.avatarHint')}
-            </Text>
           </View>
-          <Button mode="outlined" compact onPress={handleCycleAvatar}>
-            {t('profile.changePhoto')}
-          </Button>
         </Card.Content>
       </Card>
 
@@ -188,7 +169,7 @@ export function PersonalInfoScreen() {
         {t('profile.genderSection')}
       </Text>
       <SegmentedButtons
-        value={gender}
+        value={gender ?? ''}
         onValueChange={(value) => setGender(value as Gender)}
         buttons={[
           { value: 'MALE', label: t('profile.genderMale') },

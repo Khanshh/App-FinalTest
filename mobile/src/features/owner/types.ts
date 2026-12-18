@@ -83,7 +83,7 @@ export interface OwnerVenuesOverview {
   venues: OwnerVenueSummary[];
   totalBookingsCount: number;
   totalRevenueVnd: string;
-  occupancyPercent: number;
+  occupancyPercent: number | null;
 }
 
 export interface OwnerCourtCreatePayload {

@@ -1,4 +1,4 @@
-import type { VenueDetail } from './types';
+import type { VenueDetail } from '../types';
 
 export const DEMO_VENUES: VenueDetail[] = [
   {

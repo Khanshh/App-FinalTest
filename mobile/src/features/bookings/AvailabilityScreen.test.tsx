@@ -5,7 +5,7 @@ import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { fetchVenueDetail } from '@/features/venues/api';
-import { DEMO_VENUES } from '@/features/venues/mockData';
+import { DEMO_VENUES } from '@/features/venues/__fixtures__/venues';
 import { AvailabilityScreen } from './AvailabilityScreen';
 import { bookingsApi } from './api';
 

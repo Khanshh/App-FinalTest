@@ -41,12 +41,12 @@ export function OwnerVenueScheduleScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { session } = useSession();
-  const { venues, selectedVenueId, setSelectedVenueId, getVenueSchedule } = useOwner();
+  const { venues, loadingVenues, venuesError, reloadVenues, selectedVenueId, setSelectedVenueId, getVenueSchedule } = useOwner();
 
   const days = useMemo(() => buildNextSevenDays(), []);
   const [selectedDate, setSelectedDate] = useState(days[0].iso);
   const [selectedCourtId, setSelectedCourtId] = useState<string | undefined>(undefined);
-  const [selectedSlotTime, setSelectedSlotTime] = useState<string | null>('18:00');
+  const [selectedSlotTime, setSelectedSlotTime] = useState<string | null>(null);
   const [switcherOpen, setSwitcherOpen] = useState(false);
 
   const activeVenueId = selectedVenueId || venues[0]?.id;
@@ -78,6 +78,14 @@ export function OwnerVenueScheduleScreen() {
         params: { id: slot.bookingId },
       });
     }
+  }
+
+  if (!activeVenueId) {
+    return <View style={[styles.root, { paddingTop: insets.top + 20, paddingHorizontal: 18, gap: 16 }]}>
+      <Pressable onPress={() => router.back()}><Text>Quay lại</Text></Pressable>
+      <Text>{loadingVenues ? 'Đang tải cơ sở…' : venuesError ? 'Không thể tải cơ sở.' : 'Chưa có cơ sở để quản lý.'}</Text>
+      {venuesError && <Pressable onPress={reloadVenues}><Text>Thử lại</Text></Pressable>}
+    </View>;
   }
 
   const currentVenue =
@@ -144,19 +152,19 @@ export function OwnerVenueScheduleScreen() {
 
         <View style={styles.kpiCard}>
           <View style={styles.kpiCol}>
-            <Text style={styles.kpiValue}>{schedule?.stats.bookingsCount ?? 0}</Text>
+            <Text style={styles.kpiValue}>{schedule?.stats.bookingsCount ?? '—'}</Text>
             <Text style={styles.kpiLabel}>Lượt đặt</Text>
           </View>
           <View style={styles.kpiDivider} />
           <View style={styles.kpiCol}>
             <Text style={styles.kpiValue}>
-              {formatK(schedule?.stats.averageRevenueVnd ?? '0')}
+              {schedule ? formatK(schedule.stats.averageRevenueVnd) : '—'}
             </Text>
             <Text style={styles.kpiLabel}>Trung bình</Text>
           </View>
           <View style={styles.kpiDivider} />
           <View style={styles.kpiCol}>
-            <Text style={styles.kpiValue}>{schedule?.stats.occupancyPercent ?? 0}%</Text>
+            <Text style={styles.kpiValue}>{schedule ? schedule.stats.occupancyPercent + '%' : '—'}</Text>
             <Text style={styles.kpiLabel}>Lấp đầy</Text>
           </View>
         </View>

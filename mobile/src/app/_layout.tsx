@@ -55,6 +55,8 @@ function Navigation() {
         <Stack.Screen name="account/language" options={{ title: t('lang.title') }} />
         <Stack.Screen name="account/profile" options={{ title: t('profile.title') }} />
         <Stack.Screen name="account/create-promotion" options={{ title: t('promo.createTitle') }} />
+        <Stack.Screen name="account/my-promotions" options={{ title: t('account.myPromotions') }} />
+        <Stack.Screen name="account/promotion-detail" options={{ title: t('account.myPromotions') }} />
         <Stack.Screen name="account/owner-promotions" options={{ title: t('promo.listTitle') }} />
         <Stack.Screen name="account/settings" options={{ title: t('settings.title') }} />
         <Stack.Screen name="account/help" options={{ title: t('help.title') }} />
@@ -75,7 +77,7 @@ function Navigation() {
         <Stack.Screen name="venues/[id]/availability" options={{ headerShown: false }} />
         <Stack.Screen name="booking/confirm" options={{ headerShown: false }} />
         <Stack.Screen name="booking/select" options={{ headerShown: false }} />
-        <Stack.Protected guard={Boolean(session) || __DEV__}>
+        <Stack.Protected guard={Boolean(session)}>
           <Stack.Screen name="messages/index" options={{ headerShown: false }} />
           <Stack.Screen name="messages/owner" options={{ headerShown: false }} />
           <Stack.Screen name="messages/[conversationId]" options={{ headerShown: false }} />

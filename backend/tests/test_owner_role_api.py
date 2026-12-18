@@ -15,7 +15,6 @@ from app.booking.schemas import (
     OwnerVenuesOverviewDto,
     OwnerVenueSummaryDto,
 )
-from app.core.config import get_settings
 from app.core.database import get_db
 from app.identity.models import User
 from app.main import app
@@ -155,58 +154,10 @@ def test_patch_owner_application_not_found():
         app.dependency_overrides.clear()
 
 
-def test_auto_approve_owner_application_success():
-    client = _client_with_fake_db()
-    app.dependency_overrides[get_settings] = lambda: MagicMock(app_env="local")
-    user = _fake_user()
-    app_id = uuid4()
-    venue_id = uuid4()
-    now = datetime.now(UTC)
-    approved = OwnerApplicationDto(
-        id=app_id,
-        applicationCode="HS-202601",
-        applicantName="Nguyễn Minh",
-        venueName="Tân Bình Arena",
-        hourlyPriceVnd="120000",
-        address="145 Trường Chinh, Q.12",
-        contactPhone="0912345678",
-        attachments=[],
-        status="APPROVED",
-        rejectionReason=None,
-        createdVenueId=venue_id,
-        createdAt=now,
-        updatedAt=now,
-        reviewedAt=now,
-    )
-    try:
-        with (
-            patch("app.api.routes.owner_applications._resolve_user", return_value=user),
-            patch(
-                "app.api.routes.owner_applications.auto_approve_owner_application",
-                return_value=approved,
-            ),
-        ):
-            res = client.post(
-                f"/api/v1/owner-applications/{app_id}/auto-approve",
-                headers={"Authorization": "Bearer valid-token"},
-            )
-            assert res.status_code == 200
-            assert res.json()["status"] == "APPROVED"
-            assert res.json()["createdVenueId"] == str(venue_id)
-    finally:
-        app.dependency_overrides.clear()
-
-
-def test_auto_approve_owner_application_not_enabled_in_production():
-    client = _client_with_fake_db()
-    app.dependency_overrides[get_settings] = lambda: MagicMock(app_env="prod")
-    try:
-        with patch("app.api.routes.owner_applications.auto_approve_owner_application") as approve:
-            response = client.post(f"/api/v1/owner-applications/{uuid4()}/auto-approve")
-            assert response.status_code == 404
-            approve.assert_not_called()
-    finally:
-        app.dependency_overrides.clear()
+def test_development_shortcuts_removed():
+    paths = app.openapi()["paths"]
+    assert "/api/v1/auth/dev/session" not in paths
+    assert not any("auto-approve" in path for path in paths)
 
 
 def test_owner_venues_forbidden_for_customer():

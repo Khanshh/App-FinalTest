@@ -1,14 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Card, Chip, Icon, SegmentedButtons, Text, useTheme } from 'react-native-paper';
 
+import { FeedbackState } from '@/components/FeedbackState';
+import { useCustomerPromotions } from '../useCustomerPromotions';
 import { Screen } from '@/components/Screen';
 import { spacing } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
-import type { OwnerPromotion, PromotionStatus } from '../types';
+import type { CustomerPromotion, PromotionStatus } from '../types';
 
-function formatShortDiscount(promo: OwnerPromotion): string {
+function formatShortDiscount(promo: CustomerPromotion): string {
   if (promo.discountType === 'PERCENT') return `-${promo.discountValue}%`;
   const num = Number(promo.discountValue);
   if (Number.isFinite(num) && num >= 1000) return `-${Math.round(num / 1000)}K`;
@@ -24,13 +26,17 @@ function formatVnd(raw: string): string {
 export function CustomerPromotionsScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const { promotions, t } = useAccount();
+  const { t } = useAccount();
+  const query = useCustomerPromotions();
   const [tab, setTab] = useState<Exclude<PromotionStatus, 'DRAFT'>>('ACTIVE');
 
-  const visiblePromotions = useMemo(
-    () => promotions.filter((item) => item.status === tab),
-    [promotions, tab],
-  );
+  if (!query.isEnabled) return <Screen><FeedbackState kind="empty" message="Đăng nhập để xem ưu đãi." /></Screen>;
+  if (query.isPending) return <Screen><FeedbackState kind="loading" /></Screen>;
+  if (query.isError) {
+    return <Screen><FeedbackState kind="error" message="Không tải được ưu đãi." onRetry={() => void query.refetch()} /></Screen>;
+  }
+
+  const visiblePromotions = query.data.filter(item => item.status === tab);
 
   return (
     <Screen>
@@ -39,7 +45,7 @@ export function CustomerPromotionsScreen() {
         onValueChange={(value) => setTab(value as Exclude<PromotionStatus, 'DRAFT'>)}
         density="small"
         buttons={[
-          { value: 'ACTIVE', label: 'Có thể dùng' },
+          { value: 'ACTIVE', label: 'Đang diễn ra' },
           { value: 'UPCOMING', label: 'Sắp diễn ra' },
           { value: 'ENDED', label: 'Đã kết thúc' },
         ]}
@@ -63,7 +69,6 @@ export function CustomerPromotionsScreen() {
       ) : (
         <View style={styles.listGap}>
           {visiblePromotions.map((promo) => {
-            const remaining = Math.max(0, promo.totalQuantity - promo.usedCount);
             return (
               <Card
                 key={promo.id}
@@ -119,7 +124,7 @@ export function CustomerPromotionsScreen() {
                     <View style={styles.metaRow}>
                       <Chip compact>Đơn từ {formatVnd(promo.minOrderVnd)}</Chip>
                       <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                        Còn {remaining} lượt · HSD {promo.endDate}
+                        Còn {promo.remaining} lượt · HSD {promo.endDate}
                       </Text>
                     </View>
                   </View>

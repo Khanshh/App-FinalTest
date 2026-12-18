@@ -1,4 +1,4 @@
-import axios, { AxiosError, AxiosHeaders } from 'axios';
+import { AxiosError, AxiosHeaders, CanceledError, isCancel } from 'axios';
 
 import { http, normalizeApiError } from './http';
 
@@ -36,8 +36,8 @@ describe('shared HTTP client', () => {
 
   it('keeps cancellation recognizable to consumers', async () => {
     const error = await http.get('/example', {
-      adapter: async () => { throw new axios.CanceledError(); },
+      adapter: async () => { throw new CanceledError(); },
     }).catch((reason: unknown) => reason);
-    expect(axios.isCancel(error)).toBe(true);
+    expect(isCancel(error)).toBe(true);
   });
 });

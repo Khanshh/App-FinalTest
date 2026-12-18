@@ -185,7 +185,7 @@ class OwnerVenuesOverviewDto(BaseModel):
     venues: list[OwnerVenueSummaryDto]
     totalBookingsCount: int
     totalRevenueVnd: str
-    occupancyPercent: int
+    occupancyPercent: int | None
 
 
 class OwnerScheduleSlotDto(BaseModel):

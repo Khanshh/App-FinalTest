@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
@@ -6,10 +7,14 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, delete, update
 from sqlalchemy.orm import sessionmaker
 
+from app.booking.models import Booking
 from app.core.database import get_db
 from app.identity.models import AuthSession, User, UserRole
 from app.identity.otp import hash_password
 from app.main import create_app
+from app.reviews.models import Review
+from app.venue.models import Court, Venue
+from app.venue.service import get_public_venue_detail
 
 pytestmark = pytest.mark.integration
 ADMIN_ME = "/api/v1/admin/me"
@@ -165,3 +170,85 @@ def test_mobile_submission_admin_review_and_owner_access(admin_account):
     assert client.patch(f"{mobile}/{app_id}", headers=customer, json=changes).status_code == 400
     reviews = client.get(detail, headers=admin).json()["reviews"]
     assert sorted(row["decision"] for row in reviews) == ["APPROVED", "REJECTED"]
+
+
+def test_admin_and_account_read_actual_customer_bookings(admin_account):
+    client, sessions, user_id, credentials = admin_account
+    headers = bearer(login(client, credentials))
+    now = datetime.now(UTC)
+    with sessions.begin() as db:
+        venue = Venue(
+            id=uuid4(), owner_id=user_id, name="Test venue", opening_hour=6, closing_hour=22
+        )
+        db.add(venue)
+        db.flush()
+        court = Court(id=uuid4(), venue_id=venue.id, name="Court", hourly_price_vnd=100000)
+        db.add(court)
+        db.flush()
+        for days, status in [(2, "CONFIRMED"), (1, "CANCELLED"), (-1, "CONFIRMED")]:
+            start = now - timedelta(days=days)
+            db.add(
+                Booking(
+                    booking_code=uuid4().hex,
+                    customer_id=user_id,
+                    court_id=court.id,
+                    start_at=start,
+                    end_at=start + timedelta(minutes=90),
+                    status=status,
+                    cancelled_at=now if status == "CANCELLED" else None,
+                )
+            )
+    users = client.get("/api/v1/admin/users", headers=headers).json()["items"]
+    assert next(row for row in users if row["id"] == str(user_id))["bookingCount"] == 3
+    detail = client.get(f"/api/v1/admin/users/{user_id}", headers=headers).json()
+    assert detail["stats"] == {"bookings": 3, "hours": 1.5, "cancellations": 1}
+    assert len(detail["recentBookings"]) == 3
+    stats = client.get("/api/v1/account/overview", headers=headers).json()["stats"]
+    assert stats["playHours"] == 1.5
+    assert stats["bookingsCount"] == 3
+
+
+def test_venue_metrics_use_reviews_and_live_booking_windows(admin_account):
+    _, sessions, user_id, _ = admin_account
+    now = datetime(2026, 3, 1, 0, tzinfo=UTC)
+    with sessions.begin() as db, patch("app.venue.service.utc_now", return_value=now):
+        venue = Venue(
+            id=uuid4(),
+            owner_id=user_id,
+            name="Test venue",
+            address="Test address",
+            contact_phone="0900000000",
+            opening_hour=8,
+            closing_hour=10,
+        )
+        db.add(venue)
+        db.flush()
+        court = Court(
+            id=uuid4(),
+            venue_id=venue.id,
+            name="Court",
+            hourly_price_vnd=100000,
+            opening_hour=8,
+            closing_hour=10,
+        )
+        db.add(court)
+        db.flush()
+        summary = get_public_venue_detail(db, venue.id)
+        assert (summary.rating, summary.reviewCount, summary.availableSlotsToday) == (0, 0, 4)
+        for day in (-1, 0):
+            start = now + timedelta(days=day, hours=1)
+            booking = Booking(
+                booking_code=uuid4().hex,
+                customer_id=user_id,
+                court_id=court.id,
+                start_at=start,
+                end_at=start + timedelta(minutes=60),
+                status="CONFIRMED",
+            )
+            db.add(booking)
+            db.flush()
+            if day == -1:
+                db.add(Review(booking_id=booking.id, author_id=user_id, rating=5))
+        db.flush()
+        summary = get_public_venue_detail(db, venue.id)
+        assert (summary.rating, summary.reviewCount, summary.availableSlotsToday) == (5, 1, 2)

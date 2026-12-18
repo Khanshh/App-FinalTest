@@ -10,6 +10,12 @@ import { HomeScreen } from './HomeScreen';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() } }));
 jest.mock('@/features/notifications/NotificationBell', () => ({ NotificationBell: () => null }));
+jest.mock('@/features/bookings/api', () => ({
+  bookingsApi: { list: jest.fn().mockResolvedValue({ items: [{
+    id: 'booking-1', venueName: 'CLB Hải Lâm', courtName: 'Sân 3', status: 'CONFIRMED',
+    startAt: '2026-09-01T02:00:00Z', endAt: '2026-09-01T03:00:00Z',
+  }] }) },
+}));
 jest.mock('@/features/venues/api', () => ({
   searchVenues: jest.fn().mockResolvedValue([{
     id: 'venue-1', name: 'CLB Hải Lâm', address: '100 Yên Duyên', activeCourtCount: 3, minPriceVnd: '70000',
@@ -20,7 +26,7 @@ jest.mock('@/features/account/AccountProvider', () => ({
   useAccount: () => ({ profile: mockProfile }),
 }));
 jest.mock('@/features/auth/SessionProvider', () => ({
-  useSession: () => ({ session: { userId: 'current', email: 'example@gmail.com' } }),
+  useSession: () => ({ session: { userId: 'current', accessToken: 'token', email: 'example@gmail.com' } }),
 }));
 
 function TestProviders({ children }: { children: ReactNode }) {
@@ -39,7 +45,7 @@ it('opens the venue returned by the backend from Home', async () => {
   expect(screen.getByText('Mai Anh')).toBeTruthy();
   await fireEvent.press(await screen.findByText('CLB Hải Lâm'));
   expect(router.push).toHaveBeenCalledWith({ pathname: '/venues/[id]', params: { id: 'venue-1' } });
-  expect(screen.getByText('Giờ sáng giảm 20%')).toBeTruthy();
+  expect(screen.queryByText('Giờ sáng giảm 20%')).toBeNull();
   expect(screen.getByLabelText('Tìm sân')).toBeTruthy();
   expect(screen.getByLabelText('Tài khoản')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText('Lịch đặt'));
@@ -54,7 +60,7 @@ it('greets the signed-in profile and omits another account’s cached name', asy
   mockProfile.userId = 'previous';
   try {
     await view.rerender(<HomeRoute />);
-    expect(screen.getByText('Chào buổi sáng')).toBeTruthy();
+    expect(screen.getByText('Xin chào')).toBeTruthy();
     expect(screen.queryByText('Mai Anh')).toBeNull();
   } finally {
     mockProfile.userId = 'current';
@@ -65,4 +71,12 @@ it('opens the inbox from the signed-in home', async () => {
   await render(<HomeRoute />, { wrapper: TestProviders });
   await fireEvent.press(screen.getByLabelText('Tin nhắn'));
   expect(router.replace).toHaveBeenCalledWith('/messages');
+});
+
+it('opens the upcoming booking returned for the active account', async () => {
+  await render(<HomeRoute />, { wrapper: TestProviders });
+  await fireEvent.press(await screen.findByText('CLB Hải Lâm · Sân 3'));
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/bookings/detail/[id]', params: { id: 'booking-1' },
+  });
 });

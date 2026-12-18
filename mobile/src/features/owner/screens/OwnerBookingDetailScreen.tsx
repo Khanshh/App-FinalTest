@@ -61,6 +61,8 @@ export function OwnerBookingDetailScreen() {
       try {
         const result = await getBookingDetail(id);
         if (active) setDetail(result);
+      } catch {
+        if (active) setDetail(null);
       } finally {
         if (active) setLoading(false);
       }

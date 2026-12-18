@@ -449,27 +449,3 @@ def update_owner_application(
     except Exception:
         db.rollback()
         raise
-
-
-def auto_approve_owner_application(
-    db: Session, user: User, application_id: UUID
-) -> OwnerApplicationDto:
-    """Local development only. The route checks the environment."""
-    now = utc_now()
-    try:
-        application = db.get(OwnerApplication, application_id, with_for_update=True)
-        if application is None or application.applicant_user_id != user.id:
-            raise ApplicationNotFoundError
-        if application.status == "APPROVED":
-            return _to_dto(application)
-        if application.status != "PENDING":
-            raise ApplicationStateError("Chỉ có thể tự động duyệt hồ sơ đang chờ duyệt.")
-
-        _grant_owner(db, application, now)
-        db.flush()
-        dto = _to_dto(application)
-        db.commit()
-        return dto
-    except Exception:
-        db.rollback()
-        raise

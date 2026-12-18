@@ -2,12 +2,14 @@ import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, Card, Chip, Divider, Icon, Text, useTheme } from 'react-native-paper';
 
+import { FeedbackState } from '@/components/FeedbackState';
+import { useCustomerPromotions } from '../useCustomerPromotions';
 import { Screen } from '@/components/Screen';
 import { spacing } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
-import type { OwnerPromotion } from '../types';
+import type { CustomerPromotion } from '../types';
 
-function formatDiscountLabel(promo: OwnerPromotion): string {
+function formatDiscountLabel(promo: CustomerPromotion): string {
   if (promo.discountType === 'PERCENT') return `GIẢM ${promo.discountValue}%`;
   const num = Number(promo.discountValue);
   if (Number.isFinite(num)) return `GIẢM ${num.toLocaleString('vi-VN')}đ`;
@@ -20,8 +22,8 @@ function formatVnd(raw: string): string {
   return `${num.toLocaleString('vi-VN')}đ`;
 }
 
-function statusLabel(status: OwnerPromotion['status']): string {
-  if (status === 'ACTIVE') return 'Có thể dùng';
+function statusLabel(status: CustomerPromotion['status']): string {
+  if (status === 'ACTIVE') return 'Đang diễn ra';
   if (status === 'UPCOMING') return 'Sắp diễn ra';
   if (status === 'ENDED') return 'Đã kết thúc';
   return 'Nháp';
@@ -31,9 +33,16 @@ export function PromotionDetailScreen() {
   const router = useRouter();
   const theme = useTheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { promotions, t } = useAccount();
+  const { t } = useAccount();
+  const query = useCustomerPromotions();
 
-  const promo = promotions.find((item) => item.id === id);
+  if (!query.isEnabled) return <Screen><FeedbackState kind="empty" message="Đăng nhập để xem ưu đãi." /></Screen>;
+  if (query.isPending) return <Screen><FeedbackState kind="loading" /></Screen>;
+  if (query.isError) {
+    return <Screen><FeedbackState kind="error" message="Không tải được ưu đãi." onRetry={() => void query.refetch()} /></Screen>;
+  }
+
+  const promo = query.data.find((item) => item.id === id);
 
   if (!promo) {
     return (
@@ -58,7 +67,6 @@ export function PromotionDetailScreen() {
     );
   }
 
-  const remaining = Math.max(0, promo.totalQuantity - promo.usedCount);
 
   return (
     <Screen>
@@ -154,7 +162,7 @@ export function PromotionDetailScreen() {
             Lượt còn lại
           </Text>
           <Text variant="bodyMedium" style={[styles.bold, { color: theme.colors.primary }]}>
-            {remaining}/{promo.totalQuantity} lượt
+            {promo.remaining} lượt
           </Text>
         </View>
       </Card>

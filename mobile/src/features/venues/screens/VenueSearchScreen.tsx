@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   ActivityIndicator,
@@ -25,7 +25,6 @@ import { fontFamily, spacing } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { searchVenues } from '../api';
 import { countActiveFilters, formatVnd } from '../searchLogic';
-import { venueImageFor } from '../venueImages';
 import {
   AMENITY_OPTIONS,
   DEFAULT_VENUE_FILTERS,
@@ -76,7 +75,7 @@ function courtTypeLabel(type: CourtType): string {
 }
 
 export function VenueSearchScreen() {
-  const { compact, height } = usePageLayout();
+  const { height } = usePageLayout();
   const router = useRouter();
   const theme = useTheme();
   const { session } = useSession();
@@ -251,21 +250,22 @@ export function VenueSearchScreen() {
             >
               <Card.Content style={styles.cardContent}>
                 <View style={styles.venueTopRow}>
-                  <Image source={venueImageFor(venue.id)} style={[styles.thumb, compact && styles.smallThumb]} />
                   <View style={styles.flexOne}>
                     <View style={styles.rowBetween}>
                       <Text variant="titleMedium" style={[styles.bold, styles.venueName]}>
                         {venue.name}
                       </Text>
-                      <View style={styles.ratingBadge}>
-                        <Icon source="star" size={14} color="#D97706" />
-                        <Text variant="labelMedium" style={styles.bold}>
-                          {venue.rating.toFixed(1)}
-                        </Text>
-                        <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                          ({venue.reviewCount})
-                        </Text>
-                      </View>
+                      {venue.reviewCount > 0 && (
+                        <View style={styles.ratingBadge}>
+                          <Icon source="star" size={14} color="#D97706" />
+                          <Text variant="labelMedium" style={styles.bold}>
+                            {venue.rating.toFixed(1)}
+                          </Text>
+                          <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                            ({venue.reviewCount})
+                          </Text>
+                        </View>
+                      )}
                     </View>
 
                     <View style={styles.metaRow}>
@@ -279,7 +279,7 @@ export function VenueSearchScreen() {
                     </View>
 
                     <Text variant="labelSmall" style={{ color: theme.colors.primary, marginTop: 2 }}>
-                      {venue.distanceKm.toFixed(1)} km · {courtTypeLabel(venue.courtType)}
+                      {venue.distanceKm > 0 ? `${venue.distanceKm.toFixed(1)} km · ` : ''}{courtTypeLabel(venue.courtType)}
                     </Text>
                   </View>
                 </View>
@@ -481,8 +481,6 @@ const styles = StyleSheet.create({
   card: { borderRadius: 16 },
   cardContent: { gap: spacing.sm },
   venueTopRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
-  thumb: { width: 68, height: 68, borderRadius: 14 },
-  smallThumb: { width: 54, height: 54 },
   rowBetween: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   ratingBadge: { flexDirection: 'row', alignItems: 'center', gap: 3 },

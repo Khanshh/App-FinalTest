@@ -9,14 +9,18 @@ from app.admin_directory.schemas import (
     AdminOwnerListResponse,
     AdminOwnerSummaryDto,
     AdminSummaryResponse,
+    AdminUserBookingDto,
     AdminUserDetailResponse,
     AdminUserListResponse,
     AdminUserStatsDto,
     AdminUserSummaryDto,
 )
+from app.booking.statistics import CustomerStats, customer_stats, recent_bookings
 from app.identity.models import User, UserRole
+from app.identity.otp import utc_now
 from app.ownerapplication.models import OwnerApplication
 from app.venue.models import Court, Venue
+from app.venue.service import public_court_conditions, public_venue_conditions
 
 
 class AdminDirectoryError(Exception):
@@ -119,7 +123,9 @@ def get_owner_detail(db: Session, owner_id: UUID) -> AdminOwnerDetailResponse:
     venue_rows = db.execute(
         select(
             Venue,
-            func.count(Court.id).filter(Court.is_active.is_(True)).label("active_courts"),
+            func.count(Court.id)
+            .filter(public_court_conditions(), public_venue_conditions())
+            .label("active_courts"),
         )
         .outerjoin(Court, Court.venue_id == Venue.id)
         .where(Venue.owner_id == owner_id)
@@ -140,11 +146,7 @@ def get_owner_detail(db: Session, owner_id: UUID) -> AdminOwnerDetailResponse:
                 name=venue.name,
                 address=venue.address,
                 isInitial=(initial_venue_id is not None and venue.id == initial_venue_id),
-                visible=(
-                    venue.opening_hour is not None
-                    and venue.closing_hour is not None
-                    and int(active_courts or 0) > 0
-                ),
+                visible=int(active_courts or 0) > 0,
             )
             for venue, active_courts in venue_rows
         ],
@@ -176,6 +178,7 @@ def list_users(db: Session, q: str | None = None) -> AdminUserListResponse:
         for uid, role_code in role_rows:
             roles_by_user[uid].append(role_code)
 
+    stats = customer_stats(db, user_ids, utc_now())
     return AdminUserListResponse(
         total=total,
         items=[
@@ -186,7 +189,7 @@ def list_users(db: Session, q: str | None = None) -> AdminUserListResponse:
                 phone=user.phone,
                 roles=sorted(roles_by_user.get(user.id, [])),
                 isOwner="OWNER" in roles_by_user.get(user.id, []),
-                bookingCount=0,
+                bookingCount=stats.get(user.id, CustomerStats()).bookings,
             )
             for user in users
         ],
@@ -205,6 +208,7 @@ def get_user_detail(db: Session, user_id: UUID) -> AdminUserDetailResponse:
         .order_by(OwnerApplication.submitted_at.desc())
     )
 
+    stats = customer_stats(db, [user_id], utc_now()).get(user_id, CustomerStats())
     return AdminUserDetailResponse(
         id=user.id,
         name=_display_name(user),
@@ -212,8 +216,15 @@ def get_user_detail(db: Session, user_id: UUID) -> AdminUserDetailResponse:
         phone=user.phone,
         roles=roles,
         joinedAt=user.created_at,
-        accountStatus="Đang hoạt động",
+        accountStatus=None,
         ownerApplicationStatus=latest_app_status,
-        stats=AdminUserStatsDto(bookings=0, hours=0, cancellations=0),
-        recentBookings=[],
+        stats=AdminUserStatsDto(
+            bookings=stats.bookings, hours=stats.hours, cancellations=stats.cancellations
+        ),
+        recentBookings=[
+            AdminUserBookingDto(
+                id=item.id, facilityName=item.venue, timeRange=item.time_range, status=item.status
+            )
+            for item in recent_bookings(db, user_id)
+        ],
     )

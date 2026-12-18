@@ -7,7 +7,6 @@ import { Screen } from '@/components/Screen';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { fontFamily, useDesignColors } from '@/theme/theme';
 import { formatVnd } from '@/features/venues/searchLogic';
-import { venueImageFor } from '@/features/venues/venueImages';
 import type { BookingQuote, Checkout } from './api';
 import { dateLabel, timeLabel } from './time';
 
@@ -79,7 +78,6 @@ export function BookingSummary({ quote, players, onPlayersChange, busy }: {
   return (
     <View style={[styles.summary, { backgroundColor: colors.surface }]}>
       <View style={styles.summaryTop}>
-        <Image source={venueImageFor(quote.venue.id)} style={styles.thumb} />
         <View style={styles.grow}>
           <BookingText strong size={14}>{quote.venue.name}</BookingText>
           <BookingText tone="muted" size={11} style={styles.subtitle}>
@@ -296,7 +294,6 @@ const styles = StyleSheet.create({
   roundIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   summary: { borderRadius: 18, padding: 14, gap: 11 },
   summaryTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  thumb: { width: 48, height: 48, borderRadius: 11 },
   subtitle: { marginTop: 3 },
   badge: { borderRadius: 7, paddingVertical: 4, paddingHorizontal: 7, maxWidth: '28%' },
   divider: { height: StyleSheet.hairlineWidth },

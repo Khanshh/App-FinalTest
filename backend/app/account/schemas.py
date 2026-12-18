@@ -29,11 +29,11 @@ class ProfileDto(BaseModel):
 
 class AccountStatsDto(BaseModel):
     bookingsCount: int
-    playHours: int
-    favoriteVenues: int
+    playHours: float
+    favoriteVenues: int | None
     ownerBookingsCount: int
     ownerRevenueVnd: str
-    occupancyPercent: int
+    occupancyPercent: int | None
 
 
 class AccountOverviewDto(BaseModel):
@@ -105,7 +105,7 @@ class OwnerQrUpsertRequest(StrictDto):
         return value.strip().upper()
 
 
-class OwnerPromotionDto(BaseModel):
+class PromotionDetails(BaseModel):
     id: UUID
     title: str
     description: str | None
@@ -115,12 +115,19 @@ class OwnerPromotionDto(BaseModel):
     venueName: str
     courtScope: str
     timeWindow: str
-    totalQuantity: int
-    usedCount: int
     perCustomerLimit: int
     startDate: str
     endDate: str
     status: PromotionStatus
+
+
+class CustomerPromotionDto(PromotionDetails):
+    remaining: int
+
+
+class OwnerPromotionDto(PromotionDetails):
+    totalQuantity: int
+    usedCount: int
     updatedAt: datetime
 
 

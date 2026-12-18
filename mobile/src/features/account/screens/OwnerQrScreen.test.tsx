@@ -98,8 +98,9 @@ it('loads and updates a saved QR through the server endpoint', async () => {
 it('creates a QR without an ID when the owner has no saved record', async () => {
   const adapter = setupAdapter({ existing: [] });
   await openScreen();
-  await fireEvent.changeText(await screen.findByPlaceholderText('1901 2345 789 01'), '123456789');
-  await fireEvent.changeText(screen.getByPlaceholderText('NGUYEN MINH CHU'), 'Owner Example');
+  await fireEvent.press(await screen.findByText('MB Bank'));
+  await fireEvent.changeText(await screen.findByPlaceholderText('Nhập số tài khoản'), '123456789');
+  await fireEvent.changeText(screen.getByPlaceholderText('Nhập tên chủ tài khoản'), 'Owner Example');
   await fireEvent.press(screen.getByText('Tạo lại'));
   await fireEvent.press(screen.getByText('Lưu mã QR'));
   expect(await screen.findByText('Đã lưu mã QR nhận tiền thành công.')).toBeTruthy();
@@ -118,4 +119,13 @@ it('reports a failed server save without displaying success or writing a local Q
   expect(screen.getByDisplayValue('987654321')).toBeTruthy();
   expect(screen.getByTestId('server-account-number')).toHaveTextContent(savedQr.accountNumber);
   expect(SecureStore.setItemAsync).not.toHaveBeenCalledWith('shuttle.account.ownerQr', expect.anything());
+});
+
+it('requires a new QR after the account number changes', async () => {
+  const adapter = setupAdapter();
+  await openScreen();
+  await fireEvent.changeText(await screen.findByDisplayValue(savedQr.accountNumber), '123456780');
+  await fireEvent.press(screen.getByText('Lưu mã QR'));
+  expect(await screen.findByText('Chưa có ảnh QR. Hãy bấm Tạo lại.')).toBeTruthy();
+  expect(adapter.mock.calls.some(([config]) => config.method === 'put')).toBe(false);
 });

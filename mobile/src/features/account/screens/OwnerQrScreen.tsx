@@ -28,10 +28,11 @@ const BANKS = [
   { name: 'ACB', code: 'ACB' },
 ];
 
-function buildVietQrUrl(bankName: string, accountNumber: string): string {
-  const bank = BANKS.find((b) => b.name.toLowerCase() === bankName.toLowerCase())?.code ?? 'VCB';
+function buildVietQrUrl(bankName: string, accountNumber: string): string | null {
+  const bank = BANKS.find((b) => b.name.toLowerCase() === bankName.toLowerCase())?.code;
+  if (!bank) return null;
   const cleanAcc = accountNumber.replace(/\s+/g, '');
-  return `https://img.vietqr.io/image/${bank}-${cleanAcc || '1901234578901'}-compact.png`;
+  return `https://img.vietqr.io/image/${bank}-${cleanAcc}-compact.png`;
 }
 
 type QrDraft = Pick<OwnerPaymentQr, 'bankName' | 'accountNumber' | 'accountHolder' | 'qrImageUrl' | 'isDefault'>;
@@ -46,33 +47,32 @@ function OwnerQrForm() {
   const { ownerQr, saveOwnerQr, t } = useAccount();
 
   const [draft, setDraft] = useState<Partial<QrDraft>>({});
-  const bankName = draft.bankName ?? ownerQr?.bankName ?? 'Vietcombank';
+  const bankName = draft.bankName ?? ownerQr?.bankName ?? '';
   const accountNumber = draft.accountNumber ?? ownerQr?.accountNumber ?? '';
   const accountHolder = draft.accountHolder ?? ownerQr?.accountHolder ?? '';
-  const qrImageUrl = draft.qrImageUrl ?? ownerQr?.qrImageUrl ?? null;
+  const qrImageUrl = draft.qrImageUrl === undefined ? ownerQr?.qrImageUrl ?? null : draft.qrImageUrl;
   const isDefault = draft.isDefault ?? ownerQr?.isDefault ?? true;
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
 
   function setField<K extends keyof QrDraft>(field: K, value: QrDraft[K]) {
-    setDraft((previous) => ({ ...previous, [field]: value }));
+    setDraft((previous) => ({
+      ...previous,
+      ...((field === 'accountNumber' || field === 'bankName') && { qrImageUrl: null }),
+      [field]: value,
+    }));
   }
 
   function handleGenerateQr() {
     const cleanAcc = accountNumber.replace(/\s+/g, '');
-    if (!bankName.trim() || cleanAcc.length < 6) {
+    const url = buildVietQrUrl(bankName.trim(), cleanAcc);
+    if (!url || !/^\d{6,25}$/.test(cleanAcc)) {
       setError(t('qr.invalidError'));
       return;
     }
     setError('');
-    setField('qrImageUrl', buildVietQrUrl(bankName, cleanAcc));
-  }
-
-  function handleUploadSampleQr() {
-    setError('');
-    const nextUrl = buildVietQrUrl(bankName, accountNumber || '1901234578901');
-    setField('qrImageUrl', `${nextUrl}?v=${Date.now()}`);
+    setField('qrImageUrl', url);
   }
 
   async function handleSave() {
@@ -83,7 +83,7 @@ function OwnerQrForm() {
       return;
     }
     if (!qrImageUrl) {
-      setError(t('qr.emptyWarning'));
+      setError('');
       return;
     }
     setError('');
@@ -92,7 +92,7 @@ function OwnerQrForm() {
       await saveOwnerQr({
         id: ownerQr?.id,
         bankName: bankName.trim(),
-        accountNumber: accountNumber.trim(),
+        accountNumber: cleanAcc,
         accountHolder: accountHolder.trim().toUpperCase(),
         qrImageUrl,
         isDefault,
@@ -150,10 +150,10 @@ function OwnerQrForm() {
             activeUnderlineColor="transparent"
             style={[styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
             label={t('qr.accountNumber')}
+            placeholder="Nhập số tài khoản"
             value={accountNumber}
             onChangeText={(value) => setField('accountNumber', value)}
             keyboardType="number-pad"
-            placeholder="1901 2345 789 01"
           />
           <TextInput
             mode="flat"
@@ -164,7 +164,7 @@ function OwnerQrForm() {
             value={accountHolder}
             onChangeText={(value) => setField('accountHolder', value.toUpperCase())}
             autoCapitalize="characters"
-            placeholder="NGUYEN MINH CHU"
+            placeholder="Nhập tên chủ tài khoản"
           />
         </Card.Content>
       </Card>
@@ -202,9 +202,6 @@ function OwnerQrForm() {
           )}
 
           <View style={styles.qrActions}>
-            <Button mode="outlined" icon="image-plus" onPress={handleUploadSampleQr} style={styles.flexOne}>
-              {t('qr.uploadImage')}
-            </Button>
             <Button mode="outlined" icon="refresh" onPress={handleGenerateQr} style={styles.flexOne}>
               {t('qr.generateAuto')}
             </Button>

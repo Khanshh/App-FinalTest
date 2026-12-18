@@ -39,11 +39,11 @@ export function AddCourtScreen() {
   const { venues, selectedVenueId, addCourt } = useOwner();
 
   const targetVenue =
-    venues.find((v) => v.id === (venueId || selectedVenueId)) ?? venues[0];
+    venues.find((v) => v.id === (venueId || selectedVenueId));
 
-  const [courtName, setCourtName] = useState(`Sân ${(targetVenue?.courtCount ?? 6) + 1}`);
+  const [courtName, setCourtName] = useState('');
   const [category, setCategory] = useState('Sân đôi');
-  const [hourlyPrice, setHourlyPrice] = useState('120.000');
+  const [hourlyPrice, setHourlyPrice] = useState('');
   const [operatingHours, setOperatingHours] = useState('06:00 - 22:00');
   const [isActive, setIsActive] = useState(true);
   const [imageUrls, setImageUrls] = useState<string[]>([]);
@@ -89,7 +89,10 @@ export function AddCourtScreen() {
   }
 
   async function handleSave() {
-    if (!targetVenue) return;
+    if (!targetVenue) {
+      setErrorMessage('Chưa chọn được cơ sở. Vui lòng kiểm tra lại.');
+      return;
+    }
     if (!courtName.trim()) {
       setErrorMessage('Vui lòng nhập tên sân.');
       return;
@@ -156,7 +159,7 @@ export function AddCourtScreen() {
             <TextInput
               value={courtName}
               onChangeText={setCourtName}
-              placeholder="Sân 7"
+              placeholder="Nhập tên sân"
               placeholderTextColor="#9CA3AF"
               style={styles.textInput}
             />

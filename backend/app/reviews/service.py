@@ -1,14 +1,28 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.booking.eligibility import lock_reviewable_booking
+from app.booking.models import Booking
 from app.core.problems import ApiProblem
 from app.media.service import owned_media
 from app.reviews.models import Review, ReviewMedia, ReviewTag, ReviewTagLink
 from app.reviews.schemas import ReviewInput, ReviewResponse, TagResponse
+from app.venue.models import Court
+
+
+def venue_ratings(db: Session, venue_ids: list[UUID]) -> dict[UUID, tuple[float, int]]:
+    rows = db.execute(
+        select(Court.venue_id, func.avg(Review.rating), func.count(Review.id))
+        .select_from(Review)
+        .join(Booking, Booking.id == Review.booking_id)
+        .join(Court, Court.id == Booking.court_id)
+        .where(Court.venue_id.in_(venue_ids))
+        .group_by(Court.venue_id)
+    )
+    return {venue_id: (round(float(avg), 1), count) for venue_id, avg, count in rows}
 
 
 def customer_review_summaries(customer_id: UUID):

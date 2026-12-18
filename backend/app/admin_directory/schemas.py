@@ -59,7 +59,7 @@ class AdminUserListResponse(BaseModel):
 
 class AdminUserStatsDto(BaseModel):
     bookings: int
-    hours: int
+    hours: float
     cancellations: int
 
 
@@ -77,7 +77,7 @@ class AdminUserDetailResponse(BaseModel):
     phone: str | None
     roles: list[str]
     joinedAt: datetime
-    accountStatus: str
+    accountStatus: str | None
     ownerApplicationStatus: str | None
     stats: AdminUserStatsDto
     recentBookings: list[AdminUserBookingDto]

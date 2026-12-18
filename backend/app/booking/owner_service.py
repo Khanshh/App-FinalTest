@@ -11,7 +11,7 @@ from app.account.service import (
     ValidationRuleError,
     require_owner,
 )
-from app.booking.checkout import occupying_period
+from app.booking.availability import occupying_period
 from app.booking.models import Booking, PaymentAttempt
 from app.booking.schemas import (
     BookingTimelineEventDto,
@@ -25,6 +25,7 @@ from app.booking.schemas import (
     OwnerVenuesOverviewDto,
     OwnerVenueSummaryDto,
 )
+from app.booking.statistics import owner_totals
 from app.identity.models import User
 from app.identity.sessions import utc_now
 from app.venue.models import Court, Venue
@@ -108,7 +109,7 @@ def list_owner_venues(db: Session, user: User) -> OwnerVenuesOverviewDto:
             venues=[],
             totalBookingsCount=0,
             totalRevenueVnd="0",
-            occupancyPercent=0,
+            occupancyPercent=None,
         )
 
     venue_ids = [venue.id for venue in venues]
@@ -121,22 +122,12 @@ def list_owner_venues(db: Session, user: User) -> OwnerVenuesOverviewDto:
     for court in courts:
         courts_by_venue[court.venue_id].append(court)
 
-    owned_bookings = select(Booking.id).join(Court).where(Court.venue_id.in_(venue_ids))
-    confirmed = db.scalar(
-        select(func.count()).select_from(
-            owned_bookings.where(Booking.status == "CONFIRMED").subquery()
-        )
-    )
-    revenue = db.scalar(
-        select(func.sum(PaymentAttempt.amount_vnd)).where(
-            PaymentAttempt.booking_id.in_(owned_bookings), PaymentAttempt.status == "PAID"
-        )
-    )
+    confirmed, revenue = owner_totals(db, user.id)
     return OwnerVenuesOverviewDto(
         venues=[_to_venue_summary(venue, courts_by_venue[venue.id]) for venue in venues],
         totalBookingsCount=confirmed or 0,
         totalRevenueVnd=str(revenue or 0),
-        occupancyPercent=0,
+        occupancyPercent=None,
     )
 
 

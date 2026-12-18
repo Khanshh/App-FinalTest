@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ActivityIndicator, Icon, Text, useTheme } from 'react-native-paper';
@@ -36,25 +35,15 @@ export function OwnerApplicationStatusScreen() {
   const router = useRouter();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { latestApplication, autoApproveApplication } = useOwner();
-  const [approving, setApproving] = useState(false);
-  const triggeredIdRef = useRef<string | null>(null);
+  const { latestApplication, loadingApplications, applicationsError, reloadApplications } = useOwner();
 
-  useEffect(() => {
-    if (!__DEV__ || !latestApplication || latestApplication.status !== 'PENDING') return;
-    if (triggeredIdRef.current === latestApplication.id) return;
-
-    const appId = latestApplication.id;
-    const timer = setTimeout(() => {
-      triggeredIdRef.current = appId;
-      setApproving(true);
-      void autoApproveApplication(appId).finally(() => {
-        setApproving(false);
-      });
-    }, 2000);
-
-    return () => clearTimeout(timer);
-  }, [autoApproveApplication, latestApplication]);
+  if (loadingApplications) return <ActivityIndicator style={styles.emptyWrap} />;
+  if (applicationsError && !latestApplication) {
+    return <View style={styles.emptyWrap}>
+      <Text>Không thể tải hồ sơ.</Text>
+      <Pressable onPress={reloadApplications}><Text>Thử lại</Text></Pressable>
+    </View>;
+  }
 
   if (!latestApplication) {
     return (
@@ -99,9 +88,7 @@ export function OwnerApplicationStatusScreen() {
     ? 'Hồ sơ đã được duyệt'
     : isRejected
       ? 'Hồ sơ cần bổ sung thông tin'
-      : approving
-        ? 'Hệ thống đang tự động duyệt...'
-        : 'Đang chờ hệ thống duyệt';
+      : 'Đang chờ Admin duyệt';
 
   const statusIcon = isApproved
     ? 'check-circle-outline'
@@ -131,15 +118,11 @@ export function OwnerApplicationStatusScreen() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={[styles.statusCard, isApproved && styles.statusCardApproved]}>
           <View style={styles.statusIconCircle}>
-            {approving ? (
-              <ActivityIndicator size="small" color="#176B50" />
-            ) : (
               <Icon
                 source={statusIcon}
                 size={22}
                 color={isRejected ? '#C62828' : '#176B50'}
               />
-            )}
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.statusTitle}>{statusHeadline}</Text>
@@ -190,12 +173,12 @@ export function OwnerApplicationStatusScreen() {
             </View>
             <View style={styles.timelineBody}>
               <Text style={styles.timelineTitle}>
-                {isApproved ? 'Hệ thống đã xét duyệt' : 'Hệ thống đang tự động xét duyệt'}
+                {isPending ? 'Chờ Admin xét duyệt' : 'Admin đã xét duyệt'}
               </Text>
               <Text style={styles.timelineSub}>
-                {isApproved && latestApplication.reviewedAt
+                {latestApplication.reviewedAt
                   ? formatDateTime(latestApplication.reviewedAt)
-                  : 'Tự động duyệt ngay sau khi kiểm tra hồ sơ'}
+                  : 'Bạn có thể kiểm tra lại trạng thái tại đây.'}
               </Text>
             </View>
           </View>
@@ -272,10 +255,13 @@ export function OwnerApplicationStatusScreen() {
           />
           <Text style={[styles.noticeText, isApproved && { color: '#176B50', fontWeight: '600' }]}>
             {isApproved
-              ? 'Hồ sơ đã được hệ thống tự động duyệt! Bạn đã có quyền Chủ sân.'
-              : 'Hệ thống sẽ tự động duyệt hồ sơ ngay sau khi bạn xem lại thông tin.'}
+              ? 'Admin đã duyệt hồ sơ. Bạn đã có quyền Chủ sân.'
+              : isRejected ? 'Bạn có thể sửa hồ sơ và gửi lại.' : 'Hồ sơ đang chờ Admin xét duyệt.'}
           </Text>
         </View>
+        {!isApproved && <Pressable onPress={reloadApplications} style={styles.secondaryBtn}>
+          <Text style={styles.secondaryBtnText}>Cập nhật trạng thái</Text>
+        </Pressable>}
       </ScrollView>
 
       <View

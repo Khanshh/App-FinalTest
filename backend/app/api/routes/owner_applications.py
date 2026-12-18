@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 
 from app.api.routes.account import _resolve_user
 from app.api.routes.otp import problem
-from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.ownerapplication.schemas import (
     OwnerApplicationCreateRequest,
@@ -18,7 +17,6 @@ from app.ownerapplication.schemas import (
 from app.ownerapplication.service import (
     ApplicationNotFoundError,
     ApplicationStateError,
-    auto_approve_owner_application,
     create_owner_application,
     list_my_applications,
     update_owner_application,
@@ -79,27 +77,3 @@ def patch_owner_application(
         return problem(400, "VALIDATION_ERROR", exc.detail)
     except SQLAlchemyError:
         return problem(503, "APPLICATION_UNAVAILABLE", "Tạm thời chưa thể cập nhật hồ sơ chủ sân.")
-
-
-@router.post("/{application_id}/auto-approve", response_model=OwnerApplicationDto)
-def post_auto_approve_owner_application(
-    application_id: UUID,
-    response: Response,
-    db: Database,
-    bearer: Bearer,
-    settings: Annotated[Settings, Depends(get_settings)],
-):
-    if settings.app_env != "local":
-        return problem(404, "RESOURCE_NOT_FOUND", "Không hỗ trợ tự duyệt hồ sơ.")
-    user = _resolve_user(db, bearer)
-    if isinstance(user, Response):
-        return user
-    response.headers["Cache-Control"] = "no-store"
-    try:
-        return auto_approve_owner_application(db, user, application_id)
-    except ApplicationNotFoundError:
-        return problem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy hồ sơ đăng ký chủ sân.")
-    except ApplicationStateError as exc:
-        return problem(400, "VALIDATION_ERROR", exc.detail)
-    except SQLAlchemyError:
-        return problem(503, "APPLICATION_UNAVAILABLE", "Tạm thời chưa thể duyệt hồ sơ chủ sân.")

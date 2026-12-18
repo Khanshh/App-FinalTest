@@ -7,6 +7,7 @@ from app.account.models import OwnerPaymentQr, OwnerPromotion, SupportTicket, Us
 from app.account.schemas import (
     AccountOverviewDto,
     AccountStatsDto,
+    CustomerPromotionDto,
     OwnerPromotionCreateRequest,
     OwnerPromotionDto,
     OwnerPromotionListDto,
@@ -18,6 +19,7 @@ from app.account.schemas import (
     SupportTicketCreateRequest,
     SupportTicketDto,
 )
+from app.booking.statistics import CustomerStats, customer_stats, owner_totals
 from app.identity.models import User, UserRole
 from app.identity.otp import utc_now
 
@@ -132,13 +134,15 @@ def get_account_overview(db: Session, user: User) -> AccountOverviewDto:
         ).all()
         active_promotions = len(promos)
 
+    customer = customer_stats(db, [user.id], utc_now()).get(user.id, CustomerStats())
+    bookings, revenue = owner_totals(db, user.id) if profile.isOwner else (0, 0)
     stats = AccountStatsDto(
-        bookingsCount=0,
-        playHours=0,
-        favoriteVenues=0,
-        ownerBookingsCount=0,
-        ownerRevenueVnd="0",
-        occupancyPercent=0,
+        bookingsCount=customer.bookings,
+        playHours=customer.hours,
+        favoriteVenues=None,
+        ownerBookingsCount=bookings,
+        ownerRevenueVnd=str(revenue),
+        occupancyPercent=None,
     )
     return AccountOverviewDto(
         profile=profile,
@@ -251,6 +255,23 @@ def upsert_owner_qr(db: Session, user: User, body: OwnerQrUpsertRequest) -> Owne
     except Exception:
         db.rollback()
         raise
+
+
+def list_customer_promotions(db: Session) -> list[CustomerPromotionDto]:
+    rows = db.scalars(
+        select(OwnerPromotion)
+        .where(OwnerPromotion.status.in_(("ACTIVE", "UPCOMING", "ENDED")))
+        .order_by(OwnerPromotion.updated_at.desc(), OwnerPromotion.id)
+    )
+    return [
+        CustomerPromotionDto(
+            **_to_promotion_dto(row).model_dump(
+                exclude={"usedCount", "totalQuantity", "updatedAt"}
+            ),
+            remaining=max(0, row.total_quantity - row.used_count),
+        )
+        for row in rows
+    ]
 
 
 def list_owner_promotions(

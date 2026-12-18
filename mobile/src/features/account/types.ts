@@ -15,19 +15,9 @@ export interface UserProfile {
   avatarUrl: string | null;
   dateOfBirth: string;
   area: string;
-  gender: Gender;
+  gender: Gender | null;
   roles: string[];
   isOwner: boolean;
-}
-
-export interface AccountStats {
-  bookingsCount: number;
-  playHours: number;
-  favoriteVenues: number;
-  ownerBookingsCount: number;
-  ownerRevenueLabel: string;
-  occupancyPercent: number;
-  ownerVenueSummary: string;
 }
 
 export interface OwnerPaymentQr {
@@ -58,6 +48,11 @@ export interface OwnerPromotion {
   status: PromotionStatus;
   updatedAt: string;
 }
+
+export type CustomerPromotion = Omit<OwnerPromotion, 'totalQuantity' | 'usedCount' | 'updatedAt' | 'description'> & {
+  description: string | null;
+  remaining: number;
+};
 
 export interface SupportTicket {
   id: string;

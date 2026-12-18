@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -20,6 +21,7 @@ import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
 import { useOptionalOwner } from '@/features/owner/OwnerProvider';
 import { fontFamily, spacing } from '@/theme/theme';
+import { fetchBookingStats } from '../api';
 import { useAccount } from '../AccountProvider';
 import type { AccountRoleView } from '../types';
 
@@ -70,19 +72,32 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
   const router = useRouter();
   const theme = useTheme();
   const { session, signOut } = useSession();
-  const { profile, stats, roleView, setRoleView, t } = useAccount();
+  const { profile, roleView, setRoleView, t } = useAccount();
   const statDivider = { borderEndWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.outlineVariant };
   const ownerCtx = useOptionalOwner();
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [notice, setNotice] = useState('');
 
   const activeRole: AccountRoleView = forcedRole ?? roleView;
-  const isOwnerView = activeRole === 'OWNER';
+  const isOwnerView = profile.isOwner && activeRole === 'OWNER';
+  const customerStats = useQuery({
+    queryKey: ['bookings', session?.userId, 'account-stats'],
+    enabled: Boolean(session?.accessToken && !isOwnerView),
+    queryFn: ({ signal }) => fetchBookingStats(session!.accessToken, signal),
+  });
+  const stats = isOwnerView ? ownerCtx?.overview && {
+    bookings: ownerCtx.overview.totalBookingsCount,
+    value: `${Number(ownerCtx.overview.totalRevenueVnd).toLocaleString('vi-VN')}đ`,
+  } : customerStats.data && {
+    bookings: customerStats.data.bookingsCount,
+    value: customerStats.data.playHours.toLocaleString('vi-VN'),
+  };
   const latestApp = ownerCtx?.latestApplication ?? null;
   const primaryVenue = ownerCtx?.venues?.[0];
   const dynamicVenueSummary = primaryVenue
     ? `${primaryVenue.name} · ${primaryVenue.activeCourtCount} sân đang hoạt động`
-    : stats.ownerVenueSummary;
+    : ownerCtx?.loadingVenues ? 'Đang tải cơ sở…'
+      : ownerCtx?.venuesError ? 'Không tải được cơ sở' : 'Chưa có cơ sở';
 
   async function confirmLogout() {
     setLogoutOpen(false);
@@ -118,7 +133,9 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
       <Card
         mode="outlined"
         style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
-        onPress={() => router.push('/account/profile')}
+        onPress={() => session
+          ? router.push('/account/profile')
+          : router.push({ pathname: '/', params: { screen: 'login' } })}
       >
         <Card.Content style={styles.profileRow}>
           {profile.avatarUrl ? (
@@ -133,7 +150,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
           )}
           <View style={styles.profileInfo}>
             <Text variant="titleMedium" style={[styles.bold, { color: theme.colors.onSurface }]}>
-              {profile.fullName || profile.email}
+              {profile.fullName || profile.email || t('common.guest')}
             </Text>
             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
               {profile.phone || session?.email || profile.email}
@@ -143,11 +160,11 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
                 style={[styles.roleBadge, { backgroundColor: theme.colors.primaryContainer }]}
               >
                 <Text variant="labelSmall" style={{ color: theme.colors.onPrimaryContainer }}>
-                  {isOwnerView ? t('account.roleOwner') : t('account.roleCustomer')}
+                  {!session ? t('common.guest') : isOwnerView ? t('account.roleOwner') : t('account.roleCustomer')}
                 </Text>
               </View>
               <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                • {session ? t('common.loggedIn') : t('common.guest')}
+                {session && t('common.loggedIn')}
               </Text>
             </View>
           </View>
@@ -155,63 +172,20 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
         </Card.Content>
       </Card>
 
-      <View style={[styles.statsRow, { backgroundColor: theme.colors.surfaceVariant }]}>
-        {isOwnerView ? (
-          <>
-            <View style={[styles.statBox, statDivider]}>
-              <Text variant="titleLarge" style={[styles.bold, { color: theme.colors.onSurface }]}>
-                {stats.ownerBookingsCount}
-              </Text>
-              <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                {t('account.statOwnerBookings')}
-              </Text>
-            </View>
-            <View style={[styles.statBox, statDivider]}>
-              <Text variant="titleLarge" style={[styles.bold, { color: theme.colors.primary }]}>
-                {stats.ownerRevenueLabel}
-              </Text>
-              <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                {t('account.statOwnerRevenue')}
-              </Text>
-            </View>
-            <View style={styles.statBox}>
-              <Text variant="titleLarge" style={[styles.bold, { color: theme.colors.onSurface }]}>
-                {stats.occupancyPercent}%
-              </Text>
-              <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                {t('account.statOccupancy')}
-              </Text>
-            </View>
-          </>
-        ) : (
-          <>
-            <View style={[styles.statBox, statDivider]}>
-              <Text variant="titleLarge" style={[styles.bold, { color: theme.colors.onSurface }]}>
-                {stats.bookingsCount}
-              </Text>
-              <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                {t('account.statBookings')}
-              </Text>
-            </View>
-            <View style={[styles.statBox, statDivider]}>
-              <Text variant="titleLarge" style={[styles.bold, { color: theme.colors.primary }]}>
-                {stats.playHours}g
-              </Text>
-              <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                {t('account.statHours')}
-              </Text>
-            </View>
-            <View style={styles.statBox}>
-              <Text variant="titleLarge" style={[styles.bold, { color: theme.colors.onSurface }]}>
-                {stats.favoriteVenues}
-              </Text>
-              <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                {t('account.statFavorites')}
-              </Text>
-            </View>
-          </>
-        )}
-      </View>
+      {stats ? (
+        <View style={[styles.statsRow, { backgroundColor: theme.colors.surfaceVariant }]}>
+          <View style={[styles.statBox, statDivider]}>
+            <Text variant="titleLarge" style={styles.bold}>{stats.bookings}</Text>
+            <Text variant="labelSmall">{t(isOwnerView ? 'account.statOwnerBookings' : 'account.statBookings')}</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text variant="titleLarge" style={styles.bold}>
+              {stats.value}
+            </Text>
+            <Text variant="labelSmall">{t(isOwnerView ? 'account.statOwnerRevenue' : 'account.statHours')}</Text>
+          </View>
+        </View>
+      ) : null}
 
       <Card
         mode="contained"
@@ -221,7 +195,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
             router.push({ pathname: '/', params: { screen: 'login' } });
           } else if (isOwnerView) {
             router.push('/owner/venues');
-          } else if (latestApp && latestApp.status === 'PENDING') {
+          } else if (latestApp && latestApp.status !== 'APPROVED') {
             router.push('/owner/application-status');
           } else {
             router.push('/owner/apply');
@@ -238,14 +212,14 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
             <Text variant="titleSmall" style={[styles.bold, { color: theme.colors.onPrimaryContainer }]}>
               {isOwnerView
                 ? t('account.manageVenueTitle')
-                : latestApp && latestApp.status === 'PENDING'
-                  ? 'Hồ sơ chủ sân đang chờ duyệt'
+                : latestApp && latestApp.status !== 'APPROVED'
+                  ? latestApp.status === 'REJECTED' ? 'Hồ sơ chủ sân bị từ chối' : 'Hồ sơ chủ sân đang chờ duyệt'
                   : t('account.registerOwnerTitle')}
             </Text>
             <Text variant="bodySmall" style={{ color: theme.colors.onPrimaryContainer }}>
               {isOwnerView
                 ? dynamicVenueSummary
-                : latestApp && latestApp.status === 'PENDING'
+                : latestApp && latestApp.status !== 'APPROVED'
                   ? `${latestApp.venueName} · #${latestApp.applicationCode}`
                   : t('account.registerOwnerSub')}
             </Text>
@@ -276,7 +250,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
           <MenuRow
             icon="ticket-percent-outline"
             title={t('account.myPromotions')}
-            onPress={() => router.push('/account/owner-promotions')}
+            onPress={() => router.push('/account/my-promotions')}
           />
         )}
       </Card>
@@ -322,9 +296,9 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
         mode="outlined"
         textColor={theme.colors.error}
         style={[styles.logoutBtn, { borderColor: theme.colors.outlineVariant }]}
-        onPress={() => setLogoutOpen(true)}
+        onPress={() => session ? setLogoutOpen(true) : router.push({ pathname: '/', params: { screen: 'login' } })}
       >
-        {t('account.logout')}
+        {session ? t('account.logout') : 'Đăng nhập'}
       </Button>
 
       <Portal>

@@ -5,6 +5,9 @@ from uuid import UUID
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
+from app.booking.availability import available_counts_today
+from app.identity.otp import utc_now
+from app.reviews.service import venue_ratings
 from app.venue.models import Court, Venue
 from app.venue.schemas import (
     CourtType,
@@ -36,7 +39,7 @@ def court_locations():
     )
 
 
-def _public_venue_conditions():
+def public_venue_conditions():
     return and_(
         Venue.opening_hour.is_not(None),
         Venue.closing_hour.is_not(None),
@@ -54,7 +57,7 @@ def court_operating_hours(court: Court, venue: Venue) -> tuple[int, int]:
     return opening, closing
 
 
-def _public_court_conditions():
+def public_court_conditions():
     return and_(
         Court.is_active.is_(True),
         Court.opening_hour < Venue.closing_hour,
@@ -66,7 +69,7 @@ def get_public_court(db: Session, court_id: UUID, *, lock: bool = False) -> tupl
     query = (
         select(Court, Venue)
         .join(Venue, Venue.id == Court.venue_id)
-        .where(Court.id == court_id, _public_court_conditions(), _public_venue_conditions())
+        .where(Court.id == court_id, public_court_conditions(), public_venue_conditions())
     )
     row = db.execute(query.with_for_update(of=[Court, Venue]) if lock else query).one_or_none()
     if row is None:
@@ -162,7 +165,32 @@ def _relevance_score(venue: Venue, court_names: list[str], query: str) -> int:
     return score
 
 
-def _build_summary(venue: Venue, courts: list[Court], query: str) -> PublicVenueSummaryDto:
+@dataclass(frozen=True)
+class _Metrics:
+    rating: float
+    reviews: int
+    available: int
+
+
+def _venue_metrics(
+    db: Session, venues, courts_by_venue: dict[UUID, list[Court]]
+) -> dict[UUID, _Metrics]:
+    ratings = venue_ratings(db, list(courts_by_venue))
+    hours = {
+        court.id: court_operating_hours(court, venue)
+        for venue in venues
+        for court in courts_by_venue.get(venue.id, [])
+    }
+    counts = available_counts_today(db, hours, utc_now())
+    return {
+        venue_id: _Metrics(*ratings.get(venue_id, (0.0, 0)), sum(counts[c.id] for c in courts))
+        for venue_id, courts in courts_by_venue.items()
+    }
+
+
+def _build_summary(
+    venue: Venue, courts: list[Court], query: str, metrics: _Metrics
+) -> PublicVenueSummaryDto:
     prices = [court.hourly_price_vnd for court in courts]
     q_norm = _normalize_vi(query) if query else ""
     matched_courts = (
@@ -178,13 +206,13 @@ def _build_summary(venue: Venue, courts: list[Court], query: str) -> PublicVenue
         description=venue.description,
         courtType=venue.court_type,  # type: ignore[arg-type]
         amenities=_parse_amenities(venue.amenities),
-        rating=venue.rating,
-        reviewCount=venue.review_count,
+        rating=metrics.rating,
+        reviewCount=metrics.reviews,
         distanceKm=venue.distance_km,
         minPriceVnd=str(min(prices)),
         maxPriceVnd=str(max(prices)),
         activeCourtCount=len(courts),
-        availableSlotsToday=venue.available_slots_today,
+        availableSlotsToday=metrics.available,
         openingTime=_format_hour(venue.opening_hour if venue.opening_hour is not None else 6),
         closingTime=_format_hour(venue.closing_hour if venue.closing_hour is not None else 22),
         matchedCourtNames=matched_courts,
@@ -193,7 +221,7 @@ def _build_summary(venue: Venue, courts: list[Court], query: str) -> PublicVenue
 
 def search_public_venues(db: Session, params: VenueSearchParams) -> VenueSearchPageDto:
     # Chỉ lấy cơ sở đã cấu hình giờ mở cửa hợp lệ và có ít nhất một sân đang hoạt động
-    venues = db.scalars(select(Venue).where(_public_venue_conditions())).all()
+    venues = db.scalars(select(Venue).where(public_venue_conditions())).all()
     if not venues:
         return VenueSearchPageDto(items=[], page=params.page, size=params.size, totalElements=0)
 
@@ -201,7 +229,7 @@ def search_public_venues(db: Session, params: VenueSearchParams) -> VenueSearchP
     active_courts = db.scalars(
         select(Court)
         .join(Venue, Venue.id == Court.venue_id)
-        .where(Court.venue_id.in_(venue_ids), _public_court_conditions())
+        .where(Court.venue_id.in_(venue_ids), public_court_conditions())
         .order_by(Court.name.asc(), Court.id.asc())
     ).all()
 
@@ -209,6 +237,7 @@ def search_public_venues(db: Session, params: VenueSearchParams) -> VenueSearchP
     for court in active_courts:
         courts_by_venue.setdefault(court.venue_id, []).append(court)
 
+    metrics = _venue_metrics(db, venues, courts_by_venue)
     query = params.q.strip().lower()
     required_amenities = [item.strip().lower() for item in params.amenities if item.strip()]
 
@@ -229,7 +258,10 @@ def search_public_venues(db: Session, params: VenueSearchParams) -> VenueSearchP
             if not matches_text:
                 continue
 
-        if params.max_distance_km is not None and venue.distance_km > params.max_distance_km:
+        if (
+            params.max_distance_km is not None
+            and not 0 < venue.distance_km <= params.max_distance_km
+        ):
             continue
 
         min_price = min(court.hourly_price_vnd for court in courts)
@@ -239,7 +271,7 @@ def search_public_venues(db: Session, params: VenueSearchParams) -> VenueSearchP
         if params.max_price_vnd is not None and min_price > params.max_price_vnd:
             continue
 
-        if params.min_rating is not None and venue.rating < params.min_rating:
+        if params.min_rating is not None and metrics[venue.id].rating < params.min_rating:
             continue
 
         if params.court_type is not None and venue.court_type != params.court_type:
@@ -250,7 +282,7 @@ def search_public_venues(db: Session, params: VenueSearchParams) -> VenueSearchP
             if not all(req in venue_amenities for req in required_amenities):
                 continue
 
-        if params.available_only and venue.available_slots_today <= 0:
+        if params.available_only and metrics[venue.id].available <= 0:
             continue
 
         score = _relevance_score(venue, court_names, query)
@@ -275,20 +307,22 @@ def search_public_venues(db: Session, params: VenueSearchParams) -> VenueSearchP
     elif params.sort == "rating_desc":
         candidates.sort(
             key=lambda item: (
-                -item[0].rating,
-                -item[0].review_count,
+                -metrics[item[0].id].rating,
+                -metrics[item[0].id].reviews,
                 item[0].name.lower(),
                 item[0].id,
             )
         )
     elif params.sort == "distance_asc":
-        candidates.sort(key=lambda item: (item[0].distance_km, item[0].name.lower(), item[0].id))
+        candidates.sort(
+            key=lambda item: (item[0].distance_km or float("inf"), item[0].name.lower(), item[0].id)
+        )
     else:
         candidates.sort(
             key=lambda item: (
                 -item[2],
-                -item[0].rating,
-                item[0].distance_km,
+                -metrics[item[0].id].rating,
+                item[0].distance_km or float("inf"),
                 item[0].name.lower(),
                 item[0].id,
             )
@@ -298,7 +332,8 @@ def search_public_venues(db: Session, params: VenueSearchParams) -> VenueSearchP
     start = params.page * params.size
     end = start + params.size
     page_items = [
-        _build_summary(venue, courts, query) for venue, courts, _ in candidates[start:end]
+        _build_summary(venue, courts, query, metrics[venue.id])
+        for venue, courts, _ in candidates[start:end]
     ]
     return VenueSearchPageDto(
         items=page_items, page=params.page, size=params.size, totalElements=total
@@ -319,13 +354,14 @@ def get_public_venue_detail(db: Session, venue_id: UUID) -> PublicVenueDetailDto
     courts = db.scalars(
         select(Court)
         .join(Venue, Venue.id == Court.venue_id)
-        .where(Court.venue_id == venue.id, _public_court_conditions())
+        .where(Court.venue_id == venue.id, public_court_conditions())
         .order_by(Court.name.asc(), Court.id.asc())
     ).all()
     if not courts:
         raise VenueNotFoundError
 
-    summary = _build_summary(venue, list(courts), "")
+    metrics = _venue_metrics(db, [venue], {venue.id: list(courts)})
+    summary = _build_summary(venue, list(courts), "", metrics[venue.id])
     court_details = []
     for court in courts:
         opening, closing = court_operating_hours(court, venue)

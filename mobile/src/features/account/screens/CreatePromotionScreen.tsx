@@ -44,20 +44,20 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
   const { session } = useSession();
   const client = useQueryClient();
 
-  const [title, setTitle] = useState(existing?.title ?? 'Giảm 20% khung giờ sáng');
+  const [title, setTitle] = useState(existing?.title ?? '');
   const [description, setDescription] = useState(
-    existing?.description ?? 'Áp dụng khung giờ sáng cho mọi khách đặt qua ứng dụng.',
+    existing?.description ?? '',
   );
   const [discountType, setDiscountType] = useState<DiscountType>(existing?.discountType ?? 'PERCENT');
-  const [discountValue, setDiscountValue] = useState(existing?.discountValue ?? '20');
-  const [minOrderVnd, setMinOrderVnd] = useState(existing?.minOrderVnd ?? '150000');
-  const [venueName, setVenueName] = useState(existing?.venueName ?? 'Tân Bình Arena');
-  const [courtScope, setCourtScope] = useState(existing?.courtScope ?? 'Tất cả 6 sân');
-  const [timeWindow, setTimeWindow] = useState(existing?.timeWindow ?? '06:00 - 10:00');
-  const [totalQuantity, setTotalQuantity] = useState(existing?.totalQuantity ?? 100);
+  const [discountValue, setDiscountValue] = useState(existing?.discountValue ?? '');
+  const [minOrderVnd, setMinOrderVnd] = useState(existing?.minOrderVnd ?? '');
+  const [venueName, setVenueName] = useState(existing?.venueName ?? '');
+  const [courtScope, setCourtScope] = useState(existing?.courtScope ?? '');
+  const [timeWindow, setTimeWindow] = useState(existing?.timeWindow ?? '');
+  const [totalQuantity, setTotalQuantity] = useState(existing?.totalQuantity ?? 1);
   const [perCustomerLimit, setPerCustomerLimit] = useState(String(existing?.perCustomerLimit ?? 1));
-  const [startDate, setStartDate] = useState(existing?.startDate ?? '2026-05-12');
-  const [endDate, setEndDate] = useState(existing?.endDate ?? '2026-05-31');
+  const [startDate, setStartDate] = useState(existing?.startDate ?? '');
+  const [endDate, setEndDate] = useState(existing?.endDate ?? '');
   const [status, setStatus] = useState<PromotionStatus>(existing?.status ?? 'ACTIVE');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -71,7 +71,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
     const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
     if (
-      !title.trim() ||
+      !title.trim() || !venueName.trim() || !courtScope.trim() || !timeWindow.trim() ||
       !Number.isInteger(numericDiscount) ||
       numericDiscount <= 0 ||
       (discountType === 'PERCENT' && numericDiscount > 100) ||
@@ -113,6 +113,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
         setToast(t('promo.createdToast'));
       }
       void client.invalidateQueries({ queryKey: ownerPromotionsKey(session.userId) });
+      void client.invalidateQueries({ queryKey: ['customer-promotions'] });
       setTimeout(() => router.back(), 400);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.error'));
@@ -202,7 +203,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
                 icon="minus"
                 mode="outlined"
                 size={18}
-                onPress={() => setTotalQuantity((q) => Math.max(1, q - 10))}
+                onPress={() => setTotalQuantity((q) => Math.max(1, q - 1))}
               />
               <Text variant="titleMedium" style={styles.qtyText}>
                 {totalQuantity}
@@ -211,7 +212,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
                 icon="plus"
                 mode="outlined"
                 size={18}
-                onPress={() => setTotalQuantity((q) => q + 10)}
+                onPress={() => setTotalQuantity((q) => q + 1)}
               />
             </View>
           </View>

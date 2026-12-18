@@ -29,7 +29,7 @@ export function BottomNav({ active, isGuest = false, compact = false }: { active
       router.replace({ pathname: '/', params: { screen: 'guest' } });
       return;
     }
-    if (isGuest && (tab.key === 'bookings' || (tab.key === 'messages' && !__DEV__))) {
+    if (isGuest && (tab.key === 'bookings' || tab.key === 'messages')) {
       router.replace({ pathname: '/', params: { screen: 'login' } });
       return;
     }

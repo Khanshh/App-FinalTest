@@ -32,7 +32,7 @@ let client: QueryClient;
 async function openChat() {
   jest.mocked(useSession).mockReturnValue({
     session: { userId: 'user-a', accessToken: 'token-a' } as ReturnType<typeof useSession>['session'],
-    signIn: jest.fn(), signInDevelopment: jest.fn(), signOut: jest.fn(),
+    signIn: jest.fn(), signOut: jest.fn(),
   });
   jest.spyOn(messagesApi, 'markRead').mockResolvedValue({ lastReadSequence: 2, unreadCount: 0 });
   client = new QueryClient({ defaultOptions: {

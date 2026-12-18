@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.account.schemas import (
     AccountOverviewDto,
+    CustomerPromotionDto,
     OwnerPromotionCreateRequest,
     OwnerPromotionDto,
     OwnerPromotionListDto,
@@ -28,6 +29,7 @@ from app.account.service import (
     create_support_ticket,
     get_account_overview,
     get_profile,
+    list_customer_promotions,
     list_owner_promotions,
     list_owner_qrs,
     list_support_tickets,
@@ -125,6 +127,18 @@ def save_owner_qr(body: OwnerQrUpsertRequest, response: Response, db: Database, 
         return problem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy mã QR thuộc quyền sở hữu.")
     except SQLAlchemyError:
         return problem(503, "ACCOUNT_UNAVAILABLE", "Tạm thời chưa thể lưu mã QR nhận tiền.")
+
+
+@router.get("/promotions", response_model=list[CustomerPromotionDto])
+def get_customer_promotions(response: Response, db: Database, bearer: Bearer):
+    user = _resolve_user(db, bearer)
+    if isinstance(user, Response):
+        return user
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return list_customer_promotions(db)
+    except SQLAlchemyError:
+        return problem(503, "ACCOUNT_UNAVAILABLE", "Tạm thời chưa thể tải danh sách ưu đãi.")
 
 
 @router.get("/owner/promotions", response_model=OwnerPromotionListDto)

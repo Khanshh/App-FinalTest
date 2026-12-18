@@ -1,4 +1,4 @@
-import { DEMO_VENUES } from './mockData';
+import { DEMO_VENUES } from './__fixtures__/venues';
 import { countActiveFilters, filterAndSortVenues } from './searchLogic';
 import { DEFAULT_VENUE_FILTERS } from './types';
 

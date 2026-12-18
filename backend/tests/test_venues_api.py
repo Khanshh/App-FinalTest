@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
@@ -71,7 +72,9 @@ def _sample_dataset():
         ),
     ]
     courts = [
-        Court(id=uuid4(), venue_id=v1_id, name="Sân VIP 1", hourly_price_vnd=130000, is_active=True),
+        Court(
+            id=uuid4(), venue_id=v1_id, name="Sân VIP 1", hourly_price_vnd=130000, is_active=True
+        ),
         Court(id=uuid4(), venue_id=v1_id, name="Sân số 2", hourly_price_vnd=110000, is_active=True),
         Court(id=uuid4(), venue_id=v2_id, name="Sân A1", hourly_price_vnd=80000, is_active=True),
         Court(id=uuid4(), venue_id=v3_id, name="Sân số 1", hourly_price_vnd=95000, is_active=True),
@@ -81,7 +84,13 @@ def _sample_dataset():
 
 def _fake_db_with_dataset():
     venues, courts = _sample_dataset()
+    for court in courts:
+        court.opening_hour, court.closing_hour = 6, 22
     db = MagicMock()
+    db.execute.side_effect = [
+        [(venue.id, venue.rating, venue.review_count) for venue in venues],
+        [],
+    ]
     db.scalars.side_effect = [
         MagicMock(all=MagicMock(return_value=venues)),
         MagicMock(all=MagicMock(return_value=courts)),
@@ -100,7 +109,8 @@ def test_search_matches_court_name_and_address():
     assert by_addr.items[0].name == "Sân Cầu Lông Phú Nhuận"
 
 
-def test_combined_filters_and_sorting():
+@patch("app.venue.service.utc_now", return_value=datetime(2026, 1, 1, 0, tzinfo=UTC))
+def test_combined_filters_and_sorting(_clock):
     result = search_public_venues(
         _fake_db_with_dataset(),
         VenueSearchParams(

@@ -26,7 +26,7 @@ const signIn = jest.fn();
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(useSession).mockReturnValue({
-    session: null, signIn, signInDevelopment: jest.fn(), signOut: jest.fn(),
+    session: null, signIn, signOut: jest.fn(),
   });
 });
 

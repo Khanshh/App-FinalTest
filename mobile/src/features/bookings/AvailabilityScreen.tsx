@@ -9,7 +9,6 @@ import { FeedbackState } from '@/components/FeedbackState';
 import { Screen } from '@/components/Screen';
 import { ScreenActionBar } from '@/components/ScreenActionBar';
 import { fetchVenueDetail } from '@/features/venues/api';
-import { DEMO_VENUES } from '@/features/venues/mockData';
 import { formatVnd } from '@/features/venues/searchLogic';
 import type { VenueDetail } from '@/features/venues/types';
 import { fontFamily, fontSize, iconSize, radius, spacing, touchTarget, useDesignColors } from '@/theme/theme';
@@ -54,7 +53,7 @@ export function AvailabilityScreen() {
     enabled: Boolean(id),
   });
 
-  if (id && venue.isSuccess && venue.data.courts.length && !DEMO_VENUES.some(item => item.id === venue.data.id)) {
+  if (id && venue.isSuccess && venue.data.courts.length) {
     return <CourtSchedule key={venue.data.id} venue={venue.data} />;
   }
   return (

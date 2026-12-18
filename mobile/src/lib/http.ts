@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { create, isAxiosError, isCancel } from 'axios';
 
 import { env } from '@/config/env';
 import type { ProblemDetails } from './apiTypes';
@@ -26,7 +26,7 @@ function isProblemDetails(value: unknown): value is ProblemDetails {
 
 export function normalizeApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
-  if (!axios.isAxiosError(error)) {
+  if (!isAxiosError(error)) {
     return new ApiError('Đã xảy ra lỗi. Vui lòng thử lại.', 'unknown');
   }
   if (error.response) {
@@ -45,7 +45,7 @@ export function normalizeApiError(error: unknown): ApiError {
   return new ApiError('Không thể kết nối hệ thống. Hãy kiểm tra mạng và thử lại.', 'network');
 }
 
-export const http = axios.create({
+export const http = create({
   baseURL: env.apiUrl,
   timeout: 15_000,
   headers: { Accept: 'application/json' },
@@ -53,7 +53,7 @@ export const http = axios.create({
 
 http.interceptors.response.use(
   (response) => response,
-  (error: unknown) => Promise.reject(axios.isCancel(error) ? error : normalizeApiError(error)),
+  (error: unknown) => Promise.reject(isCancel(error) ? error : normalizeApiError(error)),
 );
 
 // No automatic request retry: mutations will need intent-specific idempotency keys.

@@ -111,7 +111,7 @@ export function UsersPage() {
                 <span className="users-info">
                   <span className="users-name">{user.name}</span>
                   <span className="users-meta">
-                    {user.isOwner ? 'Chủ sân' : 'Khách'} · {user.bookingCount} lượt đặt
+                    {user.roles.includes('ADMIN') ? 'Admin' : user.isOwner ? 'Chủ sân' : 'Khách'} · {user.bookingCount} lượt đặt
                   </span>
                 </span>
                 <span
@@ -121,7 +121,7 @@ export function UsersPage() {
                       : 'users-badge users-badge-customer'
                   }
                 >
-                  {user.isOwner ? 'Chủ sân' : 'Khách'}
+                  {user.roles.includes('ADMIN') ? 'Admin' : user.isOwner ? 'Chủ sân' : 'Khách'}
                 </span>
                 <ChevronRightIcon />
               </button>

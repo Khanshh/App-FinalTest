@@ -14,7 +14,6 @@ import type { Page } from '@/lib/apiTypes';
 import { fontFamily, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { messageInboxKey, messagesApi, type ChatMessage, type Conversation, type MessageHistory } from '../api';
-import { getPreviewThread } from '../previewData';
 
 import { Icon, Text } from '../presentation';
 
@@ -55,12 +54,9 @@ export function ChatScreen() {
   const { conversationId } = useLocalSearchParams<{ conversationId: string }>();
   const id = Array.isArray(conversationId) ? conversationId[0] : conversationId;
   const { session } = useSession();
-  const preview = useMemo(() => __DEV__ && !session?.accessToken ? getPreviewThread(id) : undefined, [id, session?.accessToken]);
-  const isPreview = !!preview;
   const client = useQueryClient();
   const [text, setText] = useState('');
   const [pendingImage, setPendingImage] = useState<{ uri: string; mediaAssetId: string } | null>(null);
-  const [previewDraft, setPreviewDraft] = useState<{ id: string; messages: ChatMessage[] }>();
   const readThrough = useRef(0);
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const historyKey = ['messages', 'history', session?.userId, id] as const;
@@ -83,7 +79,6 @@ export function ChatScreen() {
   }, [id, session?.userId]);
 
   const inboxConversation = useMemo(() => {
-    if (preview) return preview.conversation;
     if (!id || !session) return undefined;
     for (const box of ['owner', 'customer'] as const) {
       const cached = client.getQueryData<InfiniteData<Page<Conversation>>>(messageInboxKey(session.userId, box));
@@ -91,30 +86,24 @@ export function ChatScreen() {
       if (match) return match;
     }
     return undefined;
-  }, [client, id, preview, session]);
+  }, [client, id, session]);
 
-  const previewMessages = previewDraft?.id === id ? previewDraft?.messages : preview?.messages;
   const messages = useMemo(() => history.data
     ? mergeMessages(...history.data.pages.map(page => page.items))
-    : isPreview ? previewMessages ?? [] : [], [history.data, isPreview, previewMessages]);
+    : [], [history.data]);
   const latestVisibleSequence = messages.at(-1)?.sequence;
   const latestHistorySequence = history.data?.pages[0]?.latestSequence;
-  const previewUserId = isPreview ? 'preview-owner' : undefined;
-  const currentUserId = session?.userId ?? previewUserId;
+  const currentUserId = session?.userId;
   const counterpart = messages.find(message => message.sender.id !== currentUserId)?.sender.displayName;
-  const title = (preview && !preview.owner ? counterpart : undefined) || inboxConversation?.otherParticipant?.displayName || counterpart || 'Hội thoại';
+  const title = inboxConversation?.otherParticipant?.displayName || counterpart || 'Hội thoại';
   const memberKind = inboxConversation?.otherParticipant?.memberKind;
-  const subtitle = id === 'preview' && isPreview
-    ? 'Khách · 4 lượt đặt tại sân'
-    : preview && !preview.owner ? (preview.conversation.kind === 'SUPPORT' ? 'Hỗ trợ' : 'Chủ sân')
+  const subtitle = inboxConversation?.kind === 'SUPPORT' ? 'Hỗ trợ'
     : memberKind === 'CUSTOMER'
       ? 'Khách hàng'
       : memberKind === 'OWNER'
         ? 'Chủ sân'
         : memberKind || 'Khách hàng';
-  const contextLabel = id === 'preview' && isPreview
-    ? 'Sân 3 · 19:30 – 21:00 hôm nay'
-    : inboxConversation?.venue?.name || 'Trao đổi về đặt sân';
+  const contextLabel = inboxConversation?.venue?.name || 'Trao đổi về đặt sân';
   const imageBase = http.defaults.baseURL ?? '';
 
   const invalidateInboxes = (userId: string) => Promise.all([
@@ -196,21 +185,6 @@ export function ChatScreen() {
   function sendText() {
     const value = text.trim();
     if (!value || !id || send.isPending) return;
-    if (isPreview) {
-      const current = previewMessages ?? [];
-      setPreviewDraft({ id, messages: mergeMessages(current, [{
-        id: makeMessageId(),
-        sequence: current.reduce((latest, message) => Math.max(latest, message.sequence), 0) + 1,
-        type: 'TEXT',
-        sender: { id: 'preview-owner', displayName: 'Minh Anh', memberKind: 'OWNER' },
-        text: value,
-        attachments: [],
-        action: null,
-        createdAt: new Date().toISOString(),
-      }]) });
-      setText('');
-      return;
-    }
     if (!session?.accessToken) return;
     send.mutate({ type: 'TEXT', text: value, clientMessageId: makeMessageId() });
   }
@@ -253,11 +227,6 @@ export function ChatScreen() {
     <View style={[styles.context, { marginHorizontal: compact ? 0 : gutter }]}>
       <Icon source="calendar-check" size={14} color={colors.muted} />
       <Text numberOfLines={1} style={styles.contextText}>{contextLabel}</Text>
-      {isPreview && id === 'preview' && (
-        <View style={styles.orderChip}>
-          <Text style={styles.orderChipText}>Xem đơn</Text>
-        </View>
-      )}
     </View>
   );
   const quickReplies = (
@@ -311,7 +280,6 @@ export function ChatScreen() {
                   <Text style={styles.loadOlderText}>{history.isFetchingNextPage ? 'Đang tải…' : 'Tải tin nhắn trước'}</Text>
                 </Pressable>
               )}
-              {isPreview && <Text style={styles.dateLabel}>Hôm nay</Text>}
             </View>
           )}
           ListEmptyComponent={<FeedbackState kind="empty" message="Bắt đầu cuộc trò chuyện bằng một tin nhắn." />}
@@ -377,7 +345,7 @@ export function ChatScreen() {
           </View>
           <MotionPressable accessibilityRole="button" style={styles.sendButton}
             accessibilityLabel={pendingImage ? 'Gửi ảnh' : 'Gửi tin nhắn'}
-            disabled={(!pendingImage && !text.trim()) || send.isPending || removeConversation.isPending || (!session && !isPreview)}
+            disabled={(!pendingImage && !text.trim()) || send.isPending || removeConversation.isPending || !session}
             onPress={pendingImage ? sendImage : sendText}>
             <Icon source="send" size={18} color={colors.onAccent} />
           </MotionPressable>
@@ -398,7 +366,6 @@ const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.cr
   headerSubtitle: { color: colors.muted, fontSize: 10.5 },
   context: { marginVertical: 12, paddingHorizontal: 11, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.surface, borderRadius: 12 },
   contextText: { flex: 1, color: colors.muted, fontSize: 11.5 },
-  orderChip: { paddingHorizontal: 7, paddingVertical: 4, borderRadius: 7, backgroundColor: colors.background },
   orderChipText: { color: colors.accent, fontSize: 10.5, fontWeight: '600' },
   messageList: { flexGrow: 1, paddingVertical: 4, justifyContent: 'flex-end', gap: 10 },
   dateLabel: { alignSelf: 'center', color: colors.faint, fontSize: 10 },

@@ -3,9 +3,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { AccountProvider } from '@/features/account/AccountProvider';
 import { PreferencesProvider } from '@/features/account/PreferencesProvider';
 import { lightTheme } from '@/theme/theme';
+import { submitOwnerApplication } from '../api';
 import { OwnerProvider } from '../OwnerProvider';
 import { AddCourtScreen } from './AddCourtScreen';
 import { OwnerApplyScreen } from './OwnerApplyScreen';
@@ -40,11 +40,32 @@ jest.mock('expo-document-picker', () => ({
 
 jest.mock('@/features/auth/SessionProvider', () => ({
   useSession: () => ({
-    session: null,
+    session: { userId: 'owner', accessToken: 'test-token' },
     signIn: jest.fn(),
     signOut: jest.fn(),
   }),
 }));
+
+jest.mock('@/features/account/AccountProvider', () => ({
+  useAccount: () => ({
+    profile: { userId: 'owner', fullName: 'Owner Test', isOwner: true },
+    refreshProfileAsOwner: jest.fn(),
+  }),
+}));
+
+jest.mock('../api', () => {
+  const venue = { id: 'venue-tan-binh-arena', name: 'Tân Bình Arena', activeCourtCount: 0 };
+  return {
+    fetchMyOwnerApplications: jest.fn().mockResolvedValue([]),
+    fetchOwnerVenues: jest.fn().mockResolvedValue({ venues: [venue] }),
+    fetchOwnerVenueSchedule: jest.fn().mockResolvedValue({
+      venue, courts: [], slots: [],
+      stats: { bookingsCount: 0, averageRevenueVnd: '0', occupancyPercent: 0 },
+    }),
+    submitOwnerApplication: jest.fn().mockResolvedValue({ id: 'app', status: 'PENDING' }),
+    createOwnerCourt: jest.fn().mockResolvedValue({ id: 'court' }),
+  };
+});
 
 async function renderWithProviders(ui: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
@@ -58,9 +79,7 @@ async function renderWithProviders(ui: React.ReactElement) {
       <PaperProvider theme={lightTheme} settings={{ icon: () => null }}>
         <QueryClientProvider client={client}>
           <PreferencesProvider>
-            <AccountProvider>
               <OwnerProvider>{ui}</OwnerProvider>
-            </AccountProvider>
           </PreferencesProvider>
         </QueryClientProvider>
       </PaperProvider>
@@ -78,15 +97,20 @@ describe('Owner role screens', () => {
   it('submits owner application and navigates to status screen', async () => {
     await renderWithProviders(<OwnerApplyScreen />);
 
-    await fireEvent.changeText(screen.getByPlaceholderText('Tân Bình Arena'), 'Tân Bình Arena');
+    await fireEvent.changeText(screen.getByPlaceholderText('Nhập số điện thoại liên hệ'), '0900000000');
+    await fireEvent.changeText(screen.getByPlaceholderText('Nhập tên cơ sở'), 'Tân Bình Arena');
     await fireEvent.changeText(
-      screen.getByPlaceholderText('145 Trường Chinh, P. Tân Hưng Thuận, Q.12'),
+      screen.getByPlaceholderText('Nhập địa chỉ cơ sở'),
       '145 Trường Chinh, Q.12',
     );
 
+    await fireEvent.changeText(screen.getByPlaceholderText('120.000'), '120000');
     await fireEvent.press(screen.getByText('Gửi hồ sơ cho admin'));
 
     await waitFor(() => {
+      expect(submitOwnerApplication).toHaveBeenCalledWith(
+        'test-token', expect.objectContaining({ contactPhone: '0900000000' }),
+      );
       expect(mockReplace).toHaveBeenCalledWith('/owner/application-status');
     });
   });
@@ -113,6 +137,9 @@ describe('Owner role screens', () => {
     expect(screen.getByText('Thêm sân mới')).toBeTruthy();
     expect(screen.getByText('Đang hoạt động')).toBeTruthy();
 
+    await screen.findByText('Tân Bình Arena');
+    await fireEvent.changeText(screen.getByPlaceholderText('Nhập tên sân'), 'Sân 1');
+    await fireEvent.changeText(screen.getByPlaceholderText('120.000'), '120000');
     await fireEvent.press(screen.getByText('Lưu sân'));
     await waitFor(() => {
       expect(mockBack).toHaveBeenCalled();

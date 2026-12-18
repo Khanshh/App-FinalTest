@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Image, Linking, Share, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Share, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   ActivityIndicator,
@@ -18,13 +18,9 @@ import { messageInboxKey, messagesApi } from '@/features/messages/api';
 import { fontFamily, fontSize, iconSize, radius, spacing, touchTarget, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { fetchVenueDetail, venueDetailKey } from '../api';
-import { DEMO_VENUES } from '../mockData';
 import { formatVnd } from '../searchLogic';
-import { venueImageFor } from '../venueImages';
 
 const courtTypeLabels = { INDOOR: 'Trong nhà', OUTDOOR: 'Ngoài trời', MIXED: 'Trong nhà và ngoài trời' };
-const heroAspectRatio = 2.6;
-const heroMaxHeight = 136;
 const amenityIcons: Record<string, string> = {
   wifi: 'wifi',
   'bãi đỗ xe': 'car-outline',
@@ -38,7 +34,7 @@ const amenityIcons: Record<string, string> = {
 export function VenueDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useDesignColors();
-  const { compact, contentWidth } = usePageLayout();
+  const { compact } = usePageLayout();
   const detail = useQuery({
     queryKey: venueDetailKey(id),
     queryFn: ({ signal }) => fetchVenueDetail(id, signal),
@@ -96,7 +92,6 @@ export function VenueDetailScreen() {
   }
 
   const address = venue.address.trim();
-  const isDemo = DEMO_VENUES.some(item => item.id === venue.id);
   const mapUrl = address
     ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${venue.name}, ${address}`)}`
     : undefined;
@@ -110,7 +105,6 @@ export function VenueDetailScreen() {
     <Screen safeTop spacing={11} footer={
       <ScreenActionBar
         label="Chọn khung giờ"
-        disabled={isDemo}
         onPress={() => router.push({ pathname: '/venues/[id]/availability', params: { id: venue.id } })}
         summary={
           <View>
@@ -119,9 +113,6 @@ export function VenueDetailScreen() {
               <Text style={[styles.price, { color: colors.ink }]}>{formatVnd(venue.minPriceVnd)}</Text>
               <Text style={[styles.note, { color: colors.muted }]}>/giờ</Text>
             </View>
-            {isDemo ? (
-              <Text style={[styles.note, { color: colors.muted }]}>Sân minh họa chưa có lịch trống từ hệ thống.</Text>
-            ) : null}
           </View>
         }
       />
@@ -167,11 +158,6 @@ export function VenueDetailScreen() {
       </View>
       {openChat.error ? <Text accessibilityRole="alert">{openChat.error.message}</Text> : null}
 
-      <Image
-        source={venueImageFor(venue.id)}
-        style={[styles.heroImage, { height: Math.min(contentWidth / heroAspectRatio, heroMaxHeight) }]}
-        resizeMode="cover"
-      />
       <View style={styles.titleBlock}>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{venue.name}</Text>
         <View style={styles.row}>
@@ -270,7 +256,6 @@ const styles = StyleSheet.create({
   centerState: { alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
   header: { flexDirection: 'row', gap: spacing.sm, justifyContent: 'space-between', alignItems: 'center' },
   headerIcon: { width: touchTarget, height: touchTarget, margin: 0 },
-  heroImage: { width: '100%', borderRadius: radius.photo },
   titleBlock: { gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },

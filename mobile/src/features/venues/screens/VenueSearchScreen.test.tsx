@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { PaperProvider } from 'react-native-paper';
 
 import { lightTheme } from '@/theme/theme';
-import { DEMO_VENUES } from '../mockData';
+import { DEMO_VENUES } from '../__fixtures__/venues';
 import { VenueSearchScreen } from './VenueSearchScreen';
 
 const mockPush = jest.fn();

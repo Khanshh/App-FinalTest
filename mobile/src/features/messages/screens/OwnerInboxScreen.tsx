@@ -11,7 +11,6 @@ import { MotionPressable } from '@/components/Motion';
 import { spacing, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { messageInboxKey, messagesApi, type Conversation } from '../api';
-import { ownerPreviewConversations } from '../previewData';
 
 import { InboxNavigation } from '../InboxNavigation';
 import { Icon, Text } from '../presentation';
@@ -55,8 +54,7 @@ export function OwnerInboxScreen() {
   const { horizontalInset: gutter } = usePageLayout({ spacing: 14 });
   const colors = useDesignColors();
   const styles = makeStyles(colors);
-  const { session, signInDevelopment } = useSession();
-  const isPreview = __DEV__ && !session?.accessToken;
+  const { session } = useSession();
   const [filter, setFilter] = useState<OwnerFilter>('all');
   const key = messageInboxKey(session?.userId ?? 'signed-out', 'owner');
   const inbox = useInfiniteQuery({
@@ -71,23 +69,17 @@ export function OwnerInboxScreen() {
 
   const conversations = useMemo(() => {
     const unique = new Map<string, Conversation>();
-    if (isPreview) {
-      for (const item of ownerPreviewConversations) unique.set(item.id, item);
-    } else {
-      for (const page of inbox.data?.pages ?? []) {
-        for (const item of page.items) unique.set(item.id, item);
-      }
+    for (const page of inbox.data?.pages ?? []) {
+      for (const item of page.items) unique.set(item.id, item);
     }
     return [...unique.values()].filter(item => {
       if (filter === 'pending' && !item.needsReply) return false;
       if (filter === 'replied' && item.needsReply) return false;
       return true;
     });
-  }, [filter, inbox.data?.pages, isPreview]);
+  }, [filter, inbox.data?.pages]);
 
-  const loaded = isPreview
-    ? ownerPreviewConversations
-    : [...new Map(
+  const loaded = [...new Map(
       (inbox.data?.pages ?? []).flatMap(page => page.items).map(item => [item.id, item]),
     ).values()];
   const pendingCount = loaded.filter(item => item.needsReply).length;
@@ -96,10 +88,7 @@ export function OwnerInboxScreen() {
     if (inbox.hasNextPage && !inbox.isFetchingNextPage) void inbox.fetchNextPage();
   }
 
-  async function openCustomerInbox() {
-    if (__DEV__ && (!session || session.email === 'chat.owner@local.test')) {
-      await signInDevelopment('CUSTOMER').catch(() => undefined);
-    }
+  function openCustomerInbox() {
     router.push('/messages');
   }
 
@@ -154,15 +143,15 @@ export function OwnerInboxScreen() {
         ItemSeparatorComponent={() => <View style={styles.divider} />}
         onEndReached={loadMore}
         onEndReachedThreshold={0.25}
-        ListEmptyComponent={!isPreview && inbox.isLoading ? (
+        ListEmptyComponent={!session ? <FeedbackState kind="empty" message="Đăng nhập để xem tin nhắn." /> : inbox.isLoading ? (
           <FeedbackState kind="loading" />
-        ) : !isPreview && inbox.isError && !inbox.data ? (
+        ) : inbox.isError && !inbox.data ? (
           <FeedbackState kind="error" message={errorText(inbox.error)} onRetry={() => void inbox.refetch()} />
         ) : <FeedbackState kind="empty" message="Chưa có hội thoại với khách hàng" />}
         ListFooterComponent={inbox.isFetchingNextPage ? <FeedbackState kind="loading" /> : undefined}
         ListFooterComponentStyle={styles.footer}
         refreshing={inbox.isRefetching && !inbox.isFetchingNextPage}
-        onRefresh={() => void inbox.refetch()}
+        onRefresh={session ? () => void inbox.refetch() : undefined}
       />
       <InboxNavigation onSwitchBox={() => void openCustomerInbox()} />
     </SafeAreaView>

@@ -43,18 +43,6 @@ export async function updateOwnerApplication(
   return data;
 }
 
-export async function autoApproveOwnerApplication(
-  accessToken: string,
-  applicationId: string,
-): Promise<OwnerApplication> {
-  const { data } = await http.post<OwnerApplication>(
-    `/owner-applications/${applicationId}/auto-approve`,
-    {},
-    { headers: authHeader(accessToken) },
-  );
-  return data;
-}
-
 export async function fetchOwnerVenues(accessToken: string): Promise<OwnerVenuesOverview> {
   const { data } = await http.get<OwnerVenuesOverview>('/owner/venues', {
     headers: authHeader(accessToken),

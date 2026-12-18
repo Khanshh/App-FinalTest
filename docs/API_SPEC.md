@@ -13,6 +13,13 @@
 
 ## Đã triển khai
 
+### Thay đổi trên `v4`
+
+- `GET /api/v1/promotions` yêu cầu Bearer token, trả mảng ưu đãi theo trạng thái chủ sân đã đặt (`ACTIVE`, `UPCOMING`, `ENDED`) và số lượt còn lại `remaining`. Không trả bản nháp, thống kê nội bộ hoặc quyền sử dụng của từng khách. API này chỉ dùng để xem. Việc áp mã và tính giảm giá khi thanh toán chưa được chốt.
+- `/owner/promotions` tiếp tục yêu cầu quyền chủ sân và giới hạn theo chủ sở hữu. Hồ sơ chủ sân phải qua Admin xét duyệt ở mọi môi trường.
+- Tìm sân và chi tiết sân lấy điểm trung bình từ đánh giá đã lưu. Khi chưa có đánh giá, `reviewCount` và `rating` đều bằng 0. `availableSlotsToday` đếm các khung còn trống trên sân hoạt động theo cùng quy tắc với lịch sân.
+- Tổng quan tài khoản và quản trị đếm bản ghi đặt sân theo khách. Giờ chơi là tổng thời lượng đơn đã xác nhận và đã kết thúc, không xác nhận việc có mặt. Chi tiết quản trị hiển thị tối đa 5 đơn mới tạo nhất. Những trường chưa có dữ liệu như trạng thái tài khoản, số sân yêu thích và tỷ lệ lấp đầy toàn bộ cơ sở trả `null`.
+
 ### Chọn khung giờ
 
 `GET /api/v1/courts/{courtId}/availability?date=YYYY-MM-DD` là API công khai cho một sân con đang nhận đặt. Ngày tính theo `Asia/Ho_Chi_Minh`. Phản hồi `200` gồm `courtId`, `date` và `slots`; mỗi khung 30 phút có `startAt`, `endAt` (ISO 8601 UTC) và `available`. Khung đã bắt đầu hoặc giao với một lịch chưa hủy được đánh dấu không khả dụng theo khoảng `[startAt, endAt)`. Phản hồi dùng `Cache-Control: no-store` và không chứa dữ liệu người đặt.

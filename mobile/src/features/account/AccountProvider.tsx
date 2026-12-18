@@ -20,10 +20,8 @@ import {
   updateAccountProfile,
 } from './api';
 import { translate } from './i18n';
-import { readJsonStorage, writeJsonStorage } from './storage';
 import type {
   AccountRoleView,
-  AccountStats,
   AppLanguage,
   OwnerPaymentQr,
   PermissionState,
@@ -32,32 +30,6 @@ import type {
 } from './types';
 
 import { usePreferences } from './PreferencesProvider';
-
-const PROFILE_KEY = 'shuttle.account.profile';
-
-const DEFAULT_PROFILE: UserProfile = {
-  userId: 'demo-user-001',
-  email: 'minh.nguyen@gmail.com',
-  fullName: 'Nguyễn Minh',
-  phone: '+84 912 345 678',
-  phoneVerified: true,
-  avatarUrl: null,
-  dateOfBirth: '1994-05-12',
-  area: 'Tân Bình, TP. HCM',
-  gender: 'MALE',
-  roles: ['CUSTOMER', 'OWNER'],
-  isOwner: true,
-};
-
-const DEFAULT_STATS: AccountStats = {
-  bookingsCount: 18,
-  playHours: 42,
-  favoriteVenues: 3,
-  ownerBookingsCount: 128,
-  ownerRevenueLabel: '14,2tr',
-  occupancyPercent: 72,
-  ownerVenueSummary: 'Tân Bình Arena · 6 sân đang hoạt động',
-};
 
 interface AccountContextValue {
   preferences: PersistedPreferences;
@@ -74,7 +46,6 @@ interface AccountContextValue {
   roleView: AccountRoleView;
   setRoleView: (role: AccountRoleView) => void;
   profile: UserProfile;
-  stats: AccountStats;
   saveProfile: (patch: Partial<UserProfile>) => Promise<void>;
   refreshProfileAsOwner: () => Promise<void>;
 
@@ -93,11 +64,21 @@ export function useAccount() {
 
 export function AccountProvider({ children }: PropsWithChildren) {
   const { session } = useSession();
+  return <AccountState key={session?.userId ?? 'guest'}>{children}</AccountState>;
+}
+
+function AccountState({ children }: PropsWithChildren) {
+  const { session } = useSession();
+  const sessionId = session?.userId;
   const sessionToken = session?.accessToken;
   const sessionEmail = session?.email;
   const { preferences, updatePreferences } = usePreferences();
   const [roleView, setRoleView] = useState<AccountRoleView>('CUSTOMER');
-  const [profile, setProfile] = useState<UserProfile>(DEFAULT_PROFILE);
+  const [profile, setProfile] = useState<UserProfile>({
+    userId: sessionId ?? '', email: sessionEmail ?? '', fullName: '', phone: '',
+    phoneVerified: false, avatarUrl: null, dateOfBirth: '', area: '', gender: null,
+    roles: [], isOwner: false,
+  });
   const [loadedQr, setLoadedQr] = useState<{ ownerId: string; qr: OwnerPaymentQr | null } | null>(null);
   const qrSession = useRef({ ownerId: session?.userId, revision: 0 });
   const ownerQr = loadedQr && loadedQr.ownerId === session?.userId ? loadedQr.qr : null;
@@ -142,42 +123,29 @@ export function AccountProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     let active = true;
-    if (qrSession.current.ownerId !== session?.userId) {
-      qrSession.current = { ownerId: session?.userId, revision: 0 };
-    }
-    if (!session?.accessToken) {
-      void readJsonStorage<UserProfile>(PROFILE_KEY).then(saved => {
-        if (active) setProfile(saved ? { ...DEFAULT_PROFILE, ...saved } : DEFAULT_PROFILE);
-      });
-      return () => { active = false; };
-    }
+    if (!sessionToken || !sessionId) return;
     void (async () => {
       try {
-        const remote = await fetchAccountProfile(session.accessToken);
+        const remote = await fetchAccountProfile(sessionToken);
         if (!active) return;
-        setProfile((prev) => ({ ...prev, ...remote, email: remote.email || session.email }));
+        setProfile((prev) => ({ ...prev, ...remote, email: remote.email || sessionEmail || prev.email }));
         if (remote.isOwner) {
           const qrConnection = qrSession.current;
           const qrRevision = qrConnection.revision;
-          const qrs = await fetchOwnerPaymentQrs(session.accessToken).catch(() => null);
+          const qrs = await fetchOwnerPaymentQrs(sessionToken).catch(() => null);
           if (!active) return;
           if (qrs && qrConnection === qrSession.current && qrRevision === qrConnection.revision) {
-            setLoadedQr({ ownerId: session.userId, qr: qrs[0] ?? null });
+            setLoadedQr({ ownerId: sessionId, qr: qrs[0] ?? null });
           }
         }
       } catch {
-        if (active && session.email) {
-          setProfile(prev => prev.userId === session.userId ? prev : {
-            userId: session.userId, email: session.email, fullName: '', phone: '', phoneVerified: false,
-            avatarUrl: null, dateOfBirth: '', area: '', gender: 'MALE', roles: [], isOwner: false,
-          });
-        }
+        // Keep only the profile confirmed for this session.
       }
     })();
     return () => {
       active = false;
     };
-  }, [session]);
+  }, [sessionToken, sessionId, sessionEmail]);
 
   const setLanguage = useCallback(async (language: AppLanguage) => {
     await updatePreferences({ language });
@@ -244,8 +212,7 @@ export function AccountProvider({ children }: PropsWithChildren) {
         setProfile(remote);
         return;
       }
-      setProfile(merged);
-      await writeJsonStorage(PROFILE_KEY, merged);
+      throw new ApiError('Vui lòng đăng nhập để cập nhật hồ sơ.', 'http', 401);
     },
     [profile, sessionToken],
   );
@@ -287,17 +254,6 @@ export function AccountProvider({ children }: PropsWithChildren) {
       }
       return;
     }
-    if (!__DEV__) return;
-    setProfile((prev) => {
-      const next: UserProfile = {
-        ...prev,
-        isOwner: true,
-        roles: prev.roles.includes('OWNER') ? prev.roles : [...prev.roles, 'OWNER'],
-      };
-      void writeJsonStorage(PROFILE_KEY, next);
-      return next;
-    });
-    setRoleView('OWNER');
   }, [sessionToken, sessionEmail]);
 
   const t = useCallback((key: string) => translate(preferences.language, key), [preferences.language]);
@@ -317,7 +273,6 @@ export function AccountProvider({ children }: PropsWithChildren) {
       roleView,
       setRoleView,
       profile,
-      stats: DEFAULT_STATS,
       saveProfile,
       refreshProfileAsOwner,
       ownerQr,

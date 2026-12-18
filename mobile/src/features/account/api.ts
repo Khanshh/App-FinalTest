@@ -1,5 +1,6 @@
 import { http } from '@/lib/http';
 import type {
+  CustomerPromotion,
   OwnerPaymentQr,
   OwnerPromotion,
   PromotionStatus,
@@ -10,6 +11,13 @@ import type {
 
 function authHeader(accessToken?: string) {
   return accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
+}
+
+export async function fetchBookingStats(accessToken: string, signal: AbortSignal) {
+  const { data } = await http.get<{ stats: { bookingsCount: number; playHours: number } }>(
+    '/account/overview', { headers: authHeader(accessToken), signal },
+  );
+  return data.stats;
 }
 
 export async function fetchAccountProfile(accessToken: string): Promise<UserProfile> {
@@ -25,8 +33,8 @@ export async function fetchAccountProfile(accessToken: string): Promise<UserProf
     avatarUrl: data.avatarUrl ?? null,
     dateOfBirth: data.dateOfBirth ?? '',
     area: data.area ?? '',
-    gender: data.gender ?? 'MALE',
-    roles: data.roles ?? ['CUSTOMER'],
+    gender: data.gender ?? null,
+    roles: data.roles ?? [],
     isOwner: Boolean(data.isOwner),
   };
 }
@@ -39,7 +47,7 @@ export async function updateAccountProfile(
     avatarUrl: string | null;
     dateOfBirth: string | null;
     area: string;
-    gender: 'MALE' | 'FEMALE' | 'OTHER';
+    gender: UserProfile['gender'];
   }>,
 ): Promise<UserProfile> {
   const { data } = await http.patch('/account/profile', payload, {
@@ -54,8 +62,8 @@ export async function updateAccountProfile(
     avatarUrl: data.avatarUrl ?? null,
     dateOfBirth: data.dateOfBirth ?? '',
     area: data.area ?? '',
-    gender: data.gender ?? 'MALE',
-    roles: data.roles ?? ['CUSTOMER'],
+    gender: data.gender ?? null,
+    roles: data.roles ?? [],
     isOwner: Boolean(data.isOwner),
   };
 }
@@ -80,6 +88,13 @@ export async function saveOwnerPaymentQr(
 ): Promise<OwnerPaymentQr> {
   const { data } = await http.put<OwnerPaymentQr>('/owner/payment-qrs', payload, {
     headers: authHeader(accessToken),
+  });
+  return data;
+}
+
+export async function fetchCustomerPromotions(accessToken: string, signal?: AbortSignal) {
+  const { data } = await http.get<CustomerPromotion[]>('/promotions', {
+    headers: authHeader(accessToken), signal,
   });
   return data;
 }
