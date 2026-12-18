@@ -1,6 +1,6 @@
 # Frontend Sân Cầu
 
-Ứng dụng Android đã có giao diện đăng ký Gmail/mật khẩu với OTP email, đăng nhập, quên mật khẩu, khôi phục phiên và đăng xuất kết nối backend. Home và thông báo trong development vẫn có dữ liệu minh họa; chưa có nghiệp vụ đặt sân thật.
+Ứng dụng Android trên `v3` đã kết nối backend cho Identity, danh mục sân, khung giờ, giữ chỗ, checkout QR, lịch đặt, đánh giá, tin nhắn, thông báo và các màn chủ sân. Lịch cá nhân có thể mở lại mã QR của đơn đang được giữ chỗ. Dữ liệu mẫu ở màn tìm sân chỉ dùng cho development. Checkout cần backend đã cấu hình thanh toán và chưa được nghiệm thu giao dịch thật.
 
 ## Cài đặt
 
@@ -32,7 +32,7 @@ Nếu Expo Go trên thiết bị không hỗ trợ SDK này, dùng development b
 npm run android:build
 ```
 
-Lệnh này sinh `android/`, build/cài bản debug và mở Metro. Sau lần build đầu, dùng `npm run android`. Không cần backend để xem Home. `android/` và `ios/` được ignore vì sinh từ Expo config; chỉnh cấu hình ở `app.config.js`, không sửa native file sinh tự động. Thay native dependency/plugin thì build lại.
+Lệnh này sinh `android/`, build/cài bản debug và mở Metro. Sau lần build đầu, dùng `npm run android`. Màn chào mở được khi chưa bật backend; danh sách sân trên Home cần kết nối API. `android/` và `ios/` được ignore vì sinh từ Expo config; chỉnh cấu hình ở `app.config.js`, không sửa native file sinh tự động. Thay native dependency/plugin thì build lại.
 
 Development build cần Metro; `npm run export:android` chỉ kiểm tra bundle JavaScript, **không tạo APK**. APK độc lập chưa thuộc kết quả đã nghiệm thu của bước này.
 
@@ -49,7 +49,7 @@ EXPO_PUBLIC_API_URL=http://10.0.2.2:8080/api/v1
 - URL phải có `/api/v1`, không chứa credentials/query/fragment; thiếu/sai cấu hình sẽ báo lỗi sớm.
 - `EXPO_PUBLIC_*` được đóng gói vào app, không chứa secret. Khi đổi URL, khởi động lại Metro (`npx expo start --clear`).
 - HTTP được cho phép trong native build khi URL cấu hình bắt đầu bằng `http://`; khi triển khai dùng HTTPS và build lại.
-- Axios có timeout 15 giây, phân biệt network/timeout/HTTP, giữ Problem Details. Identity gọi API thật; phiên refresh được quản lý trong SessionProvider. Các API nghiệp vụ khác và Bearer cho thông báo chưa tích hợp đầy đủ.
+- Axios mặc định timeout 15 giây, phân biệt network/timeout/HTTP, giữ Problem Details. SessionProvider quản lý refresh; các API riêng tư như lịch cá nhân, hộp thông báo và nhắn tin dùng Bearer của tài khoản hiện tại.
 
 ## Cấu trúc
 
@@ -64,7 +64,7 @@ src/
   theme/               Màu Material 3 và spacing
 ```
 
-Đã có `features/auth`, `features/notifications` và Home minh họa. Customer, owner và admin chưa có màn nghiệp vụ. Ảnh sân trên Home là ảnh demo local.
+Các nhóm nghiệp vụ nằm trong `src/features/`; route nằm trong `src/app/`. Chủ sân có màn hồ sơ, lịch cơ sở và thêm sân; Admin Web chưa tích hợp vào `v3`. Ảnh đại diện sân trên Home hiện là ảnh minh họa local.
 
 ## Kiểm tra và quy ước
 

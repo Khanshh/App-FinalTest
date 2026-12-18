@@ -2,11 +2,11 @@ from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, case, func, or_, select, true
+from sqlalchemy import String, and_, case, cast, func, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.booking.checkout import occupied_bookings
-from app.booking.models import Booking
+from app.booking.models import Booking, PaymentAttempt
 from app.booking.schemas import (
     AvailabilitySlot,
     BookingDetail,
@@ -25,6 +25,8 @@ SLOT_DURATION = timedelta(minutes=30)
 HISTORY_STATUS = case((Booking.status == "HELD", "PENDING_PAYMENT"), else_=Booking.status).label(
     "status"
 )
+# Only active holds are visible; legacy PENDING_PAYMENT orders have no QR to resume.
+CAN_RESUME_PAYMENT = (Booking.status == "HELD").label("can_resume_payment")
 
 
 def visible_booking(now: datetime):
@@ -65,12 +67,23 @@ def customer_booking_detail(
     db: Session, customer_id: UUID, booking_id: UUID, now: datetime
 ) -> BookingDetail:
     courts = court_locations()
+    payment_status = (
+        select(PaymentAttempt.status)
+        .where(PaymentAttempt.booking_id == Booking.id)
+        .order_by(PaymentAttempt.expires_at.desc(), PaymentAttempt.id.desc())
+        .limit(1)
+        .scalar_subquery()
+        .label("payment_status")
+    )
     query = (
         select(
             Booking.booking_code,
             Booking.start_at,
             Booking.end_at,
             HISTORY_STATUS,
+            CAN_RESUME_PAYMENT,
+            cast(Booking.total_vnd, String).label("total_vnd"),
+            payment_status,
             and_(Booking.status == "CONFIRMED", Booking.idempotency_key.is_(None)).label(
                 "can_cancel"
             ),
@@ -134,6 +147,7 @@ def list_customer_bookings(
             Booking.start_at,
             Booking.end_at,
             HISTORY_STATUS,
+            CAN_RESUME_PAYMENT,
             Booking.cancelled_at,
             reviews.c.review_id,
             reviews.c.rating,

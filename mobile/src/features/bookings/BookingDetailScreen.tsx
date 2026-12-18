@@ -3,12 +3,14 @@ import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Icon } from 'react-native-paper';
 import { FeedbackState } from '@/components/FeedbackState';
 import { Screen } from '@/components/Screen';
+import { formatVnd } from '@/features/venues/searchLogic';
 import { fontFamily, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { useBookingDetail } from './useBookingDetail';
+import { dateLabel, timeLabel, vietnamDateKey } from './time';
 
 const statuses = { CONFIRMED: 'Đã xác nhận', CANCELLED: 'Đã hủy', PENDING_PAYMENT: 'Chờ thanh toán' };
-const time = (date: Date) => date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+const paymentStatuses = { PENDING: 'Chờ thanh toán', PAID: 'Đã thanh toán', EXPIRED: 'Hết hạn' };
 
 export function BookingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -24,18 +26,24 @@ export function BookingDetailScreen() {
   const start = booking && new Date(booking.startAt);
   const rows = booking && start ? [
     ['Mã đặt sân', booking.bookingCode],
-    ['Ngày', (start.toDateString() === new Date().toDateString() ? 'Hôm nay, ' : '') +
-      start.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })],
-    ['Khung giờ', time(start) + ' – ' + time(new Date(booking.endAt))],
-    ['Sân', booking.courtName], ['Số tiền', 'Chưa cập nhật'], ['Thanh toán', 'Chưa cập nhật'],
+    ['Ngày', (vietnamDateKey(start) === vietnamDateKey(new Date()) ? 'Hôm nay, ' : '') + dateLabel(booking.startAt)],
+    ['Khung giờ', `${timeLabel(booking.startAt)} – ${timeLabel(booking.endAt)}`],
+    ['Sân', booking.courtName],
+    ['Số tiền', booking.totalVnd ? formatVnd(booking.totalVnd) : 'Chưa cập nhật'],
+    ['Thanh toán', booking.paymentStatus ? paymentStatuses[booking.paymentStatus] : 'Chưa cập nhật'],
   ] : [];
   const footer = booking && <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.line }}>
     <View style={[column, styles.footer]}>
-      <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/bookings/cancel/[id]', params: { id } })}
+      {booking.canResumePayment ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/booking/[bookingId]', params: { bookingId: id } })}
+          style={[styles.button, { borderWidth: 1, borderColor: c.line }]}>
+          <Icon source="qrcode" size={15} color={c.ink} /><Text style={[styles.value, { color: c.ink }]}>Thanh toán ngay</Text>
+        </Pressable>
+      ) : <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/bookings/cancel/[id]', params: { id } })}
         disabled={!(booking.canCancel ?? booking.status === 'CONFIRMED')}
         style={[styles.button, { borderWidth: 1, borderColor: c.line }]}>
         <Icon source="close" size={15} color={c.ink} /><Text style={[styles.value, { color: c.ink }]}>Hủy lịch</Text>
-      </Pressable>
+      </Pressable>}
       <Pressable accessibilityRole="button" disabled={!phone} onPress={contact}
         style={[styles.button, { backgroundColor: c.surface, opacity: phone ? 1 : 0.55 }]}>
         <Icon source="phone-outline" size={15} color={c.ink} /><Text style={[styles.value, { color: c.ink }]}>Liên hệ cơ sở</Text>

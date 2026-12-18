@@ -24,6 +24,8 @@ class PublicCourtDto(BaseModel):
     name: str
     description: str | None = None
     hourlyPriceVnd: str
+    openingTime: str
+    closingTime: str
 
 
 class PublicVenueSummaryDto(BaseModel):

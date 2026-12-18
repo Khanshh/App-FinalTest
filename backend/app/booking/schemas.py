@@ -30,6 +30,7 @@ class BookingItem(BookingSchema):
     status: Literal["PENDING_PAYMENT", "CONFIRMED", "CANCELLED"]
     cancelled_at: AwareDatetime | None
     can_review: bool
+    can_resume_payment: bool = False
     review: ReviewSummary | None
 
 
@@ -43,6 +44,9 @@ class BookingDetail(BookingSchema):
     end_at: AwareDatetime
     status: Literal["PENDING_PAYMENT", "CONFIRMED", "CANCELLED"]
     can_cancel: bool
+    total_vnd: str | None = None
+    payment_status: Literal["PENDING", "PAID", "EXPIRED"] | None = None
+    can_resume_payment: bool = False
 
 
 class BookingPage(BookingSchema):

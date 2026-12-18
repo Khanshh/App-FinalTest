@@ -10,13 +10,13 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { fontFamily, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { bookingsApi, type Booking, type Tab } from './api';
+import { timeLabel, vietnamDateKey } from './time';
 
 const tabs: Record<Tab, string> = { upcoming: 'Sắp tới', past: 'Đã qua', cancelled: 'Đã hủy' };
 const status = { CONFIRMED: 'Đã xác nhận', PENDING_PAYMENT: 'Chờ thanh toán', CANCELLED: 'Đã hủy' };
-const time = (s: string) => new Date(s).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 function month(s: string) {
-  const date = new Date(s);
-  return 'THÁNG ' + String(date.getMonth() + 1).padStart(2, '0') + ' · ' + date.getFullYear();
+  const [year, month] = vietnamDateKey(new Date(s)).split('-');
+  return `THÁNG ${month} · ${year}`;
 }
 function relative(s: string, future: boolean) {
   const minutes = Math.ceil(Math.abs(Date.parse(s) - Date.now()) / 60000);
@@ -31,22 +31,29 @@ function ScheduleCard({ item }: { item: Booking }) {
   const cancelled = item.status === 'CANCELLED';
   const theme = useTheme();
   const badgeColor = cancelled ? (theme.dark ? theme.colors.error : '#AB200E') : c.accent;
-  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-  const days = (day(date) - day(now)) / 86400000;
-  const weekday = date.getDay() === 0 ? 'CN' : 'Thứ ' + (date.getDay() + 1);
-  const shortDate = [date.getDate(), date.getMonth() + 1].map(n => String(n).padStart(2, '0')).join('/');
+  const localDay = vietnamDateKey(date);
+  const days = (Date.parse(localDay) - Date.parse(vietnamDateKey(now))) / 86_400_000;
+  const weekDay = new Date(localDay).getUTCDay();
+  const weekday = weekDay === 0 ? 'CN' : 'Thứ ' + (weekDay + 1);
+  const shortDate = localDay.slice(5).split('-').reverse().join('/');
   const when = days === 0 ? 'Hôm nay' : weekday + ', ' + shortDate;
   const timing = days > 0 ? days + ' ngày nữa' : date > now ? relative(item.startAt, true) : 'Đang diễn ra';
   let note = timing;
   if (cancelled) note = item.cancelledAt ? relative(item.cancelledAt, false) : '';
-  else if (item.status === 'PENDING_PAYMENT') note = 'Thanh toán ngay';
-  const confirmed = item.status === 'CONFIRMED';
-  return <Pressable disabled={!confirmed} accessibilityRole={confirmed ? 'button' : undefined}
-    onPress={() => router.push({ pathname: '/bookings/detail/[id]', params: { id: item.id } })}
+  else if (item.status === 'PENDING_PAYMENT') note = item.canResumePayment ? 'Thanh toán ngay' : '';
+  return <Pressable accessibilityRole="button"
+    accessibilityLabel={item.canResumePayment ? `Thanh toán ngay · ${item.venueName} · ${item.courtName}` : undefined}
+    onPress={() => {
+      if (item.canResumePayment) {
+        router.push({ pathname: '/booking/[bookingId]', params: { bookingId: item.id } });
+      } else {
+        router.push({ pathname: '/bookings/detail/[id]', params: { id: item.id } });
+      }
+    }}
     style={[styles.scheduleCard, { backgroundColor: c.surface }]}>
     <View style={styles.times}>
-      <NativeText style={[styles.start, { color: c.ink }]}>{time(item.startAt)}</NativeText>
-      <NativeText style={[styles.small, { color: c.faint }]}>{time(item.endAt)}</NativeText>
+      <NativeText style={[styles.start, { color: c.ink }]}>{timeLabel(item.startAt)}</NativeText>
+      <NativeText style={[styles.small, { color: c.faint }]}>{timeLabel(item.endAt)}</NativeText>
     </View>
     <View style={[styles.divider, { backgroundColor: c.line }]} />
     <View style={styles.scheduleDetails}>
@@ -59,14 +66,14 @@ function ScheduleCard({ item }: { item: Booking }) {
         <NativeText style={[styles.extra, { color: c.faint }]}>{note}</NativeText>
       </View>
     </View>
-    {!cancelled && <Icon source="chevron-right" size={15} color={c.faint} />}
+    <Icon source="chevron-right" size={15} color={c.faint} />
   </Pressable>;
 }
 
 function PastCard({ item }: { item: Booking }) {
   const c = useDesignColors();
   const date = new Date(item.startAt);
-  const shortDate = [date.getDate(), date.getMonth() + 1].map(v => String(v).padStart(2, '0')).join('/');
+  const shortDate = vietnamDateKey(date).slice(5).split('-').reverse().join('/');
   const length = Math.round((Date.parse(item.endAt) - date.getTime()) / 60000);
   const duration = length < 60 ? length + ' phút' : Math.floor(length / 60) + 'g' + (length % 60 || '');
   const { review, canReview } = item;
@@ -75,17 +82,19 @@ function PastCard({ item }: { item: Booking }) {
       venue: item.venueName, court: item.courtName, start: item.startAt, end: item.endAt, mode: review ? 'read' : 'write' } });
   }
   return <View style={[styles.card, { backgroundColor: c.surface, gap: 11 }]}>
-    <View style={[styles.row, { gap: 12 }]}>
+    <Pressable accessibilityRole="button"
+      onPress={() => router.push({ pathname: '/bookings/detail/[id]', params: { id: item.id } })}
+      style={[styles.row, { gap: 12 }]}>
       <View style={styles.times}>
-        <NativeText style={[styles.start, { color: c.ink }]}>{time(item.startAt)}</NativeText>
-        <NativeText style={[styles.small, { color: c.faint }]}>{time(item.endAt)}</NativeText>
+        <NativeText style={[styles.start, { color: c.ink }]}>{timeLabel(item.startAt)}</NativeText>
+        <NativeText style={[styles.small, { color: c.faint }]}>{timeLabel(item.endAt)}</NativeText>
       </View>
       <View style={[styles.divider, { height: 38, backgroundColor: c.line }]} />
       <View style={styles.details}>
         <NativeText style={[styles.venue, { color: c.ink }]}>{item.venueName}</NativeText>
         <NativeText style={[styles.small, { color: c.muted }]}>{shortDate} · {item.courtName} · {duration}</NativeText>
       </View>
-    </View>
+    </Pressable>
     <View style={{ height: 1, backgroundColor: c.line }} />
     <View style={styles.foot}>
       <View style={styles.details}>{review ? <>

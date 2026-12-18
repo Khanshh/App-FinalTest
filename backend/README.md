@@ -1,6 +1,6 @@
 # Shuttle backend
 
-Nhánh `login-noti` hỗ trợ đăng ký Gmail/mật khẩu với OTP qua email, đăng nhập Gmail/mật khẩu, quên mật khẩu bằng OTP, khôi phục phiên và đăng xuất. Tài khoản cũ chưa có mật khẩu dùng luồng quên mật khẩu để đặt mật khẩu lần đầu. Sau khi clone, chuyển sang nhánh `login-noti` và làm theo mục 1 và 2 để chạy thử.
+Nhánh `v3` tích hợp Identity, tìm sân, lịch đặt, checkout QR, đánh giá, thông báo, chat và API chủ sân. Checkout QR cần cấu hình riêng để thử thanh toán; tự duyệt chủ sân chỉ dành cho local. Tài khoản cũ chưa có mật khẩu dùng luồng quên mật khẩu để đặt mật khẩu lần đầu.
 
 ## Yêu cầu
 
@@ -78,6 +78,8 @@ uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8080
 ```
 
 Nếu Python 3.12 chưa có, dùng `uv python install 3.12`. Trước `upgrade`, kiểm tra host, port và tên DB trong `.env` trỏ tới database bạn muốn nâng cấp. API health: http://127.0.0.1:8080/api/v1/health/ready; Swagger local: http://127.0.0.1:8080/docs. Windows/WSL có thể có hai Docker daemon/volume khác nhau; cùng tên database không chứng minh cùng dữ liệu. Không tự chuyển dữ liệu hay xóa volume cũ.
+
+Head của `v3` là `0013_merge_owner_bookings`. Nếu DB preview báo revision `0012_merge_booking_previews` hoặc một revision khác không tồn tại trong checkout, dừng trước khi migrate: dùng một DB local riêng để kiểm chứng `v3`, và giữ DB preview để đối chiếu lịch sử nếu cần chuyển dữ liệu. `/health/ready` chỉ xác nhận kết nối, không xác nhận DB đã lên đúng revision.
 
 ### Chạy giao diện đăng nhập trên Android
 

@@ -12,9 +12,13 @@ import {
 } from 'react-native-paper';
 
 import { Screen } from '@/components/Screen';
+import { FeedbackState } from '@/components/FeedbackState';
+import { useSession } from '@/features/auth/SessionProvider';
+import { formatVnd } from '@/features/venues/searchLogic';
 import { spacing } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
 import type { OwnerPromotion, PromotionStatus } from '../types';
+import { useOwnerPromotions } from '../useOwnerPromotions';
 
 function formatDiscountBadge(promo: OwnerPromotion): string {
   if (promo.discountType === 'PERCENT') return `GIẢM ${promo.discountValue}%`;
@@ -28,22 +32,21 @@ function formatDiscountBadge(promo: OwnerPromotion): string {
 export function OwnerPromotionsScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const { promotions, t } = useAccount();
+  const { t } = useAccount();
+  const { session } = useSession();
+  const query = useOwnerPromotions();
   const [tab, setTab] = useState<PromotionStatus>('ACTIVE');
 
   const filtered = useMemo(
-    () => promotions.filter((item) => item.status === tab),
-    [promotions, tab],
+    () => query.data?.items.filter((item) => item.status === tab) ?? [],
+    [query.data, tab],
   );
 
-  const totalUsed = useMemo(
-    () => promotions.reduce((acc, item) => acc + item.usedCount, 0),
-    [promotions],
-  );
-  const activeCount = useMemo(
-    () => promotions.filter((item) => item.status === 'ACTIVE').length,
-    [promotions],
-  );
+  if (!session) return <Screen><FeedbackState kind="empty" message="Đăng nhập để quản lý ưu đãi." /></Screen>;
+  if (query.isPending) return <Screen><FeedbackState kind="loading" /></Screen>;
+  if (query.isError) return <Screen><FeedbackState kind="error" message={query.error.message}
+    onRetry={() => void query.refetch()} /></Screen>;
+  const { totalUsed, activeCount, totalDiscountVnd } = query.data;
 
   return (
     <Screen>
@@ -66,7 +69,7 @@ export function OwnerPromotionsScreen() {
         </View>
         <View style={[styles.statBox, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
           <Text variant="titleLarge" style={styles.bold}>
-            4,2tr
+            {formatVnd(totalDiscountVnd)}
           </Text>
           <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
             {t('promo.statTotalDiscount')}

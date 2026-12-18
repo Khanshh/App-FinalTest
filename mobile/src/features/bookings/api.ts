@@ -8,6 +8,7 @@ export type Tag = { id: string; label: string };
 export type Booking = {
   id: string; courtName: string; venueName: string; startAt: string; endAt: string;
   status: 'CONFIRMED' | 'PENDING_PAYMENT' | 'CANCELLED'; cancelledAt: string | null;
+  canResumePayment?: boolean;
   canReview: boolean; review: { id: string; rating: number; comment: string | null } | null;
 };
 export type AvailabilitySlot = { startAt: string; endAt: string; available: boolean };
@@ -15,6 +16,8 @@ type CourtAvailability = { courtId: string; date: string; slots: AvailabilitySlo
 export type Review = { rating: number; comment: string | null; tags: Tag[]; media: MediaUpload[]; isAnonymous: boolean };
 type BookingDetail = Pick<Booking, 'venueName' | 'courtName' | 'startAt' | 'endAt' | 'status'> & {
   bookingCode: string; address: string | null; contactPhone: string | null; canCancel?: boolean;
+  totalVnd?: string | null; paymentStatus?: 'PENDING' | 'PAID' | 'EXPIRED' | null;
+  canResumePayment?: boolean;
 };
 type Input = { rating: number; comment: string; tagIds: string[]; mediaIds: string[]; isAnonymous: boolean };
 const headers = (token: string) => ({ Authorization: 'Bearer ' + token });

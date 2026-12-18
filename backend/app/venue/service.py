@@ -45,16 +45,37 @@ def _public_venue_conditions():
     )
 
 
-def get_public_court_hours(db: Session, court_id: UUID) -> tuple[int, int]:
-    row = db.execute(
-        select(Venue.opening_hour, Venue.closing_hour)
-        .select_from(Court)
+def court_operating_hours(court: Court, venue: Venue) -> tuple[int, int]:
+    opening, closing = court.opening_hour, court.closing_hour
+    if venue.opening_hour is not None:
+        opening = max(opening, venue.opening_hour)
+    if venue.closing_hour is not None:
+        closing = min(closing, venue.closing_hour)
+    return opening, closing
+
+
+def _public_court_conditions():
+    return and_(
+        Court.is_active.is_(True),
+        Court.opening_hour < Venue.closing_hour,
+        Court.closing_hour > Venue.opening_hour,
+    )
+
+
+def get_public_court(db: Session, court_id: UUID, *, lock: bool = False) -> tuple[Court, Venue]:
+    query = (
+        select(Court, Venue)
         .join(Venue, Venue.id == Court.venue_id)
-        .where(Court.id == court_id, Court.is_active.is_(True), _public_venue_conditions())
-    ).one_or_none()
+        .where(Court.id == court_id, _public_court_conditions(), _public_venue_conditions())
+    )
+    row = db.execute(query.with_for_update(of=[Court, Venue]) if lock else query).one_or_none()
     if row is None:
         raise VenueNotFoundError
-    return row.opening_hour, row.closing_hour
+    return row[0], row[1]
+
+
+def get_public_court_hours(db: Session, court_id: UUID) -> tuple[int, int]:
+    return court_operating_hours(*get_public_court(db, court_id))
 
 
 @dataclass(frozen=True)
@@ -179,7 +200,8 @@ def search_public_venues(db: Session, params: VenueSearchParams) -> VenueSearchP
     venue_ids = [venue.id for venue in venues]
     active_courts = db.scalars(
         select(Court)
-        .where(Court.venue_id.in_(venue_ids), Court.is_active.is_(True))
+        .join(Venue, Venue.id == Court.venue_id)
+        .where(Court.venue_id.in_(venue_ids), _public_court_conditions())
         .order_by(Court.name.asc(), Court.id.asc())
     ).all()
 
@@ -296,23 +318,26 @@ def get_public_venue_detail(db: Session, venue_id: UUID) -> PublicVenueDetailDto
 
     courts = db.scalars(
         select(Court)
-        .where(Court.venue_id == venue.id, Court.is_active.is_(True))
+        .join(Venue, Venue.id == Court.venue_id)
+        .where(Court.venue_id == venue.id, _public_court_conditions())
         .order_by(Court.name.asc(), Court.id.asc())
     ).all()
     if not courts:
         raise VenueNotFoundError
 
     summary = _build_summary(venue, list(courts), "")
-    return PublicVenueDetailDto(
-        **summary.model_dump(),
-        courts=[
+    court_details = []
+    for court in courts:
+        opening, closing = court_operating_hours(court, venue)
+        court_details.append(
             PublicCourtDto(
                 id=court.id,
                 venueId=court.venue_id,
                 name=court.name,
                 description=court.description,
                 hourlyPriceVnd=str(court.hourly_price_vnd),
+                openingTime=_format_hour(opening),
+                closingTime=_format_hour(closing),
             )
-            for court in courts
-        ],
-    )
+        )
+    return PublicVenueDetailDto(**summary.model_dump(), courts=court_details)

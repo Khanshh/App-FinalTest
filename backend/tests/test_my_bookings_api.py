@@ -120,6 +120,7 @@ def test_my_bookings_tabs_counts_and_ownership(test_database_url, tmp_path, monk
                 )
                 assert [r["canReview"] for r in past["items"]] == [True, False, False]
                 assert past["items"][1]["status"] == "PENDING_PAYMENT"
+                assert past["items"][1]["canResumePayment"] is False
                 assert past["items"][2]["review"] == {
                     "id": str(review),
                     "rating": 4,

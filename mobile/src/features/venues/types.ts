@@ -8,6 +8,8 @@ export interface PublicCourt {
   name: string;
   description: string | null;
   hourlyPriceVnd: string;
+  openingTime?: string;
+  closingTime?: string;
 }
 
 export interface VenueSummary {

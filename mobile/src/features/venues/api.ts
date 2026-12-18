@@ -36,7 +36,7 @@ export async function searchVenues(
       backendHasVenues = true;
       return data.items;
     }
-    if (size === undefined && !backendHasVenues) {
+    if (__DEV__ && size === undefined && !backendHasVenues) {
       const checkAll = await http.get<Page<VenueSummary>>('/venues', {
         timeout: 2500,
         signal,
@@ -52,7 +52,7 @@ export async function searchVenues(
     const isUnavailable =
       err instanceof ApiError &&
       (err.kind === 'network' || err.kind === 'timeout' || (err.status !== undefined && err.status >= 500));
-    if (size === undefined && isUnavailable) {
+    if (__DEV__ && size === undefined && isUnavailable) {
       backendHasVenues = false;
       return filterAndSortVenues(DEMO_VENUES, filters);
     }
@@ -61,8 +61,10 @@ export async function searchVenues(
 }
 
 export async function fetchVenueDetail(venueId: string, signal?: AbortSignal): Promise<VenueDetail> {
-  const demo = DEMO_VENUES.find((item) => item.id === venueId);
-  if (demo) return demo;
+  if (__DEV__) {
+    const demo = DEMO_VENUES.find((item) => item.id === venueId);
+    if (demo) return demo;
+  }
 
   const { data } = await http.get<VenueDetail>(`/venues/${encodeURIComponent(venueId)}`, {
     timeout: 2500,

@@ -20,6 +20,7 @@ from app.core.config import Settings
 from app.core.problems import ApiProblem
 from app.identity.models import User
 from app.venue.models import Court, Venue
+from app.venue.service import VenueNotFoundError, court_operating_hours, get_public_court
 
 VIETNAM_TIME = timezone(timedelta(hours=7))
 HOLD_DURATION = timedelta(minutes=10)
@@ -46,31 +47,19 @@ def _quote(
 
 
 def _get_court(db: Session, court_id: UUID, *, lock: bool = False) -> tuple[Court, Venue]:
-    query = (
-        select(Court, Venue)
-        .join(Venue, Venue.id == Court.venue_id)
-        .where(
-            Court.id == court_id,
-            Court.is_active.is_(True),
-            Venue.opening_hour.is_not(None),
-            Venue.closing_hour.is_not(None),
-            Venue.address.is_not(None),
-            Venue.contact_phone.is_not(None),
-        )
-    )
-    row = db.execute(query.with_for_update(of=[Court, Venue]) if lock else query).one_or_none()
-    if row is None:
-        raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy sân đang nhận đặt.")
-    return row[0], row[1]
+    try:
+        return get_public_court(db, court_id, lock=lock)
+    except VenueNotFoundError:
+        raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy sân đang nhận đặt.") from None
 
 
 def _calculate_quote(body: QuoteRequest, court: Court, venue: Venue, now: datetime) -> BookingQuote:
     start = body.startsAt.astimezone(VIETNAM_TIME)
     end = body.endsAt.astimezone(VIETNAM_TIME)
-    assert venue.opening_hour is not None and venue.closing_hour is not None
+    opening_hour, closing_hour = court_operating_hours(court, venue)
     midnight = start.replace(hour=0, minute=0, second=0, microsecond=0)
-    opening = midnight + timedelta(hours=venue.opening_hour)
-    closing = midnight + timedelta(hours=venue.closing_hour)
+    opening = midnight + timedelta(hours=opening_hour)
+    closing = midnight + timedelta(hours=closing_hour)
     if (
         not now < start < end
         or start < opening
@@ -78,7 +67,7 @@ def _calculate_quote(body: QuoteRequest, court: Court, venue: Venue, now: dateti
         or any(value.second or value.microsecond for value in (start, end))
     ):
         raise ApiProblem(
-            422, "BOOKING_TIME_INVALID", "Chọn giờ bắt đầu và kết thúc trong giờ mở cửa."
+            422, "BOOKING_TIME_INVALID", "Chọn giờ bắt đầu và kết thúc trong giờ hoạt động của sân."
         )
 
     minutes = (end - start) // timedelta(minutes=1)

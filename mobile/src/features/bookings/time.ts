@@ -41,7 +41,7 @@ export function bookingRangeInUtc(
   }
   if (endMinutes <= startMinutes) throw new Error('Giờ kết thúc phải sau giờ bắt đầu.');
   if (!(openingMinutes <= startMinutes && endMinutes <= closingMinutes)) {
-    throw new Error('Khung giờ phải nằm trong giờ mở cửa của cơ sở.');
+    throw new Error('Khung giờ phải nằm trong giờ mở cửa của sân.');
   }
   const startsAt = midnight + startMinutes * 60_000;
   const endsAt = midnight + endMinutes * 60_000;

@@ -18,16 +18,19 @@ it('shows unpaid bookings, filters eligible past bookings and opens their review
   };
   const list = jest.spyOn(bookingsApi, 'list').mockImplementation(async (_, tab) => ({
     items: tab === 'past' ? [{ ...item, status: 'CONFIRMED', canReview: true }] :
-      [item, { ...item, id: 'confirmed-booking', status: 'CONFIRMED' }],
+      [item, { ...item, id: 'held-booking', canResumePayment: true },
+        { ...item, id: 'confirmed-booking', status: 'CONFIRMED' }],
     page: 0, size: 20, totalElements: 1, pendingReviewCount: 1,
   }));
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   await render(<QueryClientProvider client={client}><SafeAreaProvider>
     <PaperProvider settings={{ icon: () => null }}><BookingsScreen /></PaperProvider>
   </SafeAreaProvider></QueryClientProvider>);
-  expect(await screen.findByText('Chờ thanh toán')).toBeTruthy();
-  expect(screen.getByText('Thanh toán ngay')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Thanh toán ngay' })).toBeNull();
+  const checkout = await screen.findByRole('button', { name: /^Thanh toán ngay/ });
+  expect(screen.getAllByText('Chờ thanh toán')).toHaveLength(2);
+  expect(screen.getAllByText('Thanh toán ngay')).toHaveLength(1);
+  await fireEvent.press(checkout);
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/booking/[bookingId]', params: { bookingId: 'held-booking' } });
   await fireEvent.press(screen.getByText('Đã xác nhận'));
   expect(router.push).toHaveBeenCalledWith({ pathname: '/bookings/detail/[id]', params: { id: 'confirmed-booking' } });
   await fireEvent.press(screen.getByRole('tab', { name: 'Đã qua' }));

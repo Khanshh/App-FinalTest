@@ -28,6 +28,7 @@ from app.booking.schemas import (
 from app.identity.models import User
 from app.identity.sessions import utc_now
 from app.venue.models import Court, Venue
+from app.venue.service import court_operating_hours
 
 VENUE_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 
@@ -170,13 +171,9 @@ def get_owner_venue_schedule(
     confirmed_ids: list[UUID] = []
     booked_slots = 0
     revenue = 0
+    operating_slots = 0
     if selected_court is not None:
-        open_hour = (
-            venue.opening_hour if venue.opening_hour is not None else selected_court.opening_hour
-        )
-        close_hour = (
-            venue.closing_hour if venue.closing_hour is not None else selected_court.closing_hour
-        )
+        open_hour, close_hour = court_operating_hours(selected_court, venue)
         midnight = datetime.combine(day, time.min, VENUE_TZ)
         bookings = db.execute(
             select(Booking, User.full_name)
@@ -184,8 +181,8 @@ def get_owner_venue_schedule(
             .where(
                 *occupying_period(
                     selected_court.id,
-                    midnight + timedelta(hours=open_hour),
-                    midnight + timedelta(hours=close_hour),
+                    midnight,
+                    midnight + timedelta(days=1),
                     now,
                 )
             )
@@ -202,11 +199,10 @@ def get_owner_venue_schedule(
                 )
                 or 0
             )
-        current = open_hour * 60
-        end_limit = close_hour * 60
-        while current < end_limit:
+        for current in range(0, 24 * 60, 30):
             start = midnight + timedelta(minutes=current)
             end = start + timedelta(minutes=30)
+            in_hours = selected_court.is_active and open_hour * 60 <= current < close_hour * 60
             occupied = next(
                 (
                     (booking, name)
@@ -216,11 +212,15 @@ def get_owner_venue_schedule(
                 None,
             )
             booking, name = occupied if occupied else (None, None)
+            if not in_hours and booking is None:
+                continue
             confirmed_booking = (
                 booking if booking is not None and booking.status == "CONFIRMED" else None
             )
-            if booking is not None:
-                booked_slots += 1
+            if in_hours:
+                operating_slots += 1
+                if booking is not None:
+                    booked_slots += 1
             slots.append(
                 OwnerScheduleSlotDto(
                     time=_format_minutes(current),
@@ -232,7 +232,6 @@ def get_owner_venue_schedule(
                     customerName=name if confirmed_booking else None,
                 )
             )
-            current += 30
 
     return OwnerVenueScheduleDto(
         venue=venue_summary,
@@ -242,7 +241,7 @@ def get_owner_venue_schedule(
         stats=OwnerDailyStatsDto(
             bookingsCount=len(confirmed_ids),
             averageRevenueVnd=str(revenue // len(confirmed_ids) if confirmed_ids else 0),
-            occupancyPercent=round(booked_slots * 100 / len(slots)) if slots else 0,
+            occupancyPercent=round(booked_slots * 100 / operating_slots) if operating_slots else 0,
         ),
         slots=slots,
     )

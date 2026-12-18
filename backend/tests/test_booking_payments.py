@@ -65,7 +65,16 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
             )
         )
         db.flush()
-        db.add(Court(id=court_id, venue_id=venue_id, name="Court 1", hourly_price_vnd=160000))
+        db.add(
+            Court(
+                id=court_id,
+                venue_id=venue_id,
+                name="Court 1",
+                hourly_price_vnd=160000,
+                opening_hour=9,
+                closing_hour=18,
+            )
+        )
 
     day = datetime.now(VIETNAM_TIME) + timedelta(days=1)
     starts = day.replace(hour=9, minute=0, second=0, microsecond=0)
@@ -124,6 +133,23 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
         assert checkout.payment.amountVnd == "240000"
 
         with Session(engine) as db, TestClient(app) as client:
+            history = service.list_customer_bookings(
+                db,
+                winner,
+                now=datetime.now(UTC),
+                tab="upcoming",
+                pending_only=False,
+                page=0,
+                size=20,
+            )
+            [held_item] = history.items
+            assert held_item.status == "PENDING_PAYMENT" and held_item.can_resume_payment
+            held_detail = service.customer_booking_detail(
+                db, winner, held_item.id, datetime.now(UTC)
+            )
+            assert held_detail.can_resume_payment and held_detail.payment_status == "PENDING"
+            assert held_detail.total_vnd == "240000"
+
             availability = client.get(
                 f"/api/v1/courts/{court_id}/availability",
                 params={"date": starts.date().isoformat()},
@@ -137,6 +163,27 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
                 is False
             )
             original = body.model_dump(mode="json", exclude={"playerCount", "expectedTotalVnd"})
+            early_start = starts - timedelta(minutes=30)
+            early_quote = client.post(
+                "/api/v1/bookings/quote",
+                json={
+                    **original,
+                    "startsAt": early_start.isoformat(),
+                    "endsAt": starts.isoformat(),
+                },
+            )
+            assert early_quote.status_code == 422
+            assert early_quote.json()["code"] == "BOOKING_TIME_INVALID"
+            with pytest.raises(ApiProblem) as error:
+                hold(
+                    db,
+                    winner,
+                    "early",
+                    body.model_copy(update={"startsAt": early_start, "endsAt": starts}),
+                    settings,
+                )
+            assert error.value.code == "BOOKING_TIME_INVALID"
+            db.rollback()
             occupied = client.post("/api/v1/bookings/quote", json=original)
             assert occupied.status_code == 409
             assert occupied.json()["code"] == "BOOKING_SLOT_UNAVAILABLE"
@@ -189,6 +236,8 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
             )
             owner_slot = next(slot for slot in owner_schedule.slots if slot.time == "09:00")
             assert owner_slot.status == "BOOKED" and owner_slot.bookingId == checkout.id
+            assert owner_schedule.slots[0].time == "09:00"
+            assert owner_schedule.slots[-1].endTime == "18:00"
             with pytest.raises(ResourceNotFoundError):
                 get_owner_booking_detail(db, db.get(User, second), checkout.id)
             history = service.list_customer_bookings(
@@ -203,12 +252,11 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
             assert [(item.id, item.status) for item in history.items] == [
                 (checkout.id, "CONFIRMED")
             ]
-            assert (
-                service.customer_booking_detail(
-                    db, winner, checkout.id, datetime.now(UTC)
-                ).can_cancel
-                is False
+            paid_detail = service.customer_booking_detail(
+                db, winner, checkout.id, datetime.now(UTC)
             )
+            assert not paid_detail.can_cancel and not paid_detail.can_resume_payment
+            assert paid_detail.payment_status == "PAID" and paid_detail.total_vnd == "240000"
             with pytest.raises(ApiProblem) as error:
                 service.cancel_customer_booking(db, winner, checkout.id, datetime.now(UTC))
             assert error.value.code == "BOOKING_NOT_CANCELLABLE"

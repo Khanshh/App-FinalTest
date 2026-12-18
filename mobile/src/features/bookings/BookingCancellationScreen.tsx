@@ -6,6 +6,7 @@ import { ActivityIndicator, Icon } from 'react-native-paper';
 import { FeedbackState } from '@/components/FeedbackState';
 import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
+import { formatVnd } from '@/features/venues/searchLogic';
 import { fontFamily, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { bookingsApi } from './api';
@@ -50,7 +51,8 @@ export function BookingCancellationScreen() {
     ['Ngày', (start.toDateString() === new Date().toDateString() ? 'Hôm nay, ' : '') +
       start.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })],
     ['Khung giờ', time(booking.startAt) + ' – ' + time(booking.endAt)],
-    ['Sân', booking.courtName], ['Số tiền', 'Chưa cập nhật'],
+    ['Sân', booking.courtName],
+    ['Số tiền', booking.totalVnd ? formatVnd(booking.totalVnd) : 'Chưa cập nhật'],
   ] : [];
   const disabled = !(booking?.canCancel ?? booking?.status === 'CONFIRMED') || cancelMutation.isPending;
   const footer = booking && <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.line }}>

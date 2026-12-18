@@ -107,6 +107,8 @@ function ConfirmBookingContent({ params }: { params: BookingConfirmParams }) {
       const checkout = await create.mutateAsync({ selection: request, hold, token: session.accessToken });
       unresolvedHolds.delete(intent);
       client.setQueryData(checkoutKey(session.userId, checkout.id), checkout);
+      void client.invalidateQueries({ queryKey: ['bookings', session.userId] });
+      void client.invalidateQueries({ queryKey: ['court-availability'] });
       router.replace({ pathname: '/booking/[bookingId]', params: { bookingId: checkout.id } });
     } catch (error) {
       busy.current = false;
@@ -172,6 +174,8 @@ export function BookingPayment() {
 
 function BookingPaymentContent({ bookingId }: { bookingId: string }) {
   const { session } = useSession();
+  const client = useQueryClient();
+  const userId = session?.userId;
   const [now, setNow] = useState(Date.now);
   const [imageError, setImageError] = useState(false);
   const [copied, setCopied] = useState('');
@@ -194,6 +198,7 @@ function BookingPaymentContent({ bookingId }: { bookingId: string }) {
   });
   const { refetch } = query;
   const checkout = query.data;
+  const status = checkout?.status;
   const payment = checkout?.payment;
   const deadline = checkout ? Math.min(Date.parse(checkout.holdExpiresAt),
     payment ? Date.parse(payment.expiresAt) : Infinity) : 0;
@@ -201,6 +206,13 @@ function BookingPaymentContent({ bookingId }: { bookingId: string }) {
   const localDeadline = !checkout ? deadline
     : query.dataUpdatedAt + (deadline - Date.parse(checkout.serverTime));
   const remaining = Math.max(0, Math.ceil((localDeadline - now) / 1000));
+
+  useEffect(() => {
+    if (!userId || !status || status === 'HELD') return;
+    void client.invalidateQueries({ queryKey: ['bookings', userId] });
+    void client.invalidateQueries({ queryKey: ['booking-detail', userId, bookingId] });
+    void client.invalidateQueries({ queryKey: ['court-availability'] });
+  }, [bookingId, client, status, userId]);
 
   useEffect(() => {
     if (!visible || checkout?.status !== 'HELD') return;
@@ -231,7 +243,6 @@ function BookingPaymentContent({ bookingId }: { bookingId: string }) {
       <Failure message={query.error.message} /><Button onPress={() => void refetch({ cancelRefetch: false })}>Thử lại</Button>
     </> : <ActivityIndicator />}</BookingFrame>;
   }
-  const { status } = checkout;
   const action = status === 'HELD' && payment ? <RoundIcon icon="download-outline" label="Mở ảnh QR để tải"
     onPress={remaining > 0 ? () => {
       if (Date.now() >= localDeadline) return;

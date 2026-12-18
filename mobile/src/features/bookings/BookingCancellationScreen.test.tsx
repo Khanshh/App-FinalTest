@@ -16,7 +16,8 @@ jest.mock('@/features/auth/SessionProvider', () => ({
 }));
 jest.mock('./useBookingDetail', () => ({
   useBookingDetail: () => ({ data: { bookingCode: 'AB12', status: 'CONFIRMED', venueName: 'Arena',
-    courtName: 'Sân 1', startAt: '2026-12-17T07:00:00Z', endAt: '2026-12-17T08:30:00Z' } }),
+    courtName: 'Sân 1', startAt: '2026-12-17T07:00:00Z', endAt: '2026-12-17T08:30:00Z',
+    totalVnd: '180000', paymentStatus: 'PAID' } }),
 }));
 
 it('opens confirmation for the selected booking, cancels it and returns to upcoming bookings', async () => {
@@ -33,6 +34,8 @@ it('opens confirmation for the selected booking, cancels it and returns to upcom
     <PaperProvider settings={{ icon: () => null }}>{child}</PaperProvider>
   </SafeAreaProvider></QueryClientProvider>;
   const view = await render(wrap(<BookingDetailScreen />));
+  expect(screen.getByText('180.000đ')).toBeTruthy();
+  expect(screen.getByText('Đã thanh toán')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Hủy lịch' }));
   expect(router.push).toHaveBeenCalledWith({ pathname: '/bookings/cancel/[id]', params: { id: 'booking-1' } });
   await view.rerender(wrap(<BookingCancellationScreen />));

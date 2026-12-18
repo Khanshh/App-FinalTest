@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -14,17 +15,34 @@ import {
 } from 'react-native-paper';
 
 import { Screen } from '@/components/Screen';
+import { FeedbackState } from '@/components/FeedbackState';
+import { useSession } from '@/features/auth/SessionProvider';
 import { spacing } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
-import type { DiscountType, PromotionStatus } from '../types';
+import { createOwnerPromotion, updateOwnerPromotion } from '../api';
+import type { DiscountType, OwnerPromotion, PromotionStatus } from '../types';
+import { ownerPromotionsKey, useOwnerPromotions } from '../useOwnerPromotions';
 
 export function CreatePromotionScreen() {
+  const { session } = useSession();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const query = useOwnerPromotions();
+  if (!session) return <Screen><FeedbackState kind="empty" message="Đăng nhập để quản lý ưu đãi." /></Screen>;
+  const existing = query.data?.items.find(item => item.id === id);
+  if (id && !existing) {
+    return <Screen>{query.isPending ? <FeedbackState kind="loading" />
+      : query.isError ? <FeedbackState kind="error" message={query.error.message} onRetry={() => void query.refetch()} />
+        : <FeedbackState kind="empty" message="Không tìm thấy ưu đãi." />}</Screen>;
+  }
+  return <PromotionForm key={`${session.userId}:${id ?? ''}`} existing={existing} />;
+}
+
+function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
   const router = useRouter();
   const theme = useTheme();
-  const params = useLocalSearchParams<{ id?: string }>();
-  const { promotions, addPromotion, editPromotion, t } = useAccount();
-
-  const existing = params.id ? promotions.find((item) => item.id === params.id) : undefined;
+  const { t } = useAccount();
+  const { session } = useSession();
+  const client = useQueryClient();
 
   const [title, setTitle] = useState(existing?.title ?? 'Giảm 20% khung giờ sáng');
   const [description, setDescription] = useState(
@@ -46,6 +64,7 @@ export function CreatePromotionScreen() {
   const [toast, setToast] = useState('');
 
   async function handleSubmit() {
+    if (!session || saving) return;
     const numericDiscount = Number(discountValue);
     const numericMin = Number(minOrderVnd || '0');
     const numericLimit = Number(perCustomerLimit || '1');
@@ -87,16 +106,16 @@ export function CreatePromotionScreen() {
         status,
       };
       if (existing) {
-        await editPromotion(existing.id, payload);
+        await updateOwnerPromotion(session.accessToken, existing.id, payload);
         setToast(t('promo.updatedToast'));
       } else {
-        await addPromotion(payload);
+        await createOwnerPromotion(session.accessToken, payload);
         setToast(t('promo.createdToast'));
       }
+      void client.invalidateQueries({ queryKey: ownerPromotionsKey(session.userId) });
       setTimeout(() => router.back(), 400);
-    } catch {
-      setError(t('common.error'));
-    } finally {
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('common.error'));
       setSaving(false);
     }
   }
