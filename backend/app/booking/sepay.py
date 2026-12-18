@@ -13,7 +13,7 @@ from app.booking.schemas import SepayTransfer
 from app.core.problems import ApiProblem
 from app.venue.models import Court
 
-REFERENCE = re.compile(r"(?<![A-Z0-9])SHT[0-9A-F]{16}(?![A-Z0-9])", re.ASCII)
+REFERENCE = re.compile(r"(?<![A-Z0-9])[A-Z]{2,5}[0-9A-F]{16}(?![A-Z0-9])", re.ASCII)
 
 
 def parse_transfer(
@@ -40,15 +40,20 @@ def parse_transfer(
         ) from None
 
 
-def reconcile(db: Session, transfer: SepayTransfer, occurred: datetime) -> None:
+def reconcile(
+    db: Session, transfer: SepayTransfer, occurred: datetime, *, reference_prefix: str
+) -> None:
     if transfer.transferType != "in":
         return
+    # Include other prefixes when checking for ambiguous payment references.
     references = set(REFERENCE.findall(transfer.content.upper()))
     if transfer.code and REFERENCE.fullmatch(transfer.code.upper()):
         references.add(transfer.code.upper())
     if len(references) != 1:
         return
     reference = references.pop()
+    if reference[:-16] != reference_prefix:
+        return
     court_id = db.scalar(
         select(BookingSlot.court_id)
         .join(PaymentAttempt, PaymentAttempt.booking_id == BookingSlot.booking_id)

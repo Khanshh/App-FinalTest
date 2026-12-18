@@ -280,7 +280,7 @@ def hold(
             PaymentAttempt(
                 id=payment_id,
                 booking_id=booking_id,
-                reference=f"SHT{payment_id.hex[:16].upper()}",
+                reference=f"{settings.payment_reference_prefix}{payment_id.hex[:16].upper()}",
                 account_number=settings.payment_mb_account_number,
                 recipient_name=recipient,
                 amount_vnd=booking.total_vnd,

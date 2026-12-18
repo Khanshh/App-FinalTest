@@ -146,5 +146,7 @@ async def receive_sepay(request: Request, db: Database, settings: Configuration)
         settings.sepay_webhook_secret.get_secret_value(),
         datetime.now(UTC),
     )
-    await run_in_threadpool(sepay.reconcile, db, transfer, occurred)
+    await run_in_threadpool(
+        sepay.reconcile, db, transfer, occurred, reference_prefix=settings.payment_reference_prefix
+    )
     return {"success": True}

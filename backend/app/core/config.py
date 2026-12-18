@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     payment_mb_account_number: str = Field(default="", pattern=r"^(?:[0-9]{1,32})?$")
     payment_mb_recipient_name: str = Field(default="", max_length=100)
     sepay_webhook_secret: SecretStr = SecretStr("")
+    payment_reference_prefix: str = Field(default="SHT", pattern=r"^[A-Z]{2,5}$")
     media_storage_dir: Path = Path.home() / ".local" / "share" / "shuttle" / "media"
     postgres_host: str = Field(min_length=1)
     postgres_port: int = Field(ge=1, le=65535)

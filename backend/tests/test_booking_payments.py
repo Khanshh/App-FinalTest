@@ -1,10 +1,12 @@
 import hmac
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
+from urllib.parse import parse_qs, urlsplit
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 from sqlalchemy import create_engine, delete, func, select
 from sqlalchemy.orm import Session
 
@@ -17,9 +19,46 @@ from app.booking.schemas import HoldRequest, SepayTransfer
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.problems import ApiProblem
+from app.identity.dependencies import get_current_user
 from app.identity.models import User, UserRole
 from app.main import create_app
 from app.venue.models import Court, Venue
+
+
+@pytest.fixture
+def payment_settings(monkeypatch):
+    monkeypatch.delenv("PAYMENT_REFERENCE_PREFIX", raising=False)
+
+    def create(**overrides):
+        return Settings(
+            _env_file=None,
+            postgres_host="127.0.0.1",
+            postgres_port=5432,
+            postgres_db="unit_test",
+            postgres_user="unit_test",
+            postgres_password="test-password",
+            payment_mb_account_number="123456789",
+            payment_mb_recipient_name="TEST RECIPIENT",
+            sepay_webhook_secret="test-secret",
+            **overrides,
+        )
+
+    return create
+
+
+@pytest.mark.parametrize(("prefix", "expected"), [(None, "SHT"), ("AB", "AB"), ("ABCDE", "ABCDE")])
+def test_payment_reference_prefix_from_environment(monkeypatch, payment_settings, prefix, expected):
+    if prefix is not None:
+        monkeypatch.setenv("PAYMENT_REFERENCE_PREFIX", prefix)
+    assert payment_settings().payment_reference_prefix == expected
+
+
+@pytest.mark.parametrize("prefix", ["", "A", "ABCDEF", "shb", "SH1", "SH-B", "ÄB", " SHB", "SHB\n"])
+def test_invalid_payment_reference_prefix(monkeypatch, payment_settings, prefix):
+    monkeypatch.setenv("PAYMENT_REFERENCE_PREFIX", prefix)
+    with pytest.raises(ValidationError) as error:
+        payment_settings()
+    assert error.value.errors(include_input=False)[0]["loc"] == ("payment_reference_prefix",)
 
 
 def test_sepay_verifies_signature_over_exact_bytes():
@@ -41,14 +80,16 @@ def test_sepay_verifies_signature_over_exact_bytes():
 
 
 @pytest.mark.integration
-def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url):
+@pytest.mark.parametrize(("prefix", "reference_field"), [("SHT", "content"), ("SHB", "code")])
+def test_booking_checkout_concurrency_retry_and_reconciliation(
+    test_database_url, payment_settings, prefix, reference_field
+):
     engine = create_engine(test_database_url)
     first, second, venue_id, court_id = (uuid4() for _ in range(4))
-    settings = Settings(
-        payment_mb_account_number="123456789",
-        payment_mb_recipient_name="TEST RECIPIENT",
-        sepay_webhook_secret="test-secret",
-    )
+    settings = payment_settings(**({"payment_reference_prefix": prefix} if prefix == "SHB" else {}))
+    foreign_prefix = "SHB" if prefix == "SHT" else "SHT"
+    foreign_settings = payment_settings(payment_reference_prefix=foreign_prefix)
+    server_settings = settings
     with Session(engine) as db, db.begin():
         db.add_all([User(id=uid, email=f"{uid}@gmail.com") for uid in (first, second)])
         db.flush()
@@ -81,7 +122,8 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
     late_event_id = event_id + 2
     excess_event_id = event_id + 3
     unmatched_event_id = event_id + 4
-    unknown_reference = f"SHT{uuid4().hex[:16].upper()}"
+    unknown_reference = f"{prefix}{uuid4().hex[:16].upper()}"
+    foreign_reference = f"{foreign_prefix}{uuid4().hex[:16].upper()}"
 
     def test_session():
         with Session(engine) as db:
@@ -89,7 +131,7 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
 
     app = create_app()
     app.dependency_overrides[get_db] = test_session
-    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_settings] = lambda: server_settings
 
     def deliver(client, transfer, *, secret="test-secret"):
         raw = transfer.model_dump_json().encode()
@@ -122,6 +164,13 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
         other = second if winner == first else first
         assert checkout.payment is not None
         assert checkout.payment.amountVnd == "240000"
+        assert checkout.bookingCode == f"SHT-{checkout.id.hex[:16].upper()}"
+        reference = checkout.payment.reference
+        assert reference[:-16] == prefix and len(reference[-16:]) == 16
+        assert all(digit in "0123456789ABCDEF" for digit in reference[-16:])
+        qr = parse_qs(urlsplit(checkout.payment.qrImageUrl).query)
+        assert qr["des"] == [reference]
+        assert qr["amount"] == ["240000"]
 
         with Session(engine) as db, TestClient(app) as client:
             availability = client.get(
@@ -145,7 +194,7 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
             )
             assert invalid.status_code == 422
             assert invalid.json()["code"] == "BOOKING_TIME_INVALID"
-            replayed, created = hold(db, winner, "hold", body, settings)
+            replayed, created = hold(db, winner, "hold", body, foreign_settings)
             assert not created and replayed.payment == checkout.payment
             assert replayed.holdExpiresAt == checkout.holdExpiresAt
             with pytest.raises(ApiProblem) as error:
@@ -157,19 +206,34 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
                 id=event_id,
                 transactionDate=now.strftime("%Y-%m-%d %H:%M:%S"),
                 accountNumber=settings.payment_mb_account_number,
-                content=checkout.payment.reference,
+                content=f"Thanh toan {reference.lower()}" if reference_field == "content" else "",
+                code=reference.lower() if reference_field == "code" else None,
                 transferType="in",
                 transferAmount=240000,
             )
             rejected = deliver(client, transfer, secret="incorrect-secret")
             assert rejected.status_code == 401
             assert db.get(PaymentEvent, event_id) is None
+            server_settings = foreign_settings
+            assert deliver(client, transfer).json() == {"success": True}
+            assert db.get(PaymentEvent, event_id) is None
+            assert get_checkout(db, checkout.id, winner).status == "HELD"
+            server_settings = settings
+            for code, content in [(foreign_reference, reference), (reference, foreign_reference)]:
+                mixed = transfer.model_copy(update={"code": code, "content": content})
+                assert deliver(client, mixed).json() == {"success": True}
+                assert db.get(PaymentEvent, event_id) is None
+                assert get_checkout(db, checkout.id, winner).status == "HELD"
             for wrong_id, wrong_amount in ((mismatch_event_id, 239000), (excess_event_id, 241000)):
                 wrong = transfer.model_copy(update={"id": wrong_id, "transferAmount": wrong_amount})
                 assert deliver(client, wrong).json() == {"success": True}
                 assert db.get(PaymentEvent, wrong_id).result == "AMOUNT_MISMATCH"
             unmatched = transfer.model_copy(
-                update={"id": unmatched_event_id, "content": f"Test {unknown_reference}"}
+                update={
+                    "id": unmatched_event_id,
+                    "content": f"Test {unknown_reference}",
+                    "code": None,
+                }
             )
             assert deliver(client, unmatched).json() == {"success": True}
             assert db.get(PaymentEvent, unmatched_event_id).result == "UNMATCHED"
@@ -237,7 +301,21 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
                     "endsAt": body.endsAt + timedelta(minutes=90),
                 }
             )
-            expired, _ = hold(db, winner, "expired", later, settings)
+            app.dependency_overrides[get_current_user] = lambda: User(id=winner)
+            headers = {"Idempotency-Key": "expired"}
+            server_settings = settings.model_copy(update={"payment_mb_account_number": ""})
+            unavailable = client.post(
+                "/api/v1/bookings", json=later.model_dump(mode="json"), headers=headers
+            )
+            assert unavailable.status_code == 503
+            assert unavailable.json()["code"] == "PAYMENT_UNAVAILABLE"
+            server_settings = settings
+            created_hold = client.post(
+                "/api/v1/bookings", json=later.model_dump(mode="json"), headers=headers
+            )
+            assert created_hold.status_code == 201
+            assert created_hold.json()["status"] == "HELD"
+            expired = get_checkout(db, UUID(created_hold.json()["id"]), winner)
             db.get(Booking, expired.id).hold_expires_at = datetime.now(UTC) - timedelta(seconds=1)
             db.commit()
             assert get_checkout(db, expired.id, winner).status == "EXPIRED"
@@ -249,6 +327,7 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(test_database_url
                 update={
                     "id": late_event_id,
                     "content": expired.payment.reference,
+                    "code": None,
                     "transactionDate": datetime.now(VIETNAM_TIME).strftime("%Y-%m-%d %H:%M:%S"),
                 },
             )
