@@ -49,6 +49,9 @@ export interface MediaUpload {
 export const messageInboxKey = (userId: string, box: 'customer' | 'owner') =>
   ['messages', userId, box] as const;
 
+export const messageHistoryKey = (userId?: string, conversationId?: string) =>
+  ['messages', 'history', userId, conversationId] as const;
+
 export const messagesApi = {
   async list(
     accessToken: string,

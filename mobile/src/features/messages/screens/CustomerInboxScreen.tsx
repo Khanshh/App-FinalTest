@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { router, useNavigation } from 'expo-router';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconButton } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,13 +16,13 @@ import { messageInboxKey, messagesApi, type Conversation } from '../api';
 import { customerPreviewConversations } from '../previewData';
 
 import { Icon, Text } from '../presentation';
+import { SwipeableConversation } from '../SwipeableConversation';
+import { useInboxDeletion } from '../useInboxDeletion';
 
-type InboxFilter = 'all' | 'unread' | 'venue' | 'support';
+type InboxFilter = 'all' | 'unread';
 const filters: { key: InboxFilter; label: string }[] = [
   { key: 'all', label: 'Tất cả' },
   { key: 'unread', label: 'Chưa đọc' },
-  { key: 'venue', label: 'Đặt sân' },
-  { key: 'support', label: 'Hỗ trợ' },
 ];
 
 function conversationName(item: Conversation) {
@@ -64,6 +64,11 @@ export function CustomerInboxScreen() {
   const { session, signInDevelopment } = useSession();
   const isPreview = __DEV__ && !session?.accessToken;
   const client = useQueryClient();
+  const navigation = useNavigation();
+  const deletion = useInboxDeletion();
+  const openingSupport = useRef(false);
+  const currentUserId = useRef(session?.userId);
+  useEffect(() => { currentUserId.current = session?.userId; }, [session?.userId]);
   const [filter, setFilter] = useState<InboxFilter>('all');
   const [search, setSearch] = useState('');
   const key = messageInboxKey(session?.userId ?? 'signed-out', 'customer');
@@ -77,11 +82,11 @@ export function CustomerInboxScreen() {
     refetchIntervalInBackground: false,
   });
   const support = useMutation({
-    mutationFn: () => messagesApi.openSupport(session!.accessToken),
-    onSuccess: async conversation => {
-      await client.invalidateQueries({ queryKey: key });
-      router.push(`/messages/${conversation.id}`);
+    mutationFn: ({ accessToken }: { accessToken: string; userId: string }) => messagesApi.openSupport(accessToken),
+    onSuccess: (_, { userId }) => {
+      void client.invalidateQueries({ queryKey: messageInboxKey(userId, 'customer') });
     },
+    onSettled: () => { openingSupport.current = false; },
   });
 
   const conversations = useMemo(() => {
@@ -96,8 +101,6 @@ export function CustomerInboxScreen() {
     const term = normalize(search.trim());
     return [...unique.values()].filter(item => {
       if (filter === 'unread' && item.unreadCount === 0) return false;
-      if (filter === 'venue' && item.kind !== 'VENUE') return false;
-      if (filter === 'support' && item.kind !== 'SUPPORT') return false;
       if (!term) return true;
       const haystack = normalize(`${conversationName(item)} ${item.lastMessage?.preview ?? ''}`);
       return haystack.includes(term);
@@ -110,7 +113,11 @@ export function CustomerInboxScreen() {
     ).values()].reduce((total, item) => total + item.unreadCount, 0);
 
   function openConversation(item: Conversation) {
-    router.push(`/messages/${item.id}`);
+    deletion.closeRow();
+    router.push({
+      pathname: '/messages/[conversationId]',
+      params: { conversationId: item.id, ...(item.kind === 'SUPPORT' ? { kind: item.kind } : {}) },
+    });
   }
 
   function loadMore() {
@@ -118,9 +125,20 @@ export function CustomerInboxScreen() {
   }
 
   function createSupport() {
-    if (isPreview) { router.push('/messages/preview-support'); return; }
-    if (!session?.accessToken || support.isPending) return;
-    support.mutate();
+    if (!session?.accessToken) {
+      router.push({ pathname: '/', params: { screen: 'login' } });
+      return;
+    }
+    if (openingSupport.current || support.isPending) return;
+    deletion.closeRow();
+    openingSupport.current = true;
+    support.mutate({ accessToken: session.accessToken, userId: session.userId }, {
+      onSuccess: ({ id, kind }, { userId }) => {
+        if (currentUserId.current === userId && navigation.isFocused()) {
+          router.navigate({ pathname: '/messages/[conversationId]', params: { conversationId: id, kind } });
+        }
+      },
+    });
   }
 
   async function openOwnerInbox() {
@@ -149,7 +167,7 @@ export function CustomerInboxScreen() {
                 containerColor={colors.surface}
                 iconColor={colors.ink}
                 accessibilityLabel="Nhắn với bộ phận hỗ trợ"
-                disabled={support.isPending || (!session && !isPreview)}
+                disabled={support.isPending}
                 onPress={createSupport}
               />
             </View>
@@ -166,7 +184,7 @@ export function CustomerInboxScreen() {
               />
             </View>
 
-            <ScrollView horizontal style={styles.filterStrip} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+            <View style={styles.filters}>
               {filters.map(option => {
                 const selected = filter === option.key;
                 const label = option.key === 'unread' ? `${option.label}${unreadCount ? ` ${unreadCount}` : ''}` : option.label;
@@ -175,23 +193,42 @@ export function CustomerInboxScreen() {
                     key={option.key}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
-                    onPress={() => setFilter(option.key)}
+                    onPress={() => { deletion.closeRow(); setFilter(option.key); }}
                     style={[styles.filterChip, selected && styles.filterChipSelected]}
                   >
                     <Text style={[styles.filterText, selected && styles.filterTextSelected]}>{label}</Text>
                   </Pressable>
                 );
               })}
-            </ScrollView>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Hỗ trợ"
+                accessibilityState={{ busy: support.isPending, disabled: support.isPending }}
+                disabled={support.isPending}
+                onPress={createSupport}
+                style={styles.filterChip}
+              >
+                {support.isPending && <ActivityIndicator size={12} color={colors.accent} />}
+                <Text style={styles.filterText}>Hỗ trợ</Text>
+              </Pressable>
+            </View>
 
-            {support.isError && (
-              <FeedbackState kind="error" message={errorText(support.error)} onRetry={() => support.mutate()} />
+            {support.isError && support.variables?.userId === session?.userId && (
+              <FeedbackState kind="error" message={support.error.message} onRetry={createSupport} />
             )}
           </>
         )}
-        renderItem={({ item, index }) => <ConversationRow styles={styles} tinted={index < 4} item={item} onPress={() => openConversation(item)} />}
+        renderItem={({ item, index }) => {
+          const row = <ConversationRow styles={styles} tinted={index < 4} item={item} onPress={() => openConversation(item)} />;
+          return session?.accessToken ? (
+            <SwipeableConversation disabled={deletion.isPending} onSwipe={deletion.onSwipe} onDelete={() => deletion.confirm(item)}>
+              {row}
+            </SwipeableConversation>
+          ) : row;
+        }}
         ItemSeparatorComponent={({ leadingItem }) => !isPreview || customerPreviewConversations.indexOf(leadingItem) < 3 ? <View style={styles.divider} /> : null}
         onEndReached={loadMore}
+        onScrollBeginDrag={deletion.closeRow}
         onEndReachedThreshold={0.25}
         ListEmptyComponent={!isPreview && inbox.isLoading ? (
           <FeedbackState kind="loading" />
@@ -252,9 +289,11 @@ const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.cr
     gap: 9, backgroundColor: colors.surface, borderRadius: 12,
   },
   searchInput: { flex: 1, minWidth: 0, minHeight: 42, padding: 0, color: colors.ink, fontFamily: fontFamily.regular, fontSize: 12.5 },
-  filterStrip: { flexGrow: 0, flexShrink: 0, marginVertical: 14 },
-  filters: { gap: 8 },
-  filterChip: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 9, backgroundColor: colors.surface },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 14 },
+  filterChip: {
+    minHeight: 36, paddingHorizontal: 12, borderRadius: 9, backgroundColor: colors.surface,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+  },
   filterChipSelected: { backgroundColor: colors.ink },
   filterText: { textAlign: 'center', color: colors.muted, fontSize: 11.5, fontWeight: '600' },
   filterTextSelected: { color: colors.background },

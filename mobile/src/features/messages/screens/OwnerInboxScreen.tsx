@@ -15,6 +15,8 @@ import { messageInboxKey, messagesApi, type Conversation } from '../api';
 import { ownerPreviewConversations } from '../previewData';
 
 import { Icon, Text } from '../presentation';
+import { SwipeableConversation } from '../SwipeableConversation';
+import { useInboxDeletion } from '../useInboxDeletion';
 
 type OwnerFilter = 'all' | 'pending' | 'replied';
 const filters: { key: OwnerFilter; label: string }[] = [
@@ -56,6 +58,7 @@ export function OwnerInboxScreen() {
   const colors = useDesignColors();
   const styles = makeStyles(colors);
   const { session, signInDevelopment } = useSession();
+  const deletion = useInboxDeletion();
   const isPreview = __DEV__ && !session?.accessToken;
   const [filter, setFilter] = useState<OwnerFilter>('all');
   const key = messageInboxKey(session?.userId ?? 'signed-out', 'owner');
@@ -134,7 +137,7 @@ export function OwnerInboxScreen() {
                     key={option.key}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
-                    onPress={() => setFilter(option.key)}
+                    onPress={() => { deletion.closeRow(); setFilter(option.key); }}
                     style={[styles.segment, selected && styles.segmentSelected]}
                   >
                     <Text style={[styles.filterText, selected && styles.filterTextSelected]}>{option.label}</Text>
@@ -144,15 +147,20 @@ export function OwnerInboxScreen() {
             </View>
           </>
         )}
-        renderItem={({ item }) => (
-          <OwnerConversationRow
-            styles={styles}
-            item={item}
-            onPress={() => router.push(`/messages/${item.id}`)}
-          />
-        )}
+        renderItem={({ item }) => {
+          const row = <OwnerConversationRow styles={styles} item={item} onPress={() => {
+            deletion.closeRow();
+            router.push(`/messages/${item.id}`);
+          }} />;
+          return session?.accessToken ? (
+            <SwipeableConversation disabled={deletion.isPending} onSwipe={deletion.onSwipe} onDelete={() => deletion.confirm(item)}>
+              {row}
+            </SwipeableConversation>
+          ) : row;
+        }}
         ItemSeparatorComponent={() => <View style={styles.divider} />}
         onEndReached={loadMore}
+        onScrollBeginDrag={deletion.closeRow}
         onEndReachedThreshold={0.25}
         ListEmptyComponent={!isPreview && inbox.isLoading ? (
           <FeedbackState kind="loading" />

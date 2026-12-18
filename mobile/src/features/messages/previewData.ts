@@ -62,26 +62,6 @@ export const customerPreviewConversations: Conversation[] = [
   },
   {
     ...previewConversation,
-    id: 'preview-support',
-    kind: 'SUPPORT',
-    venue: null,
-    otherParticipant: {
-      id: 'preview-support-agent',
-      displayName: 'Shuttle · Hỗ trợ',
-      memberKind: 'SUPPORT',
-    },
-    lastMessage: {
-      id: 'preview-support-message',
-      sequence: 2,
-      type: 'TEXT',
-      preview: 'Yêu cầu hoàn tiền đã được duyệt',
-      createdAt: pastDate(5, 12),
-    },
-    unreadCount: 0,
-    supportAssignment: null,
-  },
-  {
-    ...previewConversation,
     id: 'preview-quan-7',
     venue: { id: 'preview-venue-quan-7', name: 'Quận 7 Pickle Club' },
     lastMessage: {
@@ -182,7 +162,7 @@ export function getPreviewThread(id?: string) {
   const conversation = customer ?? ownerPreviewConversations.find(item => item.id === id);
   const last = conversation?.lastMessage;
   if (!conversation || !last) return undefined;
-  const displayName = customer ? conversation.venue?.name ?? 'Shuttle · Hỗ trợ' : conversation.otherParticipant!.displayName;
+  const displayName = customer ? conversation.venue?.name ?? 'Cơ sở' : conversation.otherParticipant!.displayName;
   const message: ChatMessage = {
     ...last, text: last.preview, attachments: [], action: null,
     sender: { id: 'preview-peer', displayName, memberKind: customer ? 'OWNER' : 'CUSTOMER' },
