@@ -9,6 +9,7 @@ import { ApplicationsPage } from '../features/applications/ApplicationsPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { useSession } from '../features/auth/SessionProvider';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
+import { RevenuePage } from '../features/revenue/RevenuePage';
 import { OwnerDetailPage } from '../features/owners/OwnerDetailPage';
 import { OwnersPage } from '../features/owners/OwnersPage';
 import { UserDetailPage } from '../features/users/UserDetailPage';
@@ -26,6 +27,7 @@ export function AppRouter() {
         <Route path="/admin" element={<ProtectedRoute />}>
           <Route element={<AdminLayout />}>
             <Route index element={<DashboardPage />} />
+            <Route path="revenue" element={<RevenuePage />} />
             <Route path="applications" element={<ApplicationsPage />} />
             <Route path="applications/:id" element={<ApplicationDetailPage />} />
             <Route path="applications/:id/documents" element={<ApplicationDocumentsPage />} />
