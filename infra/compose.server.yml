@@ -1,0 +1,147 @@
+name: shuttle-server
+
+x-runtime: &runtime
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  postgres:
+    <<: *runtime
+    image: postgres:17.6
+    environment: &database
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - database:/var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  backend:
+    <<: *runtime
+    logging:
+      driver: "none"
+    build: ../backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *database
+      APP_ENV: prod
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      MEDIA_STORAGE_DIR: /var/lib/shuttle/media
+      OTP_SMTP_USER: ${OTP_SMTP_USER:?Set OTP_SMTP_USER}
+      OTP_SMTP_PASSWORD: ${OTP_SMTP_PASSWORD:?Set OTP_SMTP_PASSWORD}
+      OTP_HMAC_KEY: ${OTP_HMAC_KEY:?Set OTP_HMAC_KEY}
+      PAYMENT_MB_ACCOUNT_NUMBER: ${PAYMENT_MB_ACCOUNT_NUMBER:-}
+      PAYMENT_MB_RECIPIENT_NAME: ${PAYMENT_MB_RECIPIENT_NAME:-}
+      SEPAY_WEBHOOK_SECRET: ${SEPAY_WEBHOOK_SECRET:-}
+      PAYMENT_REFERENCE_PREFIX: ${PAYMENT_REFERENCE_PREFIX:-SHT}
+    volumes:
+      - media:/var/lib/shuttle/media
+    networks: [data, edge]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/api/v1/health/ready', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+
+  cloudflared:
+    <<: *runtime
+    image: cloudflare/cloudflared@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:2000", "--url", "http://backend:8080"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:2000", "ready"]
+      interval: 20s
+      timeout: 15s
+      retries: 3
+
+  swagger:
+    <<: *runtime
+    profiles: [tools]
+    build:
+      context: ../backend
+      target: swagger
+    logging:
+      driver: "none"
+    ports:
+      - "127.0.0.1:8081:8080"
+    networks: [edge]
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/openapi.json"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  pgadmin:
+    <<: *runtime
+    profiles: [tools]
+    image: dpage/pgadmin4:9.10
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *database
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-}
+      PGADMIN_SERVER_JSON_FILE: /tmp/servers.json
+      PGPASSFILE: /tmp/shuttle.pgpass
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        python3 - <<'PYTHON'
+        import json, os
+        from pathlib import Path
+        env = os.environ
+        os.umask(0o077)
+        user = env["POSTGRES_USER"]
+        server = dict(Name="SHUTTLE", Group="Servers", Host="postgres", Port=5432,
+                      MaintenanceDB=env["POSTGRES_DB"], Username=user, SSLMode="prefer")
+        Path(env["PGADMIN_SERVER_JSON_FILE"]).write_text(json.dumps({"Servers": {"1": server}}))
+        def escape(value):
+            return value.replace(chr(92), chr(92)*2).replace(":", chr(92)+":")
+        Path(env["PGPASSFILE"]).write_text(
+            "postgres:5432:*:" + escape(user) + ":" + escape(env["POSTGRES_PASSWORD"]) + chr(10))
+        PYTHON
+        unset POSTGRES_PASSWORD
+        exec /entrypoint.sh
+    ports:
+      - "127.0.0.1:5052:80"
+    networks: [data, management]
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    healthcheck:
+      test: ["CMD", "python3", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1/misc/ping', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      start_period: 45s
+      retries: 5
+
+networks:
+  management: {}
+  data:
+    internal: true
+  edge: {}
+
+volumes:
+  database: {}
+  media: {}
+  pgadmin_data: {}

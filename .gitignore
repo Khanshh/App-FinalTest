@@ -13,6 +13,7 @@ Desktop.ini
 .env
 .env.*
 !.env.example
+!/.env.server.example
 
 # Node / Expo dependencies, caches and generated output
 node_modules/

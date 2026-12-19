@@ -1,0 +1,11 @@
+**
+!pyproject.toml
+!uv.lock
+!app/**/*.py
+!alembic/**/*.py
+!alembic.ini
+!import_venues.py
+!san.json
+!server.py
+!server_asgi.py
+!swagger.conf
