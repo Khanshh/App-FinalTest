@@ -4,7 +4,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type PropsWithChildren,
 } from 'react';
@@ -15,15 +14,12 @@ import { ApiError } from '@/lib/http';
 import type { ThemeMode } from '@/theme/theme';
 import {
   fetchAccountProfile,
-  fetchOwnerPaymentQrs,
-  saveOwnerPaymentQr,
   updateAccountProfile,
 } from './api';
 import { translate } from './i18n';
 import type {
   AccountRoleView,
   AppLanguage,
-  OwnerPaymentQr,
   PermissionState,
   PersistedPreferences,
   UserProfile,
@@ -49,8 +45,6 @@ interface AccountContextValue {
   saveProfile: (patch: Partial<UserProfile>) => Promise<void>;
   refreshProfileAsOwner: () => Promise<void>;
 
-  ownerQr: OwnerPaymentQr | null;
-  saveOwnerQr: (next: Omit<OwnerPaymentQr, 'id' | 'updatedAt'> & { id?: string }) => Promise<void>;
 
 }
 
@@ -79,9 +73,6 @@ function AccountState({ children }: PropsWithChildren) {
     phoneVerified: false, avatarUrl: null, dateOfBirth: '', area: '', gender: null,
     roles: [], isOwner: false,
   });
-  const [loadedQr, setLoadedQr] = useState<{ ownerId: string; qr: OwnerPaymentQr | null } | null>(null);
-  const qrSession = useRef({ ownerId: session?.userId, revision: 0 });
-  const ownerQr = loadedQr && loadedQr.ownerId === session?.userId ? loadedQr.qr : null;
   const [locationPermission, setLocationPermission] = useState<PermissionState>('undetermined');
   const [notificationPermission, setNotificationPermission] =
     useState<PermissionState>('undetermined');
@@ -129,15 +120,6 @@ function AccountState({ children }: PropsWithChildren) {
         const remote = await fetchAccountProfile(sessionToken);
         if (!active) return;
         setProfile((prev) => ({ ...prev, ...remote, email: remote.email || sessionEmail || prev.email }));
-        if (remote.isOwner) {
-          const qrConnection = qrSession.current;
-          const qrRevision = qrConnection.revision;
-          const qrs = await fetchOwnerPaymentQrs(sessionToken).catch(() => null);
-          if (!active) return;
-          if (qrs && qrConnection === qrSession.current && qrRevision === qrConnection.revision) {
-            setLoadedQr({ ownerId: sessionId, qr: qrs[0] ?? null });
-          }
-        }
       } catch {
         // Keep only the profile confirmed for this session.
       }
@@ -217,28 +199,6 @@ function AccountState({ children }: PropsWithChildren) {
     [profile, sessionToken],
   );
 
-  const saveOwnerQr = useCallback(
-    async (next: Omit<OwnerPaymentQr, 'id' | 'updatedAt'> & { id?: string }) => {
-      if (!session?.accessToken) {
-        throw new ApiError(translate(preferences.language, 'qr.signInRequired'), 'http', 401);
-      }
-      const current = qrSession.current;
-      const qr = await saveOwnerPaymentQr(session.accessToken, {
-        id: next.id,
-        bankName: next.bankName.trim(),
-        accountNumber: next.accountNumber.trim(),
-        accountHolder: next.accountHolder.trim().toUpperCase(),
-        qrImageUrl: next.qrImageUrl,
-        isDefault: next.isDefault,
-      });
-      if (qrSession.current === current && current.ownerId === session.userId) {
-        current.revision += 1;
-        setLoadedQr({ ownerId: session.userId, qr });
-      }
-    },
-    [session, preferences.language],
-  );
-
   const refreshProfileAsOwner = useCallback(async () => {
     if (sessionToken) {
       try {
@@ -275,8 +235,6 @@ function AccountState({ children }: PropsWithChildren) {
       profile,
       saveProfile,
       refreshProfileAsOwner,
-      ownerQr,
-      saveOwnerQr,
     }),
     [
       preferences,
@@ -293,8 +251,6 @@ function AccountState({ children }: PropsWithChildren) {
       profile,
       saveProfile,
       refreshProfileAsOwner,
-      ownerQr,
-      saveOwnerQr,
     ],
   );
 

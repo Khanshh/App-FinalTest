@@ -233,19 +233,11 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
         style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
       >
         {isOwnerView ? (
-          <>
-            <MenuRow
-              icon="qrcode"
-              title={t('account.ownerQr')}
-              onPress={() => router.push('/account/owner-qr')}
-            />
-            <Divider />
-            <MenuRow
-              icon="tag-outline"
-              title={t('account.ownerPromotions')}
-              onPress={() => router.push('/account/owner-promotions')}
-            />
-          </>
+          <MenuRow
+            icon="tag-outline"
+            title={t('account.ownerPromotions')}
+            onPress={() => router.push('/account/owner-promotions')}
+          />
         ) : (
           <MenuRow
             icon="ticket-percent-outline"

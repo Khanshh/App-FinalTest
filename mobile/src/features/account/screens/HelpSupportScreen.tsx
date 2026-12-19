@@ -36,6 +36,11 @@ const FAQS = [
     a: 'Bạn có thể hủy lịch đặt ngay trong mục Lịch đặt cá nhân trước khi trận đấu bắt đầu.',
   },
   {
+    id: 'faq-payment',
+    q: 'Đã chuyển tiền nhưng lịch chưa được xác nhận thì làm gì?',
+    a: 'Mở lại đơn để cập nhật trạng thái. Đừng chuyển tiền lần nữa. Nếu đơn hết hạn, gửi yêu cầu hỗ trợ thanh toán kèm mã đơn và mã giao dịch ngân hàng.',
+  },
+  {
     id: 'faq-3',
     q: 'Làm sao để đăng ký trở thành chủ sân?',
     a: 'Vào Tài khoản → Đăng ký làm chủ sân, điền thông tin cơ sở ban đầu để Admin xét duyệt.',

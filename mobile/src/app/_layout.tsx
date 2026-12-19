@@ -54,7 +54,6 @@ function Navigation() {
         <Stack.Screen name="notifications" options={{ headerShown: false }} />
         <Stack.Screen name="account/index" options={{ headerShown: false }} />
         <Stack.Screen name="account/owner" options={{ title: t('account.roleOwner') }} />
-        <Stack.Screen name="account/owner-qr" options={{ title: t('qr.title') }} />
         <Stack.Screen name="account/language" options={{ title: t('lang.title') }} />
         <Stack.Screen name="account/profile" options={{ title: t('profile.title') }} />
         <Stack.Screen name="account/create-promotion" options={{ title: t('promo.createTitle') }} />

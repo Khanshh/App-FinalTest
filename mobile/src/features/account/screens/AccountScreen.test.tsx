@@ -38,7 +38,6 @@ jest.mock('../api', () => ({
     roles: ['CUSTOMER', 'OWNER'],
     isOwner: true,
   }),
-  fetchOwnerPaymentQrs: jest.fn().mockResolvedValue([]),
   fetchOwnerPromotions: jest.fn().mockResolvedValue({
     items: [],
     totalUsed: 0,
@@ -89,7 +88,7 @@ describe('AccountScreen', () => {
     );
 
     expect(await screen.findByText('Chủ sân đã duyệt')).toBeTruthy();
-    expect(screen.getByText('Mã QR nhận tiền')).toBeTruthy();
+    expect(screen.queryByText('Mã QR nhận tiền')).toBeNull();
     expect(screen.getByText('Ưu đãi của sân')).toBeTruthy();
   });
 });
