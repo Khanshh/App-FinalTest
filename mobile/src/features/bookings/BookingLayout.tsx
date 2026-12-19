@@ -150,7 +150,7 @@ export function CheckoutDetails({ onQr }: { onQr: () => void }) {
         <View style={styles.grow}>
           <BookingText strong size={13}>Mã QR thanh toán</BookingText>
           <BookingText tone="muted" size={10} style={styles.subtitle}>
-            Hiệu lực 10 phút sau khi giữ chỗ
+            Tự động xác nhận khi nhận tiền trong 10 phút giữ chỗ
           </BookingText>
         </View>
         <Icon source="chevron-right" size={16} color={colors.faint} />
@@ -200,7 +200,7 @@ export function PaymentAmount({ amount, remaining }: { amount: string; remaining
       <View style={[styles.countdown, { backgroundColor: colors.accentSoft }]}>
         <Icon source="timer-outline" size={13} color={colors.accent} />
         <BookingText tone="accent" strong size={11} style={styles.growIfNeeded}>
-          {remaining > 0 ? `Mã hết hạn sau ${minutes}:${seconds}` : 'Đang kiểm tra trạng thái giữ chỗ…'}
+          {remaining > 0 ? `Giữ chỗ còn ${minutes}:${seconds}` : 'Đang kiểm tra trạng thái giữ chỗ…'}
         </BookingText>
       </View>
     </View>
@@ -280,7 +280,9 @@ export function PaymentDetails({ payment, disabled, onCopy }: {
       <Divider />
       <View style={styles.securityNote}>
         <Icon source="shield-check-outline" size={14} color={colors.accent} />
-        <BookingText tone="muted" size={11} style={styles.grow}>Giao dịch được xác thực tự động.</BookingText>
+        <BookingText tone="muted" size={11} style={styles.grow}>
+          SHUTTLE tự động xác nhận khi nhận đủ tiền. Giữ nguyên nội dung chuyển khoản và kiểm tra tên người nhận.
+        </BookingText>
       </View>
     </View>
   );
