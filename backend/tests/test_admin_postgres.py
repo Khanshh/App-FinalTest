@@ -69,7 +69,7 @@ def test_role_revocation_applies_to_existing_session(admin_account):
     client, sessions, user_id, credentials = admin_account
     headers = bearer(login(client, credentials))
     assert client.get(ADMIN_ME, headers=headers).status_code == 200
-    assert client.get("/api/v1/owner/payment-qrs", headers=headers).status_code == 403
+    assert client.get("/api/v1/owner/promotions", headers=headers).status_code == 403
     with sessions.begin() as db:
         db.execute(
             delete(UserRole).where(UserRole.user_id == user_id, UserRole.role_code == "ADMIN")

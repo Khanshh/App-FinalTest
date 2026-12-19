@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
@@ -20,7 +21,9 @@ from app.admin_directory.service import (
     list_users,
 )
 from app.api.admin_auth import AdminIdentity, require_admin
+from app.booking.revenue import RevenuePage, platform_revenue
 from app.core.database import get_db
+from app.identity.sessions import utc_now
 from app.ownerapplication.schemas import (
     ApplicationDetailResponse,
     ApplicationDocumentDto,
@@ -122,3 +125,19 @@ def admin_list_users(
 @router.get("/users/{user_id}", response_model=AdminUserDetailResponse)
 def admin_get_user(user_id: UUID, db: Annotated[Session, Depends(get_db)]):
     return get_user_detail(db, user_id)
+
+
+@router.get("/revenue", response_model=RevenuePage)
+def admin_revenue(
+    response: Response,
+    db: Annotated[Session, Depends(get_db)],
+    venue_id: Annotated[UUID | None, Query(alias="venueId")] = None,
+    start: Annotated[date | None, Query(alias="fromDate")] = None,
+    end: Annotated[date | None, Query(alias="toDate")] = None,
+    page: Annotated[int, Query(ge=0)] = 0,
+    size: Annotated[int, Query(ge=1, le=100)] = 20,
+):
+    response.headers["Cache-Control"] = "no-store"
+    return platform_revenue(
+        db, now=utc_now(), venue_id=venue_id, start=start, end=end, page=page, size=size
+    )
