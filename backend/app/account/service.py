@@ -3,7 +3,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.account.models import OwnerPaymentQr, OwnerPromotion, SupportTicket, UserProfile
+from app.account.models import OwnerPromotion, SupportTicket, UserProfile
 from app.account.schemas import (
     AccountOverviewDto,
     AccountStatsDto,
@@ -12,8 +12,6 @@ from app.account.schemas import (
     OwnerPromotionDto,
     OwnerPromotionListDto,
     OwnerPromotionUpdateRequest,
-    OwnerQrDto,
-    OwnerQrUpsertRequest,
     ProfileDto,
     ProfileUpdateRequest,
     SupportTicketCreateRequest,
@@ -65,18 +63,6 @@ def _to_profile_dto(user: User, profile: UserProfile | None, roles: list[str]) -
     )
 
 
-def _to_qr_dto(qr: OwnerPaymentQr) -> OwnerQrDto:
-    return OwnerQrDto(
-        id=qr.id,
-        bankName=qr.bank_name,
-        accountNumber=qr.account_number,
-        accountHolder=qr.account_holder,
-        qrImageUrl=qr.qr_image_url,
-        isDefault=qr.is_default,
-        updatedAt=qr.updated_at,
-    )
-
-
 def _to_promotion_dto(promo: OwnerPromotion) -> OwnerPromotionDto:
     return OwnerPromotionDto(
         id=promo.id,
@@ -118,15 +104,8 @@ def get_profile(db: Session, user: User) -> ProfileDto:
 
 def get_account_overview(db: Session, user: User) -> AccountOverviewDto:
     profile = get_profile(db, user)
-    has_default_qr = False
     active_promotions = 0
     if profile.isOwner:
-        qrs = db.scalars(
-            select(OwnerPaymentQr).where(
-                OwnerPaymentQr.owner_id == user.id, OwnerPaymentQr.is_default.is_(True)
-            )
-        ).all()
-        has_default_qr = len(qrs) > 0
         promos = db.scalars(
             select(OwnerPromotion).where(
                 OwnerPromotion.owner_id == user.id, OwnerPromotion.status == "ACTIVE"
@@ -147,7 +126,6 @@ def get_account_overview(db: Session, user: User) -> AccountOverviewDto:
     return AccountOverviewDto(
         profile=profile,
         stats=stats,
-        hasDefaultQr=has_default_qr,
         activePromotionsCount=active_promotions,
     )
 
@@ -185,71 +163,6 @@ def update_profile(db: Session, user: User, body: ProfileUpdateRequest) -> Profi
         db.flush()
         roles = get_user_roles(db, user.id)
         dto = _to_profile_dto(db_user, profile, roles)
-        db.commit()
-        return dto
-    except Exception:
-        db.rollback()
-        raise
-
-
-def list_owner_qrs(db: Session, user: User) -> list[OwnerQrDto]:
-    require_owner(db, user)
-    rows = db.scalars(
-        select(OwnerPaymentQr)
-        .where(OwnerPaymentQr.owner_id == user.id)
-        .order_by(OwnerPaymentQr.is_default.desc(), OwnerPaymentQr.updated_at.desc())
-    ).all()
-    return [_to_qr_dto(row) for row in rows]
-
-
-def upsert_owner_qr(db: Session, user: User, body: OwnerQrUpsertRequest) -> OwnerQrDto:
-    try:
-        require_owner(db, user)
-        owner_id = user.id
-        # Serialize changes to the default QR for this owner, including new records.
-        db.execute(select(User.id).where(User.id == owner_id).with_for_update())
-        now = utc_now()
-        qr = None
-        if body.id is not None:
-            qr = db.scalar(
-                select(OwnerPaymentQr).where(
-                    OwnerPaymentQr.id == body.id, OwnerPaymentQr.owner_id == owner_id
-                )
-            )
-            if qr is None:
-                raise ResourceNotFoundError
-
-        # Mỗi chủ sân chỉ giữ một mã QR mặc định tại một thời điểm
-        if body.isDefault:
-            existing_defaults = db.scalars(
-                select(OwnerPaymentQr).where(
-                    OwnerPaymentQr.owner_id == owner_id, OwnerPaymentQr.is_default.is_(True)
-                )
-            ).all()
-            for item in existing_defaults:
-                item.is_default = False
-
-        if qr is not None:
-            qr.bank_name = body.bankName
-            qr.account_number = body.accountNumber
-            qr.account_holder = body.accountHolder
-            qr.qr_image_url = body.qrImageUrl
-            qr.is_default = body.isDefault
-            qr.updated_at = now
-        else:
-            qr = OwnerPaymentQr(
-                owner_id=owner_id,
-                bank_name=body.bankName,
-                account_number=body.accountNumber,
-                account_holder=body.accountHolder,
-                qr_image_url=body.qrImageUrl,
-                is_default=body.isDefault,
-                created_at=now,
-                updated_at=now,
-            )
-            db.add(qr)
-        db.flush()
-        dto = _to_qr_dto(qr)
         db.commit()
         return dto
     except Exception:

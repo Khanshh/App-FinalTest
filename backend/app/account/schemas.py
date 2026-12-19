@@ -39,7 +39,6 @@ class AccountStatsDto(BaseModel):
 class AccountOverviewDto(BaseModel):
     profile: ProfileDto
     stats: AccountStatsDto
-    hasDefaultQr: bool
     activePromotionsCount: int
 
 
@@ -71,38 +70,6 @@ class ProfileUpdateRequest(StrictDto):
         if not digits.isdigit() or not (9 <= len(digits) <= 15):
             raise ValueError("Số điện thoại phải gồm 9 đến 15 chữ số.")
         return cleaned
-
-
-class OwnerQrDto(BaseModel):
-    id: UUID
-    bankName: str
-    accountNumber: str
-    accountHolder: str
-    qrImageUrl: str | None
-    isDefault: bool
-    updatedAt: datetime
-
-
-class OwnerQrUpsertRequest(StrictDto):
-    id: UUID | None = None
-    bankName: str = Field(min_length=1, max_length=100)
-    accountNumber: str = Field(min_length=4, max_length=50)
-    accountHolder: str = Field(min_length=2, max_length=120)
-    qrImageUrl: str | None = Field(default=None, max_length=200000)
-    isDefault: bool = True
-
-    @field_validator("bankName", "accountNumber", "accountHolder")
-    @classmethod
-    def trim_required(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not cleaned:
-            raise ValueError("Trường này không được để trống.")
-        return cleaned
-
-    @field_validator("accountHolder")
-    @classmethod
-    def uppercase_holder(cls, value: str) -> str:
-        return value.strip().upper()
 
 
 class PromotionDetails(BaseModel):
