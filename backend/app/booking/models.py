@@ -111,7 +111,11 @@ class PaymentAttempt(Base):
     booking_id: Mapped[UUID] = mapped_column(ForeignKey("bookings.id"))
     reference: Mapped[str] = mapped_column(String(24), unique=True)
     account_number: Mapped[str] = mapped_column(String(32))
-    recipient_name: Mapped[str] = mapped_column(String(100))
+    bank_code: Mapped[str] = mapped_column(String(12))
+    recipient_name: Mapped[str] = mapped_column(String(120))
+    # A null owner identifies platform payments, including historical MB transfers.
+    recipient_owner_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    reported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     amount_vnd: Mapped[int] = mapped_column(BigInteger)
     status: Mapped[str] = mapped_column(String(12))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
