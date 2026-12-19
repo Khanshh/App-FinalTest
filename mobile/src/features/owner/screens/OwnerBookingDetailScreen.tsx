@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Icon, Snackbar, Text, useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useOwner } from '../OwnerProvider';
-import type { OwnerBookingDetail } from '../types';
+import { useSession } from '@/features/auth/SessionProvider';
 
 function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -46,32 +47,16 @@ export function OwnerBookingDetailScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { getBookingDetail } = useOwner();
 
-  const [detail, setDetail] = useState<OwnerBookingDetail | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { session } = useSession();
   const [notice, setNotice] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      if (!id) {
-        setLoading(false);
-        return;
-      }
-      setLoading(true);
-      try {
-        const result = await getBookingDetail(id);
-        if (active) setDetail(result);
-      } catch {
-        if (active) setDetail(null);
-      } finally {
-        if (active) setLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [getBookingDetail, id]);
-
+  const key = ['owner-booking', session?.userId, id];
+  const { data: detail, isLoading: loading } = useQuery({
+    queryKey: key,
+    enabled: Boolean(session && id),
+    queryFn: () => getBookingDetail(id!),
+    refetchInterval: query => query.state.data?.status === 'PENDING' ? 5_000 : false,
+    retry: false,
+  });
   async function handleCall() {
     if (!detail?.customerPhone) return;
     const telUrl = `tel:${detail.customerPhone.replace(/\s+/g, '')}`;
@@ -96,10 +81,10 @@ export function OwnerBookingDetailScreen() {
     detail?.status === 'CONFIRMED'
       ? 'Đã xác nhận'
       : detail?.status === 'PENDING'
-        ? 'Chờ thanh toán'
+        ? 'Chờ xác nhận'
         : detail?.status === 'CANCELLED'
           ? 'Đã hủy'
-          : 'Hoàn thành';
+          : detail ? 'Hoàn thành' : '';
 
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.surface }]}>

@@ -53,6 +53,7 @@ export function OwnerVenueScheduleScreen() {
   const { data: schedule, isFetching: loading, isError, refetch } = useQuery({
     queryKey: ['owner-venue-schedule', session?.userId, activeVenueId, selectedDate, selectedCourtId],
     enabled: Boolean(activeVenueId),
+    refetchInterval: 15_000,
     queryFn: () => getVenueSchedule(activeVenueId!, selectedDate, selectedCourtId),
   });
 
