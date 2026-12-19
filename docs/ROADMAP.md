@@ -4,11 +4,11 @@
 
 **Identity đang triển khai:** đăng ký Gmail/mật khẩu với OTP email, đăng nhập bằng mật khẩu và quên mật khẩu bằng OTP. Luồng OTP đăng nhập cũ đã bị thay thế; tài khoản cũ đặt mật khẩu qua khôi phục. Migration `0005_password_auth` bảo toàn user cũ. Kiểm thử PostgreSQL riêng và Android thật vẫn là cổng nghiệm thu.
 
-## Hiện trạng workspace
+## Hiện trạng workspace v4
 
-- `v3` có Identity, danh mục sân, lịch trống, báo giá/giữ chỗ, backend checkout SePay, lịch cá nhân, đánh giá, chat, inbox qua Bearer và luồng chủ sân local. Các phần này có mức độ tích hợp khác nhau; chưa coi là hoàn tất nghiệp vụ.
-- Alembic head là `0013_merge_owner_bookings`. Admin Web nằm ở nhánh riêng; chưa có luồng duyệt hồ sơ xuyên mobile–Admin trên `v3`. Chính sách hủy/hoàn tiền, đối soát giao dịch ngoại lệ và chuẩn bị thanh toán thật vẫn cần chốt.
-- Database test và local tách biệt. Chi tiết schema hiện hành và dự kiến: [DATABASE.md](DATABASE.md).
+- Android và FastAPI hỗ trợ QR động cho tài khoản MB của SHUTTLE. Xác nhận tự động qua webhook SePay, không nhận QR cá nhân. Admin Web có trang Doanh thu. Xem [API_SPEC.md](API_SPEC.md).
+- Alembic head là `0015_owner_checkout`. Trước khi chuyển phiên bản cần kiểm tra đơn cũ theo [hướng dẫn backend](../backend/README.md). Không tự đổi người nhận trên giao dịch cũ.
+- Nghiệm thu với SePay Test Mode và Android, chính sách hủy/hoàn tiền, khoản chuyển trễ và chi trả cho chủ sân vẫn cần theo dõi riêng. Database test và local tách biệt.
 
 ## Thứ tự đề xuất
 

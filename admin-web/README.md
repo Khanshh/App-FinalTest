@@ -1,6 +1,6 @@
 # SHUTTLE Admin Web
 
-Ứng dụng React, TypeScript và Vite cho giao diện quản trị SHUTTLE. Bản base có đăng nhập, kiểm tra quyền phía FastAPI, bố cục quản trị và trang tổng quan tài khoản. Các nghiệp vụ quản trị chưa nằm trong phạm vi này.
+Ứng dụng React, TypeScript và Vite cho giao diện quản trị SHUTTLE. Admin xét duyệt hồ sơ, tra cứu người dùng, chủ sân và xem **Doanh thu** tại `/admin/revenue`. Tổng tiền thu hộ và số đơn phản ánh bộ lọc cơ sở và ngày nhận tiền theo giờ Việt Nam. Các thẻ hôm nay và tháng này chỉ áp dụng bộ lọc cơ sở. Báo cáo không tính hoa hồng, lợi nhuận hay chi trả cho chủ sân.
 
 ## Yêu cầu
 
@@ -32,6 +32,8 @@ notepad .env.local
 ```
 
 Đặt `API_PROXY_TARGET=http://localhost:<port>` rồi khởi động lại Vite. Biến này chỉ dùng phía Vite dev server. `.env.local` được Git bỏ qua.
+
+Để dùng chung backend Cloudflare với mobile, đặt `API_PROXY_TARGET=https://<tên-miền-tunnel>` trong `.env.local`, bỏ đuôi `/api/v1` vì client tự thêm. Khởi động lại Vite sau khi đổi tên miền.
 
 ## Tạo tài khoản Admin dev
 
