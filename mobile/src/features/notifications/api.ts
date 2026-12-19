@@ -39,5 +39,6 @@ export const notificationsApi = {
 export const unreadQuery = (userId: string | undefined, token: string | undefined) => queryOptions({
   queryKey: [...inboxKey(userId), 'unread-count'],
   enabled: !!userId && !!token,
+  refetchInterval: 15_000,
   queryFn: ({ signal }) => notificationsApi.unreadCount(token!, signal),
 });

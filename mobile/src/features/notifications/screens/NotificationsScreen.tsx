@@ -45,6 +45,7 @@ export function NotificationsScreen() {
     queryKey: [...key, 'list'],
     enabled: !!session,
     initialPageParam: 0,
+    refetchInterval: 15_000,
     queryFn: ({ pageParam, signal }) => notificationsApi.list(session!.accessToken, pageParam, 20, signal),
     getNextPageParam: last => (last.page + 1) * last.size < last.totalElements ? last.page + 1 : undefined,
   });
@@ -128,12 +129,20 @@ export function NotificationsScreen() {
             renderSectionHeader={({ section }) => <Text style={styles.group}>{section.title}</Text>}
             renderItem={({ item }) => {
               const unread = item.readAt === null;
+              const opensBooking = item.targetId && ['owner_booking', 'checkout'].includes(item.targetKind ?? '');
               const time = timeLabel(item.createdAt, today);
               return (
                 <View style={[styles.row, { padding: gap }, unread && styles.unreadRow]}>
-                <Pressable accessibilityRole="button" disabled={!unread || mark.isPending || remove.isPending}
+                <Pressable accessibilityRole="button" disabled={(!unread && !opensBooking) || mark.isPending || remove.isPending}
                   accessibilityLabel={`${item.title}, ${unread ? 'chưa đọc' : 'đã đọc'}, ${item.body}, ${time}`}
-                  onPress={() => mark.mutate(item.id)} style={styles.notification}>
+                  onPress={() => {
+                    if (unread) mark.mutate(item.id);
+                    if (item.targetId && item.targetKind === 'owner_booking') {
+                      router.push({ pathname: '/owner/bookings/[id]', params: { id: item.targetId } });
+                    } else if (item.targetId && item.targetKind === 'checkout') {
+                      router.push({ pathname: '/booking/[bookingId]', params: { bookingId: item.targetId } });
+                    }
+                  }} style={styles.notification}>
                   <View style={[styles.tile, unread && styles.unreadTile]}>
                     <Icon source={icons[item.type] ?? 'bell-outline'} size={17}
                       color={unread ? colors.accent : colors.muted} />
