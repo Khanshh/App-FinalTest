@@ -94,6 +94,7 @@ class HoldRequest(QuoteRequest):
 
 
 class VenueSummary(BaseModel):
+    contactPhone: str | None = None
     id: UUID
     name: str
     address: str | None
@@ -114,6 +115,7 @@ class BookingQuote(QuoteRequest):
 
 
 class PaymentInfo(BaseModel):
+    confirmationMode: Literal["SEPAY"]
     reference: str
     amountVnd: Vnd
     bankName: str
@@ -145,7 +147,7 @@ class SepayTransfer(BaseModel):
     content: Annotated[str, Field(max_length=4096)]
     transferType: Literal["in", "out"]
     transferAmount: PositiveBigInt
-    referenceCode: Annotated[str, Field(max_length=128)] = ""
+    referenceCode: Annotated[str, Field(max_length=128)] | None = None
 
 
 CourtCategory = Literal["SINGLE", "DOUBLE", "STANDARD", "VIP"]

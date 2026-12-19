@@ -38,7 +38,9 @@ def _quote(
     return BookingQuote(
         courtId=court.id,
         court=CourtSummary(id=court.id, name=court.name, description=court.description),
-        venue=VenueSummary(id=venue.id, name=venue.name, address=venue.address),
+        venue=VenueSummary(
+            id=venue.id, name=venue.name, address=venue.address, contactPhone=venue.contact_phone
+        ),
         startsAt=starts.astimezone(UTC),
         endsAt=ends.astimezone(UTC),
         durationMinutes=(ends - starts) // timedelta(minutes=1),
@@ -142,11 +144,18 @@ def get_checkout(db: Session, booking_id: UUID, user_id: UUID) -> BookingCheckou
     if status == "HELD":
         if now >= booking.hold_expires_at:
             status = "EXPIRED"
+        elif attempt.recipient_owner_id is not None:
+            # Never replace a prior recipient or display a QR that SePay cannot verify.
+            raise ApiProblem(
+                409,
+                "LEGACY_CHECKOUT",
+                "Đơn chuyển khoản cũ cần được đối soát. Không chuyển tiền lại.",
+            )
         else:
             params = urlencode(
                 {
                     "acc": attempt.account_number,
-                    "bank": "MB",
+                    "bank": attempt.bank_code,
                     "amount": attempt.amount_vnd,
                     "des": attempt.reference,
                 }
@@ -155,6 +164,7 @@ def get_checkout(db: Session, booking_id: UUID, user_id: UUID) -> BookingCheckou
                 reference=attempt.reference,
                 amountVnd=str(attempt.amount_vnd),
                 bankName="MB Bank",
+                confirmationMode="SEPAY",
                 recipientName=attempt.recipient_name,
                 accountNumber=attempt.account_number,
                 qrImageUrl=f"https://vietqr.app/img?{params}",
@@ -199,14 +209,6 @@ def hold(
         db.commit()
         return get_checkout(db, booking_id, user_id), False
 
-    recipient = settings.payment_mb_recipient_name.strip()
-    if (
-        not settings.payment_mb_account_number
-        or not recipient
-        or not settings.sepay_webhook_secret.get_secret_value()
-    ):
-        raise ApiProblem(503, "PAYMENT_UNAVAILABLE", "Thanh toán QR chưa được cấu hình.")
-
     court, venue = _get_court(db, body.courtId, lock=True)
     now = datetime.now(UTC)
     quote = _calculate_quote(body, court, venue, now)
@@ -218,6 +220,13 @@ def hold(
             context={"quote": quote.model_dump(mode="json")},
         )
     _check_availability(db, body, now)
+    recipient = settings.payment_mb_recipient_name.strip()
+    if (
+        not settings.payment_mb_account_number
+        or not recipient
+        or not settings.sepay_webhook_secret.get_secret_value().strip()
+    ):
+        raise ApiProblem(503, "PAYMENT_UNAVAILABLE", "Thanh toán QR chưa được cấu hình.")
     _release_overlapping_expired(db, body, now)
 
     booking_id = uuid4()
@@ -253,6 +262,7 @@ def hold(
                 id=payment_id,
                 booking_id=booking_id,
                 reference=f"{settings.payment_reference_prefix}{payment_id.hex[:16].upper()}",
+                bank_code="MB",
                 account_number=settings.payment_mb_account_number,
                 recipient_name=recipient,
                 amount_vnd=booking.total_vnd,

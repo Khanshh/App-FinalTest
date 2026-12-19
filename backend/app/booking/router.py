@@ -121,6 +121,7 @@ def create_hold(
                 409, "BOOKING_SLOT_UNAVAILABLE", "Khung giờ này đã có người giữ hoặc đặt."
             ) from None
         raise
+    response.headers["Cache-Control"] = "no-store"
     response.status_code = 201 if created else 200
     if created:
         response.headers["Location"] = f"/api/v1/bookings/{result.id}"
@@ -128,7 +129,10 @@ def create_hold(
 
 
 @router.get("/bookings/{booking_id}", response_model=BookingCheckout)
-def read_checkout(booking_id: UUID, user: CurrentUser, db: Database) -> BookingCheckout:
+def read_checkout(
+    booking_id: UUID, user: CurrentUser, db: Database, response: Response
+) -> BookingCheckout:
+    response.headers["Cache-Control"] = "no-store"
     return checkout.get_checkout(db, booking_id, user.id)
 
 

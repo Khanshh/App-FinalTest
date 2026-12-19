@@ -11,7 +11,8 @@ from app.booking.checkout import VIETNAM_TIME, expire_hold
 from app.booking.models import Booking, BookingSlot, PaymentAttempt, PaymentEvent
 from app.booking.schemas import SepayTransfer
 from app.core.problems import ApiProblem
-from app.venue.models import Court
+from app.notifications.service import create_notification
+from app.venue.models import Court, Venue
 
 REFERENCE = re.compile(r"(?<![A-Z0-9])[A-Z]{2,5}[0-9A-F]{16}(?![A-Z0-9])", re.ASCII)
 
@@ -19,7 +20,7 @@ REFERENCE = re.compile(r"(?<![A-Z0-9])[A-Z]{2,5}[0-9A-F]{16}(?![A-Z0-9])", re.AS
 def parse_transfer(
     raw: bytes, timestamp: str, signature: str, secret: str, now: datetime
 ) -> tuple[SepayTransfer, datetime]:
-    if not secret:
+    if not secret.strip():
         raise ApiProblem(503, "PAYMENT_UNAVAILABLE", "Webhook SePay chưa được cấu hình.")
     if not re.fullmatch(r"[0-9]{1,12}", timestamp) or not re.fullmatch(
         r"sha256=[a-f0-9]{64}", signature
@@ -73,6 +74,9 @@ def reconcile(
     result = "UNMATCHED"
     if row is not None:
         attempt, booking, slot = row
+        if attempt.recipient_owner_id is not None:
+            # The platform webhook cannot attest to a transfer to an owner's account.
+            return
         if transfer.accountNumber != attempt.account_number:
             result = "ACCOUNT_MISMATCH"
         elif transfer.transferAmount != attempt.amount_vnd:
@@ -80,8 +84,10 @@ def reconcile(
         elif booking.status == "CONFIRMED":
             result = "ALREADY_PAID"
         elif (
-            booking.status != "HELD"
-            or now >= booking.hold_expires_at
+            attempt.status != "PENDING"
+            or slot.released_at is not None
+            or booking.status != "HELD"
+            or now >= min(booking.hold_expires_at, attempt.expires_at)
             or not booking.created_at.replace(microsecond=0) <= occurred < attempt.expires_at
             or occurred > now + timedelta(seconds=60)
         ):
@@ -95,7 +101,7 @@ def reconcile(
             sepay_id=transfer.id,
             payment_attempt_id=row[0].id if row is not None else None,
             payment_reference=reference,
-            bank_reference=transfer.referenceCode,
+            bank_reference=transfer.referenceCode or "",
             amount_vnd=transfer.transferAmount,
             transferred_at=occurred,
             received_at=now,
@@ -110,6 +116,29 @@ def reconcile(
             attempt.paid_at = occurred
             booking.status = "CONFIRMED"
             booking.confirmed_at = now
+            owner_id = db.scalar(
+                select(Venue.owner_id).join(Court).where(Court.id == booking.court_id)
+            )
+            create_notification(
+                db,
+                booking.customer_id,
+                notification_type="payment",
+                title="Đã xác nhận thanh toán",
+                body=f"Bạn đã đặt sân thành công cho đơn {booking.booking_code}.",
+                target_kind="checkout",
+                target_id=booking.id,
+                source_event_key=f"checkout-paid:{booking.id}",
+            )
+            create_notification(
+                db,
+                owner_id,
+                notification_type="payment",
+                title="Có lượt đặt sân mới",
+                body=f"Đơn {booking.booking_code} đã thanh toán qua SHUTTLE.",
+                target_kind="owner_booking",
+                target_id=booking.id,
+                source_event_key=f"owner-booking-paid:{booking.id}",
+            )
         elif booking.status == "HELD" and now >= booking.hold_expires_at:
             expire_hold(booking, slot, attempt, now)
     db.commit()
