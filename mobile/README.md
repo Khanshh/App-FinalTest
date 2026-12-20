@@ -2,6 +2,10 @@
 
 Ứng dụng Android trên `v4` đã kết nối backend cho Identity, danh mục sân, khung giờ, giữ chỗ, checkout QR, lịch đặt, đánh giá, tin nhắn, thông báo và các màn chủ sân. Lịch cá nhân có thể mở lại mã QR của đơn đang được giữ chỗ. Tìm sân và các màn tài khoản dùng API ở cả bản phát triển. Dữ liệu giả chỉ nằm trong kiểm thử. Thanh toán dùng QR riêng cho từng đơn, cùng tài khoản MB của nền tảng. Khách giữ nguyên số tiền và nội dung chuyển khoản. Màn QR tự kiểm tra trạng thái mỗi 3 giây khi đang mở và khi quay lại từ ứng dụng ngân hàng. Kết quả thành công do backend xác nhận qua SePay. Nếu đơn hết hạn sau khi chuyển, giữ mã giao dịch và liên hệ hỗ trợ SHUTTLE. Chủ sân nhận thông báo khi đơn đã thanh toán và xem lịch tại cơ sở của mình.
 
+## Thông báo Android khi đã thoát app
+
+Làm theo [hướng dẫn Firebase](../docs/PUSH.md) để tạo bản Android có push và gửi thử mà không cần chuyển khoản. Expo Go và bản thiếu cấu hình Firebase vẫn dùng được hộp thư trong app.
+
 ## Cài đặt
 
 Dùng Node **22.22.1** (xem `.nvmrc`), npm và Android Studio. Dependencies được khóa trong `package-lock.json`; không nâng riêng React/React Native khỏi bộ Expo SDK 58.

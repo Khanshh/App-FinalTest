@@ -7,7 +7,8 @@
 ## Hiện trạng workspace v4
 
 - Android và FastAPI hỗ trợ QR động cho tài khoản MB của SHUTTLE. Xác nhận tự động qua webhook SePay, không nhận QR cá nhân. Admin Web có trang Doanh thu. Xem [API_SPEC.md](API_SPEC.md).
-- Alembic head là `0015_owner_checkout`. Trước khi chuyển phiên bản cần kiểm tra đơn cũ theo [hướng dẫn backend](../backend/README.md). Không tự đổi người nhận trên giao dịch cũ.
+- Push Android dùng Firebase Cloud Messaging cho các sự kiện đã tạo trong hộp thư. Cần kiểm thử nhận tin trên thiết bị với Firebase của nhóm theo [hướng dẫn push](PUSH.md).
+- Alembic head là `0016_notification_push`. Trước khi chuyển phiên bản cần kiểm tra đơn cũ theo [hướng dẫn backend](../backend/README.md). Không tự đổi người nhận trên giao dịch cũ.
 - Nghiệm thu với SePay Test Mode và Android, chính sách hủy/hoàn tiền, khoản chuyển trễ và chi trả cho chủ sân vẫn cần theo dõi riêng. Database test và local tách biệt.
 
 ## Thứ tự đề xuất

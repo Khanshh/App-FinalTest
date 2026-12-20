@@ -2,6 +2,10 @@
 
 Nhánh `v4` thu tiền đặt sân qua tài khoản MB của nền tảng. Hồ sơ chủ sân do Admin xét duyệt. Tài khoản cũ chưa có mật khẩu dùng luồng quên mật khẩu để đặt mật khẩu lần đầu.
 
+## Thông báo Android
+
+Xem [Cấu hình và gửi push thử trên máy local](../docs/PUSH.md). Worker FCM chạy cùng API khi có `FCM_CREDENTIALS_FILE` hợp lệ. Để trống bằng cách bỏ biến này nếu chỉ cần hộp thư.
+
 ## Yêu cầu
 
 - Python 3.12 (đã kiểm tra trên Linux với 3.12.13); [uv](https://docs.astral.sh/uv/getting-started/installation/).
@@ -43,12 +47,30 @@ Lưu ý: parser Compose và Python dotenv không hoàn toàn giống nhau. Trán
 
 Các biến shell cùng tên ưu tiên hơn `.env` trong cả Compose và Pydantic: xóa override cũ nếu muốn dùng cấu hình file. `DATABASE_URL`, `backend/.env` và `infra/.env` cũ không còn là nguồn cấu hình; giữ lại nếu có thông tin cần bảo toàn, nhưng không tiếp tục sửa/dùng chúng. Vì Compose file ở `infra/`, **luôn** chạy lệnh Compose từ thư mục gốc với `--env-file .env`; không dùng lệnh cũ thiếu tham số vì Compose có thể đọc nhầm `infra/.env` cũ.
 
+### Lưu ảnh trên backend
+
+Mỗi máy chạy FastAPI mặc định lưu file trong `~/.local/share/shuttle/media`. Có thể đặt `MEDIA_STORAGE_DIR` thành đường dẫn tuyệt đối ngoài mã nguồn và cấp quyền đọc/ghi cho tiến trình API. Khi đổi máy, chuyển cả thư mục này và PostgreSQL. Chỉ khôi phục DB sẽ thiếu nội dung ảnh.
+
+| Loại | Upload bằng POST multipart `file` kèm Bearer | Nơi giữ tham chiếu |
+|---|---|---|
+| Avatar | `/api/v1/media?purpose=avatar` | `user_profiles.avatar_url` |
+| Ảnh sân | `/api/v1/media?purpose=court` | `courts.image_urls` |
+| Ảnh hồ sơ chủ sân | `/api/v1/media?purpose=application` | `owner_application_documents.file_url` |
+| Chat, đánh giá | `/api/v1/media` | `message_attachments`, `review_media` |
+
+Ảnh nhận JPEG, PNG hoặc WebP tối đa 5 MiB. Backend kiểm tra nội dung tệp. Bảng `media_assets` ghi người tải, khóa tệp, kích thước, loại và thời gian. Dùng `url` tương đối do API trả về khi lưu avatar, ảnh sân hoặc ảnh hồ sơ. Khóa tệp được phân theo mục đích để tránh công khai nhầm giấy tờ. Ảnh cũ chỉ có đường dẫn thiết bị cần được chọn lại trên máy gốc.
+
+- Avatar chỉ hiển thị cho tài khoản đang đăng nhập. Gửi `avatarUrl: null` để gỡ ảnh khỏi hồ sơ.
+- Khách xem ảnh sân qua `coverUrl` trong kết quả tìm kiếm và `courts[].imageUrls` trong chi tiết cơ sở. Backend kiểm tra sân còn công khai và còn gắn ảnh khi đọc.
+- Admin xem ảnh xác minh qua `GET /api/v1/admin/applications/{applicationId}/documents/{documentId}/image`. Hồ sơ hiện nhận giấy tờ dạng ảnh. PDF và DOC chưa có luồng lưu tệp.
+- Gỡ ảnh khỏi đối tượng chỉ bỏ tham chiếu. File và metadata đã tải lên được giữ lại, kể cả khi người dùng hủy sau bước upload.
+
 ### Thanh toán tập trung qua SePay
 
 Đặt `PAYMENT_MB_ACCOUNT_NUMBER` (giữ số 0 đầu), `PAYMENT_MB_RECIPIENT_NAME`, `SEPAY_WEBHOOK_SECRET` và `PAYMENT_REFERENCE_PREFIX` (mặc định `SHT`, 2–5 chữ hoa) trong môi trường backend. Chỉ dùng tài khoản MB nhận tiền của hệ thống. Không đưa secret vào Expo hoặc Vite.
 
 1. Kiểm tra đúng database bằng `uv run alembic current` và `uv run alembic heads`. Tạm ngừng tạo đơn mới trên bản cũ. Nếu có đơn chuyển cho chủ sân, hoàn tất xác nhận và đối soát bằng phiên bản cũ trước khi chuyển. Không đổi người nhận trên đơn đang giữ chỗ.
-2. Sau khi xác minh môi trường, áp dụng migration bằng `uv run alembic upgrade head` nếu cần. Chạy `uv run python -m app.booking.manual_payment` trong `backend/` để kiểm tra chỉ đọc revision `0015_owner_checkout`, các đơn thủ công còn giữ sân và sự hiện diện của cấu hình. Dừng chuyển phiên bản nếu lệnh báo lỗi. Kiểm tra riêng các khoản chuyển trễ và giao dịch chưa khớp.
+2. Sau khi xác minh môi trường, áp dụng migration bằng `uv run alembic upgrade head` nếu cần. Chạy `uv run python -m app.booking.manual_payment` trong `backend/` để kiểm tra chỉ đọc revision `0016_notification_push`, các đơn thủ công còn giữ sân và sự hiện diện của cấu hình. Dừng chuyển phiên bản nếu lệnh báo lỗi. Kiểm tra riêng các khoản chuyển trễ và giao dịch chưa khớp.
 3. Cấu hình [webhook SePay](https://developer.sepay.vn/vi/sepay-webhooks/tao-webhook) cho tiền vào của đúng tài khoản, POST JSON tới `https://<host>/api/v1/payments/webhooks/sepay`, [xác thực HMAC-SHA256](https://developer.sepay.vn/vi/sepay-webhooks/xac-thuc), bật gửi lại. Nếu dùng bộ lọc mã, phải nhận đủ tiền tố và 16 ký tự hex. Giữ nguyên tiền tố và secret khi có đơn đang chờ. Khi URL tunnel thay đổi, cập nhật cả webhook và hai client.
 4. Triển khai backend, mobile và Admin Web cùng phiên bản. Đối chiếu tên người nhận, số tiền và mã trên QR. Khách chỉ chuyển một lần. Hết 10 phút, không tự xác nhận dù QR đã lưu vẫn có thể quét. Khoản sai hoặc muộn cần được đối soát riêng.
 
@@ -92,7 +114,7 @@ uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8080
 
 Nếu Python 3.12 chưa có, dùng `uv python install 3.12`. Trước `upgrade`, kiểm tra host, port và tên DB trong `.env` trỏ tới database bạn muốn nâng cấp. API health: http://127.0.0.1:8080/api/v1/health/ready; Swagger local: http://127.0.0.1:8080/docs. Windows/WSL có thể có hai Docker daemon/volume khác nhau; cùng tên database không chứng minh cùng dữ liệu. Không tự chuyển dữ liệu hay xóa volume cũ.
 
-Head của `v4` là `0015_owner_checkout`. Nếu DB preview báo revision `0012_merge_booking_previews` hoặc một revision khác không tồn tại trong checkout, dừng trước khi migrate: dùng một DB local riêng để kiểm chứng `v4`, và giữ DB preview để đối chiếu lịch sử nếu cần chuyển dữ liệu. `/health/ready` chỉ xác nhận kết nối, không xác nhận DB đã lên đúng revision.
+Head của `v4` là `0016_notification_push`. Nếu DB preview báo revision `0012_merge_booking_previews` hoặc một revision khác không tồn tại trong checkout, dừng trước khi migrate: dùng một DB local riêng để kiểm chứng `v4`, và giữ DB preview để đối chiếu lịch sử nếu cần chuyển dữ liệu. `/health/ready` chỉ xác nhận kết nối, không xác nhận DB đã lên đúng revision.
 
 ### Chạy giao diện đăng nhập trên Android
 

@@ -98,6 +98,8 @@ Swagger tại `/docs` liệt kê các thao tác dưới tag `notifications`. M�
 
 | Method và path | Phản hồi 200 | Hành vi |
 |---|---|---|
+| `PUT /api/v1/notifications/device` | `{"registered": true}` | Body `{"token": "<FCM Android>"}`. Gắn thiết bị với phiên hiện tại, thay token cũ. Trả `false` khi máy chủ chưa bật FCM. |
+| `DELETE /api/v1/notifications/device` | `204`, không body | Hủy đăng ký và các lượt gửi đang chờ của phiên hiện tại. Có thể gọi lại. |
 | `GET /api/v1/notifications` | `{items, page, size, totalElements}` | `page` bắt đầu từ 0, mặc định 0. `size` từ 1 đến 100, mặc định 20. Mới nhất trước theo `createdAt DESC, id DESC`. Trang vượt phạm vi trả `items: []` và tổng số của riêng người nhận. |
 | `GET /api/v1/notifications/unread-count` | `{"unreadCount": 3}` | Đếm thông báo có `readAt` bằng `null` trong hộp thư. |
 | `PATCH /api/v1/notifications/{notificationId}/read` | Một đối tượng thông báo | Ghi nhận lần đọc đầu tiên. Gọi lại trả cùng `readAt`. UUID không tồn tại và UUID thuộc hộp thư khác đều trả cùng lỗi 404. |
