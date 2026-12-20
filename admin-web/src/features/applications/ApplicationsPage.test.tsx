@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { http } from '../../lib/http';
 import { useSession } from '../auth/SessionProvider';
 import { ApplicationApprovedPage } from './ApplicationApprovedPage';
 import { ApplicationDetailPage } from './ApplicationDetailPage';
@@ -30,9 +31,18 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 it('loads applications from API and navigates through detail, documents, reject, and approve', async () => {
+  const revoke = vi.fn();
+  class PreviewURL extends URL {
+    static createObjectURL = vi.fn(() => 'blob:attachment-preview');
+    static revokeObjectURL = revoke;
+  }
+  vi.stubGlobal('URL', PreviewURL);
+  const getImage = vi.spyOn(http, 'get').mockResolvedValue({ data: new Blob(['image'], { type: 'image/png' }) });
   vi.mocked(api.listApplications).mockResolvedValue({
     pending: [
       {
@@ -91,7 +101,7 @@ it('loads applications from API and navigates through detail, documents, reject,
         docType: 'CCCD_FRONT',
         title: 'CCCD · Mặt trước',
         fileMeta: 'JPG · 1.2 MB',
-        fileUrl: null,
+        fileUrl: '/api/v1/media/attachment-id',
         viewedByAdmin: true,
       },
       {
@@ -148,8 +158,12 @@ it('loads applications from API and navigates through detail, documents, reject,
 
   fireEvent.click(screen.getByRole('button', { name: 'Xem 2 tệp đã gửi' }));
   await waitFor(() => expect(screen.getByText('Chưa xem')).toBeTruthy());
+  expect((await screen.findByAltText('CCCD · Mặt trước')).getAttribute('src')).toBe('blob:attachment-preview');
+  expect(getImage).toHaveBeenCalledWith('/admin/applications/app-1/documents/doc-1/image',
+    expect.objectContaining({ headers: { Authorization: 'Bearer tok-1' }, responseType: 'blob' }));
 
   fireEvent.click(screen.getByRole('button', { name: /Giấy phép kinh doanh PDF/ }));
+  expect(revoke).toHaveBeenCalledWith('blob:attachment-preview');
   await waitFor(() => expect(api.markDocumentViewed).toHaveBeenCalledWith('tok-1', 'app-1', 'doc-2'));
 
   fireEvent.click(screen.getByRole('button', { name: 'Chấp thuận' }));

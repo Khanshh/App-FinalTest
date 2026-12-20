@@ -1,9 +1,11 @@
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy import create_engine, delete, update
 from sqlalchemy.orm import sessionmaker
 
@@ -107,7 +109,23 @@ def test_expired_access_token_can_be_refreshed(admin_account):
     assert client.get(ADMIN_ME, headers=bearer(refreshed.json())).status_code == 200
 
 
-def test_mobile_submission_admin_review_and_owner_access(admin_account):
+def test_mobile_submission_admin_review_and_owner_access(admin_account, tmp_path, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "media_storage_dir", tmp_path)
+    data = BytesIO()
+    Image.new("RGB", (10, 10), "green").save(data, format="PNG")
+    photo = data.getvalue()
+
+    def upload(headers, purpose):
+        result = client.post(
+            f"/api/v1/media?purpose={purpose}",
+            headers=headers,
+            files={"file": ("photo.png", photo, "image/png")},
+        )
+        assert result.status_code == 201
+        return result.json()["url"]
+
     client, sessions, _, credentials = admin_account
     admin = bearer(login(client, credentials))
     applicant = {"email": f"{uuid4().hex}@gmail.com", "password": uuid4().hex}
@@ -123,12 +141,28 @@ def test_mobile_submission_admin_review_and_owner_access(admin_account):
         db.flush()
         db.add(UserRole(user_id=user_id, role_code="CUSTOMER"))
     customer = bearer(login(client, applicant))
+    avatar = upload(customer, "avatar")
+    profile = "/api/v1/account/profile"
+    assert (
+        client.patch(profile, headers=customer, json={"avatarUrl": "file:///a.png"}).status_code
+        == 422
+    )
+    assert client.patch(profile, headers=admin, json={"avatarUrl": avatar}).status_code == 422
+    assert client.patch(profile, headers=customer, json={"avatarUrl": avatar}).status_code == 200
+    assert client.get(profile, headers=customer).json()["avatarUrl"] == avatar
+    assert client.get(avatar, headers=customer).content == photo
+    assert client.get(avatar, headers=admin).status_code == 404
+    assert client.get(avatar).status_code == 401
+    assert (
+        client.patch(profile, headers=customer, json={"avatarUrl": None}).json()["avatarUrl"]
+        is None
+    )
     payload = {
         "applicantName": "Test Owner",
         "venueName": "Test Arena",
         "hourlyPriceVnd": "120000",
         "address": "Test address",
-        "attachments": ["file:///first.jpg", "file:///second.jpg"],
+        "attachments": [upload(customer, "application"), upload(customer, "application")],
     }
     mobile = "/api/v1/owner-applications"
     response = client.post(mobile, headers=customer, json=payload)
@@ -140,6 +174,11 @@ def test_mobile_submission_admin_review_and_owner_access(admin_account):
     assert client.get(detail, headers=customer).status_code == 403
     assert client.get("/api/v1/owner/venues", headers=customer).status_code == 403
     summary = client.get(detail, headers=admin).json()
+    doc = summary["documents"][0]
+    preview = detail + "/documents/" + doc["id"] + "/image"
+    assert client.get(preview, headers=customer).status_code == 403
+    assert client.get(preview, headers=admin).content == photo
+    assert client.get(doc["fileUrl"], headers=admin).status_code == 404
     assert summary["applicantEmail"] == applicant["email"]
     assert summary["facilityName"] == payload["venueName"]
     assert [doc["fileUrl"] for doc in summary["documents"]] == payload["attachments"]
@@ -147,7 +186,7 @@ def test_mobile_submission_admin_review_and_owner_access(admin_account):
         client.post(detail + "/reject", headers=admin, json={"reason": "Missing phone"}).status_code
         == 200
     )
-    changes = {"contactPhone": "0912345678", "attachments": ["file:///updated.jpg"]}
+    changes = {"contactPhone": "0912345678", "attachments": [upload(customer, "application")]}
     updated = client.patch(f"{mobile}/{app_id}", headers=customer, json=changes)
     assert updated.status_code == 200
     assert updated.json()["reviewedAt"] is None
@@ -167,6 +206,27 @@ def test_mobile_submission_admin_review_and_owner_access(admin_account):
     venue = client.get("/api/v1/owner/venues", headers=customer).json()["venues"][0]
     assert venue["id"] == mine["createdVenueId"]
     assert venue["courtCount"] == 1
+    assert client.get(preview, headers=admin).status_code == 404
+    venue_id = venue["id"]
+    path = f"/api/v1/owner/venues/{venue_id}/courts"
+    court = {"name": "Court B", "hourlyPriceVnd": "120000"}
+    for bad in (avatar, changes["attachments"][0], "content://camera", upload(admin, "court")):
+        invalid = client.post(path, headers=customer, json={**court, "imageUrls": [bad]})
+        assert invalid.status_code == 422
+    url = upload(customer, "court")
+    court["imageUrls"] = [url]
+    added = client.post(path, headers=customer, json=court)
+    assert added.status_code == 201
+    public = client.get(f"/api/v1/venues/{venue_id}").json()
+    cover = public["coverUrl"]
+    assert cover and client.get(cover).content == photo
+    assert any(c["imageUrls"] == [cover] for c in public["courts"])
+    assert client.get(cover.rsplit("/", 1)[0] + "/" + avatar.split("/")[-1]).status_code == 404
+    updated = client.patch(
+        path + "/" + added.json()["id"], headers=customer, json={"imageUrls": []}
+    )
+    assert updated.status_code == 200
+    assert client.get(cover).status_code == 404
     assert client.patch(f"{mobile}/{app_id}", headers=customer, json=changes).status_code == 400
     reviews = client.get(detail, headers=admin).json()["reviews"]
     assert sorted(row["decision"] for row in reviews) == ["APPROVED", "REJECTED"]

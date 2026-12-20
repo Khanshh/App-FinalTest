@@ -3,6 +3,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -33,6 +34,7 @@ from app.ownerapplication.schemas import (
     RejectApplicationResponse,
 )
 from app.ownerapplication.service import (
+    application_image,
     approve_application,
     get_application_detail,
     list_applications,
@@ -75,6 +77,13 @@ def admin_mark_application_document_viewed(
     db: Annotated[Session, Depends(get_db)],
 ):
     return mark_document_viewed(db, application_id, document_id)
+
+
+@router.get("/applications/{application_id}/documents/{document_id}/image")
+def admin_document_image(
+    application_id: UUID, document_id: UUID, db: Annotated[Session, Depends(get_db)]
+) -> FileResponse:
+    return application_image(db, application_id, document_id)
 
 
 @router.post("/applications/{application_id}/approve", response_model=ApproveApplicationResponse)

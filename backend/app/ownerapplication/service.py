@@ -1,12 +1,14 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
+from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session, selectinload
 
 from app.identity.models import User, UserRole
 from app.identity.sessions import utc_now
+from app.media.images import image_file, image_id, require_images
 from app.ownerapplication.models import (
     OwnerApplication,
     OwnerApplicationDocument,
@@ -137,6 +139,19 @@ def get_application_detail(db: Session, application_id: UUID) -> ApplicationDeta
             for review, email in review_rows
         ],
     )
+
+
+def application_image(db: Session, application_id: UUID, document_id: UUID) -> FileResponse:
+    row = db.execute(
+        select(OwnerApplication.applicant_user_id, OwnerApplicationDocument.file_url)
+        .join(
+            OwnerApplicationDocument, OwnerApplicationDocument.application_id == OwnerApplication.id
+        )
+        .where(OwnerApplication.id == application_id, OwnerApplicationDocument.id == document_id)
+    ).one_or_none()
+    if row is None or not (asset_id := image_id(row.file_url)):
+        raise OwnerApplicationError(404, "DOCUMENT_NOT_FOUND", "Không tìm thấy ảnh xác minh.")
+    return image_file(db, row.applicant_user_id, asset_id, "application")
 
 
 def mark_document_viewed(
@@ -317,7 +332,7 @@ def _mobile_documents(attachments: list[str]) -> list[OwnerApplicationDocument]:
         OwnerApplicationDocument(
             doc_type="OTHER",
             title=f"Tệp đính kèm {position}",
-            file_meta="URI",
+            file_meta="Ảnh",
             file_url=url,
             mobile_position=position,
         )
@@ -371,6 +386,7 @@ def create_owner_application(
         if existing_pending is not None:
             raise ApplicationStateError("Bạn đã gửi hồ sơ chờ duyệt cho cơ sở này.")
 
+        require_images(db, user.id, body.attachments, "application")
         application = OwnerApplication(
             applicant_user_id=user.id,
             application_code=_generate_application_code(),
@@ -432,6 +448,7 @@ def update_owner_application(
         if "contactPhone" in fields:
             application.applicant_phone = (body.contactPhone or "").strip() or None
         if "attachments" in fields and body.attachments is not None:
+            require_images(db, user.id, body.attachments, "application")
             application.documents = [
                 doc for doc in application.documents if doc.mobile_position is None
             ] + _mobile_documents(body.attachments)
