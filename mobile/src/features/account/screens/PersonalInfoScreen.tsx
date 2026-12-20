@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
-  Avatar,
   Button,
   Card,
   Chip,
@@ -13,24 +12,22 @@ import {
   useTheme,
 } from 'react-native-paper';
 
+import * as ImagePicker from 'expo-image-picker';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
+import { useSession } from '@/features/auth/SessionProvider';
+import { uploadImage } from '@/lib/media';
 import { Screen } from '@/components/Screen';
 import { spacing } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
 import { parseBirthday } from '../birthday';
 import type { Gender } from '../types';
 
-function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
 export function PersonalInfoScreen() {
   const theme = useTheme();
   const { profile, saveProfile, t } = useAccount();
 
-  const { avatarUrl } = profile;
+  const { session } = useSession();
+  const [uploading, setUploading] = useState(false);
   const [fullName, setFullName] = useState(profile.fullName);
   const [phone, setPhone] = useState(profile.phone);
   const [dateOfBirth, setDateOfBirth] = useState(profile.dateOfBirth);
@@ -39,6 +36,27 @@ export function PersonalInfoScreen() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
+
+  async function changePhoto(remove = false) {
+    if (!session || saving || uploading) return;
+    setUploading(true);
+    try {
+      let avatarUrl = null;
+      if (!remove) {
+        const result = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.85,
+        });
+        if (result.canceled) return;
+        avatarUrl = await uploadImage(session.accessToken, result.assets[0].uri, 'avatar');
+      }
+      await saveProfile({ avatarUrl });
+      setToast(t('profile.savedToast'));
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : t('common.error'));
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function handleSave() {
     const cleanedName = fullName.trim();
@@ -59,7 +77,6 @@ export function PersonalInfoScreen() {
       await saveProfile({
         fullName: cleanedName,
         phone: cleanedPhone,
-        avatarUrl,
         dateOfBirth: birthday ?? '',
         area: area.trim(),
         gender,
@@ -79,20 +96,17 @@ export function PersonalInfoScreen() {
         style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
       >
         <Card.Content style={styles.avatarRow}>
-          {avatarUrl ? (
-            <Avatar.Image size={56} source={{ uri: avatarUrl }} />
-          ) : (
-            <Avatar.Text
-              size={56}
-              label={initialsOf(fullName || profile.email)}
-              style={{ backgroundColor: theme.colors.primaryContainer }}
-              color={theme.colors.onPrimaryContainer}
-            />
-          )}
+          <ProfileAvatar name={fullName} url={profile.avatarUrl} token={session?.accessToken} />
           <View style={styles.avatarMeta}>
             <Text variant="titleMedium" style={styles.bold}>
               {t('profile.avatarTitle')}
             </Text>
+            <View style={styles.inlineRow}>
+              <Button compact icon="camera-outline" loading={uploading} disabled={saving || uploading}
+                onPress={() => void changePhoto()}>{t('profile.changePhoto')}</Button>
+              {profile.avatarUrl && <Button compact disabled={saving || uploading}
+                onPress={() => void changePhoto(true)}>{t('profile.removePhoto')}</Button>}
+            </View>
           </View>
         </Card.Content>
       </Card>
@@ -186,7 +200,7 @@ export function PersonalInfoScreen() {
 
       {error ? <HelperText type="error">{error}</HelperText> : null}
 
-      <Button mode="contained" loading={saving} disabled={saving} onPress={handleSave} style={styles.cta}>
+      <Button mode="contained" loading={saving} disabled={saving || uploading} onPress={handleSave} style={styles.cta}>
         {t('profile.saveButton')}
       </Button>
 

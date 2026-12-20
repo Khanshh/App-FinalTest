@@ -7,5 +7,6 @@ export default function HomeRoute() {
   const { session } = useSession();
   const { profile } = useAccount();
   if (!session) return <Redirect href="/" />;
-  return <HomeScreen fullName={profile.userId === session.userId ? profile.fullName.trim() : undefined} />;
+  const current = profile.userId === session.userId ? profile : undefined;
+  return <HomeScreen fullName={current?.fullName.trim()} avatarUrl={current?.avatarUrl} />;
 }

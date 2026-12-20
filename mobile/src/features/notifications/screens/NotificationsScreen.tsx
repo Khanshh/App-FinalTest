@@ -11,6 +11,7 @@ import { ApiError } from '@/lib/http';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { fontFamily, spacing, useDesignColors } from '@/theme/theme';
 import { inboxKey, notificationsApi, unreadQuery, type InboxNotification } from '../api';
+import { bookingTarget } from '../target';
 
 const icons: Record<string, string> = {
   booking: 'calendar-check-outline', payment: 'check-circle-outline', promotion: 'ticket-percent-outline',
@@ -129,19 +130,15 @@ export function NotificationsScreen() {
             renderSectionHeader={({ section }) => <Text style={styles.group}>{section.title}</Text>}
             renderItem={({ item }) => {
               const unread = item.readAt === null;
-              const opensBooking = item.targetId && ['owner_booking', 'checkout'].includes(item.targetKind ?? '');
+              const target = bookingTarget(item);
               const time = timeLabel(item.createdAt, today);
               return (
                 <View style={[styles.row, { padding: gap }, unread && styles.unreadRow]}>
-                <Pressable accessibilityRole="button" disabled={(!unread && !opensBooking) || mark.isPending || remove.isPending}
+                <Pressable accessibilityRole="button" disabled={(!unread && !target) || mark.isPending || remove.isPending}
                   accessibilityLabel={`${item.title}, ${unread ? 'chưa đọc' : 'đã đọc'}, ${item.body}, ${time}`}
                   onPress={() => {
                     if (unread) mark.mutate(item.id);
-                    if (item.targetId && item.targetKind === 'owner_booking') {
-                      router.push({ pathname: '/owner/bookings/[id]', params: { id: item.targetId } });
-                    } else if (item.targetId && item.targetKind === 'checkout') {
-                      router.push({ pathname: '/booking/[bookingId]', params: { bookingId: item.targetId } });
-                    }
+                    if (target) router.push(target);
                   }} style={styles.notification}>
                   <View style={[styles.tile, unread && styles.unreadTile]}>
                     <Icon source={icons[item.type] ?? 'bell-outline'} size={17}

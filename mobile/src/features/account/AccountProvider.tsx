@@ -10,6 +10,7 @@ import {
 import { AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
 
 import { useSession } from '@/features/auth/SessionProvider';
+import { usePushNotifications, type PushStatus } from '@/features/notifications/usePushNotifications';
 import { ApiError } from '@/lib/http';
 import type { ThemeMode } from '@/theme/theme';
 import {
@@ -34,7 +35,7 @@ interface AccountContextValue {
   setThemeMode: (mode: ThemeMode) => Promise<void>;
   toggleNotifications: (enabled: boolean) => Promise<void>;
   locationPermission: PermissionState;
-  notificationPermission: PermissionState;
+  pushStatus: PushStatus;
   requestLocationPermission: () => Promise<PermissionState>;
   refreshPermissions: () => Promise<void>;
   openDeviceSettings: () => Promise<void>;
@@ -74,8 +75,7 @@ function AccountState({ children }: PropsWithChildren) {
     roles: [], isOwner: false,
   });
   const [locationPermission, setLocationPermission] = useState<PermissionState>('undetermined');
-  const [notificationPermission, setNotificationPermission] =
-    useState<PermissionState>('undetermined');
+  const pushStatus = usePushNotifications(session, preferences.notificationsEnabled);
 
   const refreshPermissions = useCallback(async () => {
     if (Platform.OS !== 'android') {
@@ -88,17 +88,6 @@ function AccountState({ children }: PropsWithChildren) {
       setLocationPermission(hasLocation ? 'granted' : 'undetermined');
     } catch {
       // Bỏ qua nếu môi trường test/thiết bị không hỗ trợ API quyền
-    }
-    try {
-      const postNotif = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
-      if (postNotif) {
-        const hasNotif = await PermissionsAndroid.check(postNotif);
-        setNotificationPermission(hasNotif ? 'granted' : 'undetermined');
-      } else {
-        setNotificationPermission('granted');
-      }
-    } catch {
-      // Android cũ không cần xin POST_NOTIFICATIONS runtime
     }
   }, []);
 
@@ -157,17 +146,6 @@ function AccountState({ children }: PropsWithChildren) {
   }, []);
 
   const toggleNotifications = useCallback(async (enabled: boolean) => {
-    if (enabled && Platform.OS === 'android' && PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS) {
-      try {
-        const res = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
-        );
-        const granted = res === PermissionsAndroid.RESULTS.GRANTED;
-        setNotificationPermission(granted ? 'granted' : 'denied');
-      } catch {
-        // Giữ lại lựa chọn của người dùng kể cả khi máy không hiện popup quyền
-      }
-    }
     await updatePreferences({ notificationsEnabled: enabled });
   }, [updatePreferences]);
 
@@ -177,26 +155,21 @@ function AccountState({ children }: PropsWithChildren) {
 
   const saveProfile = useCallback(
     async (patch: Partial<UserProfile>) => {
-      const merged: UserProfile = {
-        ...profile,
-        ...patch,
-        email: profile.email,
-      };
       if (sessionToken) {
         const remote = await updateAccountProfile(sessionToken, {
-          fullName: merged.fullName,
-          phone: merged.phone,
-          avatarUrl: merged.avatarUrl,
-          dateOfBirth: merged.dateOfBirth || null,
-          area: merged.area,
-          gender: merged.gender,
+          fullName: patch.fullName,
+          phone: patch.phone,
+          avatarUrl: patch.avatarUrl,
+          dateOfBirth: patch.dateOfBirth === '' ? null : patch.dateOfBirth,
+          area: patch.area,
+          gender: patch.gender,
         });
         setProfile(remote);
         return;
       }
       throw new ApiError('Vui lòng đăng nhập để cập nhật hồ sơ.', 'http', 401);
     },
-    [profile, sessionToken],
+    [sessionToken],
   );
 
   const refreshProfileAsOwner = useCallback(async () => {
@@ -226,7 +199,7 @@ function AccountState({ children }: PropsWithChildren) {
       setThemeMode,
       toggleNotifications,
       locationPermission,
-      notificationPermission,
+      pushStatus,
       requestLocationPermission,
       refreshPermissions,
       openDeviceSettings,
@@ -243,7 +216,7 @@ function AccountState({ children }: PropsWithChildren) {
       setThemeMode,
       toggleNotifications,
       locationPermission,
-      notificationPermission,
+      pushStatus,
       requestLocationPermission,
       refreshPermissions,
       openDeviceSettings,
