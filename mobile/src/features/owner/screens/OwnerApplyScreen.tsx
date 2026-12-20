@@ -4,10 +4,10 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, Dialog, Icon, Portal, Snackbar, Text, useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useSession } from '@/features/auth/SessionProvider';
+import { isUploadedImage, privateImage, uploadSelection } from '@/lib/media';
 import { useAccount } from '@/features/account/AccountProvider';
 import {
-  displayNameOfAttachment,
-  isImageAttachment,
   pickDocumentsFromDevice,
   pickImagesFromLibrary,
   takePhotoWithCamera,
@@ -26,12 +26,12 @@ function formatVndInput(raw: string): string {
 
 function toPickedList(uris: string[]): PickedAttachment[] {
   return uris.map((uri) => {
-    const name = displayNameOfAttachment(uri);
-    const isPdf = name.toLowerCase().endsWith('.pdf');
+    if (isUploadedImage(uri)) return { uri, name: 'Ảnh hồ sơ', kind: 'image' };
+    const name = 'Tệp cũ cần chọn lại';
     return {
       uri,
       name,
-      kind: isPdf ? 'pdf' : isImageAttachment(uri) ? 'image' : 'file',
+      kind: 'file',
     };
   });
 }
@@ -54,6 +54,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { profile } = useAccount();
+  const { session } = useSession();
   const { submitApplication, editApplication } = useOwner();
 
   const [applicantName, setApplicantName] = useState(
@@ -149,9 +150,14 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
       return;
     }
 
-    const attachmentUris = attachments.map((item) => item.uri);
+    if (!session || submitting) return;
+    if (attachments.some(item => item.kind !== 'image')) {
+      setErrorMessage('Vui lòng chọn lại giấy tờ dưới dạng ảnh JPEG, PNG hoặc WebP.');
+      return;
+    }
     setSubmitting(true);
     try {
+      const attachmentUris = await uploadSelection(session.accessToken, attachments.map(item => item.uri), 'application');
       if (editingApp) {
         await editApplication(editingApp.id, {
           applicantName: applicantName.trim(),
@@ -172,8 +178,8 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
         });
       }
       router.replace('/owner/application-status');
-    } catch {
-      setErrorMessage('Không thể gửi hồ sơ lúc này. Vui lòng thử lại.');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Không thể gửi hồ sơ lúc này. Vui lòng thử lại.');
     } finally {
       setSubmitting(false);
     }
@@ -309,7 +315,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
           >
             {attachments.length > 0
               ? `Đã đính kèm ${attachments.length}/${MAX_ATTACHMENTS} ảnh & tài liệu`
-              : 'Thêm ảnh sân & giấy tờ PDF/ảnh từ thiết bị'}
+              : 'Thêm ảnh sân và ảnh giấy tờ từ thiết bị'}
           </Text>
           <Icon source="chevron-right" size={18} color="#9CA3AF" />
         </Pressable>
@@ -318,7 +324,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
           <View style={styles.thumbGrid}>
             {imageAttachments.map((item) => (
               <View key={item.uri} style={styles.thumbItem}>
-                <Image source={{ uri: item.uri }} style={styles.thumbImage} />
+                <Image source={privateImage(item.uri, session?.accessToken) ?? { uri: item.uri }} style={styles.thumbImage} />
                 <Pressable
                   onPress={() =>
                     setAttachments((prev) => prev.filter((x) => x.uri !== item.uri))
@@ -389,7 +395,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
           <Dialog.Title style={styles.pickerTitle}>Ảnh sân & giấy tờ xác minh</Dialog.Title>
           <Dialog.Content style={styles.pickerOptions}>
             <Text variant="bodySmall" style={{ color: '#6B7280', marginBottom: 4 }}>
-              Chọn ảnh sân, giấy phép kinh doanh hoặc tệp PDF trực tiếp từ thiết bị của bạn.
+              Chọn ảnh sân hoặc ảnh chụp giấy tờ. Mỗi ảnh tối đa 5 MiB.
             </Text>
 
             <Pressable
@@ -431,8 +437,8 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
                 <Icon source="file-pdf-box" size={20} color="#DC2626" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.pickerRowTitle}>Chọn tệp PDF / Tài liệu</Text>
-                <Text style={styles.pickerRowSub}>Giấy phép kinh doanh, hợp đồng (PDF, DOC)</Text>
+                <Text style={styles.pickerRowTitle}>Chọn ảnh từ tệp</Text>
+                <Text style={styles.pickerRowSub}>JPEG, PNG hoặc WebP</Text>
               </View>
               <Icon source="chevron-right" size={18} color="#9CA3AF" />
             </Pressable>

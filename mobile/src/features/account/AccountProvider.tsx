@@ -4,26 +4,23 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type PropsWithChildren,
 } from 'react';
 import { AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
 
 import { useSession } from '@/features/auth/SessionProvider';
+import { usePushNotifications, type PushStatus } from '@/features/notifications/usePushNotifications';
 import { ApiError } from '@/lib/http';
 import type { ThemeMode } from '@/theme/theme';
 import {
   fetchAccountProfile,
-  fetchOwnerPaymentQrs,
-  saveOwnerPaymentQr,
   updateAccountProfile,
 } from './api';
 import { translate } from './i18n';
 import type {
   AccountRoleView,
   AppLanguage,
-  OwnerPaymentQr,
   PermissionState,
   PersistedPreferences,
   UserProfile,
@@ -38,7 +35,7 @@ interface AccountContextValue {
   setThemeMode: (mode: ThemeMode) => Promise<void>;
   toggleNotifications: (enabled: boolean) => Promise<void>;
   locationPermission: PermissionState;
-  notificationPermission: PermissionState;
+  pushStatus: PushStatus;
   requestLocationPermission: () => Promise<PermissionState>;
   refreshPermissions: () => Promise<void>;
   openDeviceSettings: () => Promise<void>;
@@ -49,8 +46,6 @@ interface AccountContextValue {
   saveProfile: (patch: Partial<UserProfile>) => Promise<void>;
   refreshProfileAsOwner: () => Promise<void>;
 
-  ownerQr: OwnerPaymentQr | null;
-  saveOwnerQr: (next: Omit<OwnerPaymentQr, 'id' | 'updatedAt'> & { id?: string }) => Promise<void>;
 
 }
 
@@ -79,12 +74,8 @@ function AccountState({ children }: PropsWithChildren) {
     phoneVerified: false, avatarUrl: null, dateOfBirth: '', area: '', gender: null,
     roles: [], isOwner: false,
   });
-  const [loadedQr, setLoadedQr] = useState<{ ownerId: string; qr: OwnerPaymentQr | null } | null>(null);
-  const qrSession = useRef({ ownerId: session?.userId, revision: 0 });
-  const ownerQr = loadedQr && loadedQr.ownerId === session?.userId ? loadedQr.qr : null;
   const [locationPermission, setLocationPermission] = useState<PermissionState>('undetermined');
-  const [notificationPermission, setNotificationPermission] =
-    useState<PermissionState>('undetermined');
+  const pushStatus = usePushNotifications(session, preferences.notificationsEnabled);
 
   const refreshPermissions = useCallback(async () => {
     if (Platform.OS !== 'android') {
@@ -97,17 +88,6 @@ function AccountState({ children }: PropsWithChildren) {
       setLocationPermission(hasLocation ? 'granted' : 'undetermined');
     } catch {
       // Bỏ qua nếu môi trường test/thiết bị không hỗ trợ API quyền
-    }
-    try {
-      const postNotif = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
-      if (postNotif) {
-        const hasNotif = await PermissionsAndroid.check(postNotif);
-        setNotificationPermission(hasNotif ? 'granted' : 'undetermined');
-      } else {
-        setNotificationPermission('granted');
-      }
-    } catch {
-      // Android cũ không cần xin POST_NOTIFICATIONS runtime
     }
   }, []);
 
@@ -129,15 +109,6 @@ function AccountState({ children }: PropsWithChildren) {
         const remote = await fetchAccountProfile(sessionToken);
         if (!active) return;
         setProfile((prev) => ({ ...prev, ...remote, email: remote.email || sessionEmail || prev.email }));
-        if (remote.isOwner) {
-          const qrConnection = qrSession.current;
-          const qrRevision = qrConnection.revision;
-          const qrs = await fetchOwnerPaymentQrs(sessionToken).catch(() => null);
-          if (!active) return;
-          if (qrs && qrConnection === qrSession.current && qrRevision === qrConnection.revision) {
-            setLoadedQr({ ownerId: sessionId, qr: qrs[0] ?? null });
-          }
-        }
       } catch {
         // Keep only the profile confirmed for this session.
       }
@@ -175,17 +146,6 @@ function AccountState({ children }: PropsWithChildren) {
   }, []);
 
   const toggleNotifications = useCallback(async (enabled: boolean) => {
-    if (enabled && Platform.OS === 'android' && PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS) {
-      try {
-        const res = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
-        );
-        const granted = res === PermissionsAndroid.RESULTS.GRANTED;
-        setNotificationPermission(granted ? 'granted' : 'denied');
-      } catch {
-        // Giữ lại lựa chọn của người dùng kể cả khi máy không hiện popup quyền
-      }
-    }
     await updatePreferences({ notificationsEnabled: enabled });
   }, [updatePreferences]);
 
@@ -195,48 +155,21 @@ function AccountState({ children }: PropsWithChildren) {
 
   const saveProfile = useCallback(
     async (patch: Partial<UserProfile>) => {
-      const merged: UserProfile = {
-        ...profile,
-        ...patch,
-        email: profile.email,
-      };
       if (sessionToken) {
         const remote = await updateAccountProfile(sessionToken, {
-          fullName: merged.fullName,
-          phone: merged.phone,
-          avatarUrl: merged.avatarUrl,
-          dateOfBirth: merged.dateOfBirth || null,
-          area: merged.area,
-          gender: merged.gender,
+          fullName: patch.fullName,
+          phone: patch.phone,
+          avatarUrl: patch.avatarUrl,
+          dateOfBirth: patch.dateOfBirth === '' ? null : patch.dateOfBirth,
+          area: patch.area,
+          gender: patch.gender,
         });
         setProfile(remote);
         return;
       }
       throw new ApiError('Vui lòng đăng nhập để cập nhật hồ sơ.', 'http', 401);
     },
-    [profile, sessionToken],
-  );
-
-  const saveOwnerQr = useCallback(
-    async (next: Omit<OwnerPaymentQr, 'id' | 'updatedAt'> & { id?: string }) => {
-      if (!session?.accessToken) {
-        throw new ApiError(translate(preferences.language, 'qr.signInRequired'), 'http', 401);
-      }
-      const current = qrSession.current;
-      const qr = await saveOwnerPaymentQr(session.accessToken, {
-        id: next.id,
-        bankName: next.bankName.trim(),
-        accountNumber: next.accountNumber.trim(),
-        accountHolder: next.accountHolder.trim().toUpperCase(),
-        qrImageUrl: next.qrImageUrl,
-        isDefault: next.isDefault,
-      });
-      if (qrSession.current === current && current.ownerId === session.userId) {
-        current.revision += 1;
-        setLoadedQr({ ownerId: session.userId, qr });
-      }
-    },
-    [session, preferences.language],
+    [sessionToken],
   );
 
   const refreshProfileAsOwner = useCallback(async () => {
@@ -266,7 +199,7 @@ function AccountState({ children }: PropsWithChildren) {
       setThemeMode,
       toggleNotifications,
       locationPermission,
-      notificationPermission,
+      pushStatus,
       requestLocationPermission,
       refreshPermissions,
       openDeviceSettings,
@@ -275,8 +208,6 @@ function AccountState({ children }: PropsWithChildren) {
       profile,
       saveProfile,
       refreshProfileAsOwner,
-      ownerQr,
-      saveOwnerQr,
     }),
     [
       preferences,
@@ -285,7 +216,7 @@ function AccountState({ children }: PropsWithChildren) {
       setThemeMode,
       toggleNotifications,
       locationPermission,
-      notificationPermission,
+      pushStatus,
       requestLocationPermission,
       refreshPermissions,
       openDeviceSettings,
@@ -293,8 +224,6 @@ function AccountState({ children }: PropsWithChildren) {
       profile,
       saveProfile,
       refreshProfileAsOwner,
-      ownerQr,
-      saveOwnerQr,
     ],
   );
 

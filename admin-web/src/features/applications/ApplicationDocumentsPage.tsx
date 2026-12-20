@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Spin, Typography } from 'antd';
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
+import { http } from '../../lib/http';
 import { getErrorMessage } from '../../lib/format';
 import { useSession } from '../auth/SessionProvider';
 import { approveApplication, getApplicationDetail, markDocumentViewed } from './api';
@@ -61,6 +62,39 @@ function ArrowRightIcon() {
       />
     </svg>
   );
+}
+
+function DocumentPhoto({ application, document, title }: {
+  application: string; document: string; title: string;
+}) {
+  const { getAccessToken } = useSession();
+  const [url, setUrl] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    let objectUrl: string | undefined;
+    async function load() {
+      const token = await getAccessToken();
+      const { data } = await http.get<Blob>(
+        `/admin/applications/${application}/documents/${document}/image`,
+        { headers: { Authorization: 'Bearer ' + token }, responseType: 'blob', signal: controller.signal },
+      );
+      if (controller.signal.aborted) return;
+      objectUrl = URL.createObjectURL(data);
+      setUrl(objectUrl);
+    }
+    void load().catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [application, document, getAccessToken]);
+  if (failed) return <Alert type="warning" title="Không tải được ảnh hồ sơ." />;
+  if (!url) return <Spin />;
+  return <a href={url} target="_blank" rel="noreferrer">
+    <img alt={title} src={url} style={{ maxWidth: '100%', maxHeight: 255, objectFit: 'contain' }}
+      onError={() => setFailed(true)} />
+  </a>;
 }
 
 export function ApplicationDocumentsPage() {
@@ -171,9 +205,9 @@ export function ApplicationDocumentsPage() {
         <div className="app-docs-grid">
           <div className="app-docs-preview-col">
             <div className="app-docs-preview">
-              <span className="app-docs-preview-icon">
-                <ImageIcon size={34} />
-              </span>
+              {selectedDoc.fileUrl?.startsWith('/api/v1/media/') ? (
+                <DocumentPhoto key={selectedDoc.id} application={id} document={selectedDoc.id} title={selectedDoc.title} />
+              ) : <span className="app-docs-preview-icon"><ImageIcon size={34} /></span>}
               <span className="app-docs-preview-caption">{selectedDoc.title}</span>
               <span className="app-docs-preview-meta">{selectedDoc.fileMeta}</span>
             </div>

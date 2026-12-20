@@ -13,8 +13,6 @@ from app.account.schemas import (
     OwnerPromotionDto,
     OwnerPromotionListDto,
     OwnerPromotionUpdateRequest,
-    OwnerQrDto,
-    OwnerQrUpsertRequest,
     ProfileDto,
     ProfileUpdateRequest,
     PromotionStatus,
@@ -31,11 +29,9 @@ from app.account.service import (
     get_profile,
     list_customer_promotions,
     list_owner_promotions,
-    list_owner_qrs,
     list_support_tickets,
     update_owner_promotion,
     update_profile,
-    upsert_owner_qr,
 )
 from app.api.routes.otp import problem
 from app.api.routes.session import expired
@@ -97,36 +93,6 @@ def patch_profile(body: ProfileUpdateRequest, response: Response, db: Database, 
         return problem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy tài khoản.")
     except SQLAlchemyError:
         return problem(503, "ACCOUNT_UNAVAILABLE", "Tạm thời chưa thể cập nhật thông tin cá nhân.")
-
-
-@router.get("/owner/payment-qrs", response_model=list[OwnerQrDto])
-def get_owner_qrs(response: Response, db: Database, bearer: Bearer):
-    user = _resolve_user(db, bearer)
-    if isinstance(user, Response):
-        return user
-    response.headers["Cache-Control"] = "no-store"
-    try:
-        return list_owner_qrs(db, user)
-    except ForbiddenError:
-        return problem(403, "FORBIDDEN", "Chỉ chủ sân đã duyệt mới có thể xem mã QR nhận tiền.")
-    except SQLAlchemyError:
-        return problem(503, "ACCOUNT_UNAVAILABLE", "Tạm thời chưa thể tải mã QR nhận tiền.")
-
-
-@router.put("/owner/payment-qrs", response_model=OwnerQrDto)
-def save_owner_qr(body: OwnerQrUpsertRequest, response: Response, db: Database, bearer: Bearer):
-    user = _resolve_user(db, bearer)
-    if isinstance(user, Response):
-        return user
-    response.headers["Cache-Control"] = "no-store"
-    try:
-        return upsert_owner_qr(db, user, body)
-    except ForbiddenError:
-        return problem(403, "FORBIDDEN", "Chỉ chủ sân đã duyệt mới có thể lưu mã QR nhận tiền.")
-    except ResourceNotFoundError:
-        return problem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy mã QR thuộc quyền sở hữu.")
-    except SQLAlchemyError:
-        return problem(503, "ACCOUNT_UNAVAILABLE", "Tạm thời chưa thể lưu mã QR nhận tiền.")
 
 
 @router.get("/promotions", response_model=list[CustomerPromotionDto])

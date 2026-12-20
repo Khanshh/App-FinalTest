@@ -58,18 +58,38 @@ def revoke_session(db: Session, token: str) -> None:
             session.revoked_at = utc_now()
 
 
-def current_user(db: Session, access: str) -> User:
-    now = utc_now()
-    user = db.scalar(
-        select(User)
-        .join(AuthSession)
-        .where(
-            AuthSession.access_token_hash == hashlib.sha256(access.encode()).digest(),
-            AuthSession.revoked_at.is_(None),
-            AuthSession.expires_at > now,
-            AuthSession.access_expires_at > now,
+def active_session_ids(db: Session, user_id: UUID) -> list[UUID]:
+    # A background delivery needs a live login, even after the short access token expires.
+    return list(
+        db.scalars(
+            select(AuthSession.id).where(
+                AuthSession.user_id == user_id,
+                AuthSession.revoked_at.is_(None),
+                AuthSession.expires_at > utc_now(),
+            )
         )
     )
+
+
+def _valid_access(access: str):
+    now = utc_now()
+    return (
+        AuthSession.access_token_hash == hashlib.sha256(access.encode()).digest(),
+        AuthSession.revoked_at.is_(None),
+        AuthSession.expires_at > now,
+        AuthSession.access_expires_at > now,
+    )
+
+
+def current_session(db: Session, access: str) -> AuthSession:
+    session = db.scalar(select(AuthSession).where(*_valid_access(access)))
+    if session is None:
+        raise InvalidSession
+    return session
+
+
+def current_user(db: Session, access: str) -> User:
+    user = db.scalar(select(User).join(AuthSession).where(*_valid_access(access)))
     if user is None:
         raise InvalidSession
     return user

@@ -28,8 +28,7 @@ Luồng tham chiếu: **Trang chủ → Tìm sân → Chi tiết cơ sở → Ch
 - Tìm sân có sắp xếp theo độ phù hợp, giá, đánh giá, khoảng cách và lựa chọn trong nhà/ngoài trời.
 - Chi tiết cơ sở gồm địa chỉ, ảnh, số sân, loại sân, giờ hoạt động, tiện ích, bảng giá, đánh giá và chia sẻ liên kết.
 - Mục 4.2 cho chọn và xem lại các khung 30 phút còn trống, liền nhau trên cùng sân và cùng ngày. Người dùng thấy giá theo giờ của sân; bước xem lại chưa tạo đơn hay giữ chỗ. Nút Chỉ đường ở chi tiết cơ sở mở Google Maps bên ngoài app.
-- Màn xác nhận thể hiện thông tin lịch, người đặt, số người, ưu đãi, tổng tiền và QR. Thiết kế có trạng thái giữ chỗ, chờ thanh toán và đã xác nhận; thời điểm tạo đơn, giữ lịch và xử lý hết hạn cần xác định.
-- Thanh toán QR thể hiện mã có thời hạn 10 phút và nội dung tự xác nhận sau khi giao dịch. Thiết kế cũng có QR nhận tiền tại sân; cần xác định hình thức này liên hệ thế nào với thanh toán tự động, nhà cung cấp, đối soát, thất bại và hoàn tiền trước khi thiết kế kỹ thuật.
+- Khi xác nhận đặt sân, backend giữ chỗ 10 phút. Mỗi đơn có QR riêng với số tiền và nội dung chuyển vào tài khoản MB của SHUTTLE. SePay thông báo giao dịch cho backend. Chỉ hiện thành công sau khi backend xác nhận. Nếu đã chuyển mà hết hạn, liên hệ hỗ trợ để đối soát.
 - Kết quả thành công có mã đặt sân; mẫu còn thể hiện mã QR cho lễ tân. Cần xác định mã này có phải tính năng check-in hay chỉ hiển thị thông tin đơn.
 
 ## 4. Lịch đặt, hủy và đánh giá
@@ -50,11 +49,12 @@ Luồng tham chiếu: **Trang chủ → Tìm sân → Chi tiết cơ sở → Ch
 - Người dùng đăng ký làm chủ sân với thông tin người đăng ký, cơ sở ban đầu, giá, địa chỉ, ảnh và giấy tờ xác minh. Có màn theo dõi hồ sơ chờ duyệt và sửa hồ sơ; điều kiện sửa theo trạng thái cần xác nhận.
 - Sau khi duyệt, chủ sân xem lịch cơ sở, chi tiết lượt đặt và thông tin khách; quản lý danh sách nhiều cơ sở, thêm sân, giá, giờ hoạt động, trạng thái và ảnh.
 - Giao diện có thống kê lượt đặt, doanh thu, giá trung bình và tỷ lệ lấp đầy; cần định nghĩa kỳ tính và nguồn dữ liệu.
-- Có màn quản lý ưu đãi và QR nhận tiền ngân hàng. Không coi dữ liệu ngân hàng ví dụ trong mẫu là cấu hình thật.
+- Chủ sân quản lý ưu đãi và xem doanh thu sân thuộc quyền. Bỏ thiết lập QR cá nhân và thao tác xác nhận chuyển khoản.
 - Thiết kế gợi ý đổi giá theo khung giờ và giá thường/cao điểm; quy tắc áp dụng, xung đột và lịch sử giá cần xác nhận.
 
 ## 7. Admin
 
+- Trang Doanh thu hiển thị tổng tiền thu hộ, số đơn, biểu đồ theo ngày và lịch sử giao dịch. Cho phép lọc theo cơ sở và ngày nhận tiền.
 - Xem danh sách và chi tiết hồ sơ, giấy tờ, chấp thuận hoặc từ chối kèm lý do. Người đăng ký thấy lý do và có thể sửa, gửi lại; giữ lịch sử xét duyệt.
 - Khi duyệt, cấp quyền chủ sân và tạo/gán cơ sở ban đầu cùng một thao tác; nếu thất bại không cấp quyền một phần. Cơ sở chỉ hiển thị công khai khi đủ thông tin, giờ hoạt động và ít nhất một sân nhận đặt có giá hợp lệ theo nội dung thiết kế.
 - Tra cứu chủ sân, các cơ sở trực thuộc, danh sách người dùng và chi tiết/lịch sử đặt như các màn hình Admin thể hiện. Cần xác nhận phạm vi dữ liệu cá nhân được phép hiển thị và bảo vệ giấy tờ.
@@ -68,8 +68,8 @@ Thiết kế có thông tin cá nhân, ngôn ngữ, giao diện, thông báo đ�
 
 1. Các phần Identity còn mở ngoài đăng ký Gmail/mật khẩu, OTP email, đăng nhập và quên mật khẩu đã xác nhận, như đổi địa chỉ Gmail hoặc hồ sơ cá nhân.
 2. Thời lượng tối thiểu/tối đa cho đơn thật, tính giá và giá theo thời gian. Mục 4.2 dùng khung hiển thị 30 phút để chọn và xem lại.
-3. Giữ chỗ: thời điểm bắt đầu/kết thúc, cạnh tranh lịch và hành vi hết hạn.
-4. Thanh toán QR: tự động/thủ công, đơn vị nhận tiền, tích hợp, đối soát và hoàn tiền.
+3. Hướng xử lý giao dịch đến sau khi hết 10 phút giữ chỗ hoặc khi khung đã được đặt lại.
+4. Đối soát khoản không khớp, hoàn tiền, hoa hồng và chi trả cho chủ sân.
 5. Trạng thái đơn có thể hủy, hủy sau khi trận kết thúc, đổi lịch và chính sách hoàn tiền.
 6. Quyền riêng tư, giấy tờ xác minh, chat, đánh giá, thông báo và tích hợp bên ngoài.
 7. Xác nhận phần chức năng cũ không xuất hiện rõ trong thiết kế, như đặt trực tiếp, bảo trì và hoàn thành đơn: giữ hay bỏ.

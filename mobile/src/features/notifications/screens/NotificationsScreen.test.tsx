@@ -113,3 +113,12 @@ it('uses the backend with bearer credentials for every operation', async () => {
   expect(patch.mock.calls[1][2]?.headers).toEqual({ Authorization: 'Bearer secret' });
   expect(del.mock.calls[0][1]?.headers).toEqual({ Authorization: 'Bearer secret' });
 });
+
+it('opens a paid booking from the owner inbox', async () => {
+  const report = { ...item, targetKind: 'owner_booking', targetId: 'booking-1', readAt: item.createdAt };
+  jest.spyOn(notificationsApi, 'list').mockResolvedValue({ items: [report], page: 0, size: 20, totalElements: 1 });
+  jest.spyOn(notificationsApi, 'unreadCount').mockResolvedValue({ unreadCount: 0 });
+  await openInbox();
+  await fireEvent.press(await screen.findByLabelText(/^Nhắc lịch chơi, đã đọc/));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/owner/bookings/[id]', params: { id: 'booking-1' } });
+});

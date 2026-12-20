@@ -1,5 +1,15 @@
 # DATABASE — Thiết kế PostgreSQL cho ứng dụng đặt sân cầu lông
 
+## Push Android — revision `0016_notification_push`
+
+`push_devices` gắn một token FCM duy nhất với một phiên đăng nhập. `push_deliveries` lưu từng cặp phiên và thông báo đang chờ gửi, số lần thử và thời điểm thử tiếp. Khi đổi tài khoản trên cùng thiết bị hoặc tắt nhận tin, xóa đăng ký cũ sẽ xóa cả lượt gửi đang chờ. Worker chỉ gửi sau commit và kiểm tra lại chủ hộp thư, hạn phiên, trạng thái thu hồi, đọc và xóa trước khi gửi. Xem [cấu hình Firebase](PUSH.md).
+
+## Thanh toán tập trung và tương thích revision `0015_owner_checkout`
+
+Giữ nguyên lịch sử migration từ `0014_merge_owner_applications` qua `0015_owner_checkout`, dữ liệu `owner_payment_qrs` và các giao dịch cũ. Khi giữ sân, `payment_attempts` lưu tài khoản MB hệ thống, tên người nhận, `bank_code=MB`, số tiền và mã riêng. `recipient_owner_id` và `reported_at` để NULL. Đơn cũ có `recipient_owner_id` thuộc luồng nhận tiền cá nhân, bị loại khỏi webhook và báo cáo thu hộ. Không đổi tài khoản nhận hồi tố.
+
+Webhook khóa sân, chống trùng theo `payment_events.sepay_id`, ghi `paid_at` theo thời gian giao dịch và `confirmed_at` theo giờ server. Hai thông báo được ghi cùng transaction. Báo cáo tính một lần cho mỗi đơn CONFIRMED có thanh toán PAID của nền tảng, theo ngày Việt Nam của `paid_at`. Không cộng trực tiếp bảng sự kiện. Không cần bảng doanh thu riêng.
+
 ## Lịch đặt cá nhân và đánh giá — revision `0010_booking_reviews`
 
 Migration kế thừa `0009_chat_deletion`. Lịch cá nhân dùng lại users, courts và venues. Khóa định danh dùng UUID, thời điểm dùng timestamptz.

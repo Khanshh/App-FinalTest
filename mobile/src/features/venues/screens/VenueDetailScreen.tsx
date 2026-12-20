@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Linking, Share, StyleSheet, View } from 'react-native';
+import { Alert, Linking, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   ActivityIndicator,
@@ -18,6 +18,7 @@ import { messageInboxKey, messagesApi } from '@/features/messages/api';
 import { fontFamily, fontSize, iconSize, radius, spacing, touchTarget, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { fetchVenueDetail, venueDetailKey } from '../api';
+import { CourtPhoto } from '../CourtPhoto';
 import { formatVnd } from '../searchLogic';
 
 const courtTypeLabels = { INDOOR: 'Trong nhà', OUTDOOR: 'Ngoài trời', MIXED: 'Trong nhà và ngoài trời' };
@@ -32,7 +33,7 @@ const amenityIcons: Record<string, string> = {
 };
 
 export function VenueDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, date } = useLocalSearchParams<{ id: string; date?: string }>();
   const colors = useDesignColors();
   const { compact } = usePageLayout();
   const detail = useQuery({
@@ -91,6 +92,8 @@ export function VenueDetailScreen() {
     );
   }
 
+  const photos = venue.courts.flatMap(court =>
+    (court.imageUrls ?? []).map(url => ({ url, name: court.name })));
   const address = venue.address.trim();
   const mapUrl = address
     ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${venue.name}, ${address}`)}`
@@ -105,7 +108,7 @@ export function VenueDetailScreen() {
     <Screen safeTop spacing={11} footer={
       <ScreenActionBar
         label="Chọn khung giờ"
-        onPress={() => router.push({ pathname: '/venues/[id]/availability', params: { id: venue.id } })}
+        onPress={() => router.push({ pathname: '/venues/[id]/availability', params: { id: venue.id, ...(date && { date }) } })}
         summary={
           <View>
             <Text style={[styles.note, { color: colors.muted }]}>Từ</Text>
@@ -158,6 +161,15 @@ export function VenueDetailScreen() {
       </View>
       {openChat.error ? <Text accessibilityRole="alert">{openChat.error.message}</Text> : null}
 
+      {photos.length === 1 && <CourtPhoto {...photos[0]} wide />}
+      {photos.length > 1 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+          {photos.map(photo => <View key={photo.url} style={{ gap: 4 }}>
+            <CourtPhoto {...photo} size={168} />
+            <Text variant="labelMedium">{photo.name}</Text>
+          </View>)}
+        </ScrollView>
+      )}
       <View style={styles.titleBlock}>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{venue.name}</Text>
         <View style={styles.row}>

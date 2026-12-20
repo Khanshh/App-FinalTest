@@ -1,6 +1,10 @@
 # Frontend Sân Cầu
 
-Ứng dụng Android trên `v4` đã kết nối backend cho Identity, danh mục sân, khung giờ, giữ chỗ, checkout QR, lịch đặt, đánh giá, tin nhắn, thông báo và các màn chủ sân. Lịch cá nhân có thể mở lại mã QR của đơn đang được giữ chỗ. Tìm sân và các màn tài khoản dùng API ở cả bản phát triển. Dữ liệu giả chỉ nằm trong kiểm thử. Checkout cần backend đã cấu hình thanh toán và chưa được nghiệm thu giao dịch thật.
+Ứng dụng Android trên `v4` đã kết nối backend cho Identity, danh mục sân, khung giờ, giữ chỗ, checkout QR, lịch đặt, đánh giá, tin nhắn, thông báo và các màn chủ sân. Lịch cá nhân có thể mở lại mã QR của đơn đang được giữ chỗ. Tìm sân và các màn tài khoản dùng API ở cả bản phát triển. Dữ liệu giả chỉ nằm trong kiểm thử. Thanh toán dùng QR riêng cho từng đơn, cùng tài khoản MB của nền tảng. Khách giữ nguyên số tiền và nội dung chuyển khoản. Màn QR tự kiểm tra trạng thái mỗi 3 giây khi đang mở và khi quay lại từ ứng dụng ngân hàng. Kết quả thành công do backend xác nhận qua SePay. Nếu đơn hết hạn sau khi chuyển, giữ mã giao dịch và liên hệ hỗ trợ SHUTTLE. Chủ sân nhận thông báo khi đơn đã thanh toán và xem lịch tại cơ sở của mình.
+
+## Thông báo Android khi đã thoát app
+
+Làm theo [hướng dẫn Firebase](../docs/PUSH.md) để tạo bản Android có push và gửi thử mà không cần chuyển khoản. Expo Go và bản thiếu cấu hình Firebase vẫn dùng được hộp thư trong app.
 
 ## Cài đặt
 
@@ -35,6 +39,36 @@ npm run android:build
 Lệnh này sinh `android/`, build/cài bản debug và mở Metro. Sau lần build đầu, dùng `npm run android`. Màn chào mở được khi chưa bật backend; danh sách sân trên Home cần kết nối API. `android/` và `ios/` được ignore vì sinh từ Expo config; chỉnh cấu hình ở `app.config.js`, không sửa native file sinh tự động. Thay native dependency/plugin thì build lại.
 
 Development build cần Metro; `npm run export:android` chỉ kiểm tra bundle JavaScript, **không tạo APK**. APK độc lập chưa thuộc kết quả đã nghiệm thu của bước này.
+
+## Chạy lại trên WSL khi Windows bận cổng 8080 và 8081
+
+Mở Pixel 6, xác nhận `adb devices` thấy máy ảo và dùng Expo Go SDK 58. Các lệnh dưới đây giả định đã cài dependencies trong WSL và đã cấu hình DB local theo `backend/README.md`. Mở ba terminal WSL tại thư mục gốc dự án. Chỉ khởi động các dịch vụ đang tắt.
+
+1. Chạy PostgreSQL và FastAPI trong WSL sau khi xác nhận `.env` trỏ tới DB local.
+
+   ```bash
+   docker compose --env-file .env -f infra/compose.yml up -d --wait postgres
+   cd backend
+   uv run --locked alembic current --check-heads && uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8080
+   ```
+
+2. Chạy Admin Web tại [trang doanh thu](http://127.0.0.1:5173/admin/revenue). Giữ Vite chạy để chuyển tiếp các yêu cầu `/api` từ máy ảo tới FastAPI.
+
+   ```bash
+   cd admin-web
+   API_PROXY_TARGET=http://127.0.0.1:8080 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+   ```
+
+3. Nối hai cổng qua ADB và mở Expo Go. URL API chỉ áp dụng cho lần chạy này.
+
+   ```bash
+   cd mobile
+   adb -e reverse tcp:5173 tcp:5173
+   adb -e reverse tcp:18081 tcp:18081
+   EXPO_PUBLIC_API_URL=http://127.0.0.1:5173/api/v1 npx expo start --go --localhost --port 18081 --android
+   ```
+
+Nếu chỉ khởi động lại máy ảo, chạy lại hai lệnh `adb -e reverse` rồi mở `exp://127.0.0.1:18081` trong Expo Go. Kiểm tra [kết nối DB qua Vite](http://127.0.0.1:5173/api/v1/health/ready) trên Windows. Các cổng này chỉ phục vụ thử nghiệm local. SePay cần một URL webhook HTTPS truy cập được từ bên ngoài để tự xác nhận giao dịch thật.
 
 ## Cấu hình môi trường và HTTP
 

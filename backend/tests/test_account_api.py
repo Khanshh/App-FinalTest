@@ -7,11 +7,10 @@ from fastapi.testclient import TestClient
 from app.account.schemas import (
     OwnerPromotionDto,
     OwnerPromotionListDto,
-    OwnerQrDto,
     ProfileDto,
     SupportTicketDto,
 )
-from app.account.service import ForbiddenError, ResourceNotFoundError
+from app.account.service import ResourceNotFoundError
 from app.core.database import get_db
 from app.identity.models import User
 from app.main import app
@@ -97,55 +96,13 @@ def test_patch_profile_success():
         app.dependency_overrides.clear()
 
 
-def test_owner_qr_forbids_non_owner():
+def test_retired_payment_endpoints_are_not_available():
     client = _client_with_fake_db()
-    user = _fake_user()
     try:
-        with (
-            patch("app.api.routes.account.current_user", return_value=user),
-            patch("app.api.routes.account.list_owner_qrs", side_effect=ForbiddenError),
-        ):
-            res = client.get(
-                "/api/v1/owner/payment-qrs",
-                headers={"Authorization": "Bearer test-token"},
-            )
-        assert res.status_code == 403
-        assert res.json()["code"] == "FORBIDDEN"
-    finally:
-        app.dependency_overrides.clear()
-
-
-def test_owner_qr_upsert_uppercases_holder_and_returns_dto():
-    client = _client_with_fake_db()
-    user = _fake_user()
-    qr_dto = OwnerQrDto(
-        id=uuid4(),
-        bankName="Vietcombank",
-        accountNumber="1901234578901",
-        accountHolder="NGUYEN MINH CHU",
-        qrImageUrl="https://img.vietqr.io/image/VCB-1901234578901-compact.png",
-        isDefault=True,
-        updatedAt=datetime.now(UTC),
-    )
-    try:
-        with (
-            patch("app.api.routes.account.current_user", return_value=user),
-            patch("app.api.routes.account.upsert_owner_qr", return_value=qr_dto) as mock_upsert,
-        ):
-            res = client.put(
-                "/api/v1/owner/payment-qrs",
-                headers={"Authorization": "Bearer test-token"},
-                json={
-                    "bankName": "Vietcombank",
-                    "accountNumber": "1901234578901",
-                    "accountHolder": "nguyen minh chu",
-                    "isDefault": True,
-                },
-            )
-        assert res.status_code == 200
-        assert res.json()["accountHolder"] == "NGUYEN MINH CHU"
-        body_passed = mock_upsert.call_args.args[2]
-        assert body_passed.accountHolder == "NGUYEN MINH CHU"
+        assert client.get("/api/v1/owner/payment-qrs").status_code == 404
+        assert client.put("/api/v1/owner/payment-qrs", json={}).status_code == 404
+        assert client.post(f"/api/v1/bookings/{uuid4()}/report-transfer").status_code == 404
+        assert client.post(f"/api/v1/owner/bookings/{uuid4()}/confirm-transfer").status_code == 404
     finally:
         app.dependency_overrides.clear()
 

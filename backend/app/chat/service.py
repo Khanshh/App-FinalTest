@@ -31,6 +31,7 @@ from app.chat.schemas import (
 )
 from app.core.problems import ApiProblem
 from app.identity.models import User, UserRole
+from app.media.images import unscoped_media
 from app.media.models import MediaAsset
 from app.venue.service import get_chat_target, get_chat_targets
 
@@ -338,6 +339,7 @@ def send_message(
                         db.scalars(
                             select(MediaAsset)
                             .where(
+                                unscoped_media(),
                                 MediaAsset.id.in_(body.media_asset_ids),
                                 MediaAsset.uploaded_by == user.id,
                                 MediaAsset.mime_type.in_(("image/jpeg", "image/png", "image/webp")),

@@ -20,16 +20,6 @@ export interface UserProfile {
   isOwner: boolean;
 }
 
-export interface OwnerPaymentQr {
-  id: string;
-  bankName: string;
-  accountNumber: string;
-  accountHolder: string;
-  qrImageUrl: string | null;
-  isDefault: boolean;
-  updatedAt: string;
-}
-
 export interface OwnerPromotion {
   id: string;
   title: string;

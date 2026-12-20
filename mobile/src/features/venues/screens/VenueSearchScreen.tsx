@@ -20,6 +20,7 @@ import {
 import { BottomNav } from '@/components/BottomNav';
 import { MotionPressable } from '@/components/Motion';
 import { Screen } from '@/components/Screen';
+import { CourtPhoto } from '../CourtPhoto';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fontFamily, spacing } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
@@ -250,6 +251,7 @@ export function VenueSearchScreen() {
             >
               <Card.Content style={styles.cardContent}>
                 <View style={styles.venueTopRow}>
+                  <CourtPhoto name={venue.name} url={venue.coverUrl} size={62} />
                   <View style={styles.flexOne}>
                     <View style={styles.rowBetween}>
                       <Text variant="titleMedium" style={[styles.bold, styles.venueName]}>

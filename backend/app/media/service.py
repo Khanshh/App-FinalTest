@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.chat.models import Conversation, ConversationMember, Message, MessageAttachment
 from app.core.problems import ApiProblem
 from app.identity.models import User, UserRole
+from app.media.images import ImagePurpose, unscoped_media
 from app.media.models import MediaAsset
 from app.media.schemas import MediaResponse
 from app.media.storage import asset_path, persist_image
@@ -18,7 +19,9 @@ def owned_media(db: Session, user_id: UUID, ids: list[UUID]) -> dict[UUID, Media
     if not ids:
         return {}
     assets = db.scalars(
-        select(MediaAsset).where(MediaAsset.uploaded_by == user_id, MediaAsset.id.in_(ids))
+        select(MediaAsset).where(
+            MediaAsset.uploaded_by == user_id, MediaAsset.id.in_(ids), unscoped_media()
+        )
     )
     return {
         a.id: MediaResponse(
@@ -28,9 +31,13 @@ def owned_media(db: Session, user_id: UUID, ids: list[UUID]) -> dict[UUID, Media
     }
 
 
-def create_image_asset(db: Session, user: User, data: bytes, mime_type: str) -> MediaAsset:
+def create_image_asset(
+    db: Session, user: User, data: bytes, mime_type: str, *, purpose: ImagePurpose | None = None
+) -> MediaAsset:
     asset_id = uuid4()
     storage_key = f"{asset_id.hex[:2]}/{asset_id.hex}"
+    if purpose:
+        storage_key = f"{purpose}/{storage_key}"
     try:
         persist_image(storage_key, data)
     except OSError:

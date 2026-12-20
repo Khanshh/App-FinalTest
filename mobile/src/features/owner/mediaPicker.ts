@@ -89,12 +89,7 @@ export async function takePhotoWithCamera(): Promise<{
 
 export async function pickDocumentsFromDevice(): Promise<PickedAttachment[]> {
   const result = await DocumentPicker.getDocumentAsync({
-    type: [
-      'application/pdf',
-      'image/*',
-      'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    ],
+    type: ['image/jpeg', 'image/png', 'image/webp'],
     multiple: true,
     copyToCacheDirectory: true,
   });

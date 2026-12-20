@@ -29,6 +29,7 @@ export function AppSettingsScreen() {
     preferences,
     setThemeMode,
     toggleNotifications,
+    pushStatus,
     locationPermission,
     requestLocationPermission,
     openDeviceSettings,
@@ -110,18 +111,25 @@ export function AppSettingsScreen() {
         <View style={styles.row}>
           <View style={styles.rowLeft}>
             <Icon source="bell-outline" size={20} color={theme.colors.onSurfaceVariant} />
-            <View>
+            <View style={{ flexShrink: 1 }}>
               <Text variant="bodyLarge">{t('settings.notifications')}</Text>
               <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                {preferences.notificationsEnabled
-                  ? t('settings.notificationsOn')
-                  : t('settings.notificationsOff')}
+                {t(`settings.push.${pushStatus}`)}
               </Text>
+              {pushStatus === 'blocked' && (
+                <Button compact mode="text" onPress={() => void openDeviceSettings()}>
+                  {t('common.openSettings')}
+                </Button>
+              )}
             </View>
           </View>
           <Switch
-            value={preferences.notificationsEnabled}
-            onValueChange={(value) => void toggleNotifications(value)}
+            disabled={['unavailable', 'signedOut', 'syncing', 'server'].includes(pushStatus)}
+            value={preferences.notificationsEnabled && !['unavailable', 'blocked', 'signedOut', 'server'].includes(pushStatus)}
+            onValueChange={(value) => {
+              if (pushStatus === 'blocked') void openDeviceSettings();
+              else void toggleNotifications(value);
+            }}
             accessibilityLabel={t('settings.notifications')}
           />
         </View>

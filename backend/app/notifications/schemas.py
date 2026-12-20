@@ -2,7 +2,7 @@ from datetime import UTC
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, SecretStr
 from pydantic.alias_generators import to_camel
 
 UtcTimestamp = Annotated[AwareDatetime, AfterValidator(lambda value: value.astimezone(UTC))]
@@ -10,6 +10,15 @@ UtcTimestamp = Annotated[AwareDatetime, AfterValidator(lambda value: value.astim
 
 class ResponseModel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
+
+
+class PushRegistration(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: SecretStr = Field(min_length=1, max_length=2048)
+
+
+class PushStatus(ResponseModel):
+    registered: bool
 
 
 class NotificationResponse(ResponseModel):

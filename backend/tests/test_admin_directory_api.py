@@ -35,6 +35,7 @@ def test_directory_endpoints_require_admin_auth():
     client = TestClient(create_app())
     uid = uuid4()
     assert client.get("/api/v1/admin/summary").status_code == 401
+    assert client.get("/api/v1/admin/revenue").status_code == 401
     assert client.get("/api/v1/admin/owners").status_code == 401
     assert client.get(f"/api/v1/admin/owners/{uid}").status_code == 401
     assert client.get("/api/v1/admin/users").status_code == 401

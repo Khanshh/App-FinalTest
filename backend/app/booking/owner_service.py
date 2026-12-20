@@ -28,6 +28,7 @@ from app.booking.schemas import (
 from app.booking.statistics import owner_totals
 from app.identity.models import User
 from app.identity.sessions import utc_now
+from app.media.images import image_id, require_images
 from app.venue.models import Court, Venue
 from app.venue.service import court_operating_hours
 
@@ -70,7 +71,7 @@ def _to_court_dto(court: Court) -> OwnerCourtDto:
         openingHour=court.opening_hour,
         closingHour=court.closing_hour,
         isActive=court.is_active,
-        imageUrls=_parse_json_list(court.image_urls),
+        imageUrls=[url for url in _parse_json_list(court.image_urls) if image_id(url)],
         updatedAt=court.updated_at,
     )
 
@@ -247,6 +248,7 @@ def create_owner_court(
 
     now = utc_now()
     try:
+        require_images(db, user.id, body.imageUrls, "court")
         court = Court(
             venue_id=venue.id,
             name=body.name,
@@ -316,6 +318,7 @@ def update_owner_court(
         if "isActive" in fields and body.isActive is not None:
             court.is_active = body.isActive
         if "imageUrls" in fields and body.imageUrls is not None:
+            require_images(db, user.id, body.imageUrls, "court")
             court.image_urls = json.dumps(body.imageUrls, ensure_ascii=False)
         court.updated_at = now
         db.flush()

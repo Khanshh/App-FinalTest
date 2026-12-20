@@ -5,9 +5,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PreferencesProvider } from '@/features/account/PreferencesProvider';
 import { lightTheme } from '@/theme/theme';
-import { submitOwnerApplication } from '../api';
+import { fetchOwnerBookingDetail, submitOwnerApplication } from '../api';
 import { OwnerProvider } from '../OwnerProvider';
 import { AddCourtScreen } from './AddCourtScreen';
+import { OwnerBookingDetailScreen } from './OwnerBookingDetailScreen';
 import { OwnerApplyScreen } from './OwnerApplyScreen';
 import { OwnerVenueScheduleScreen } from './OwnerVenueScheduleScreen';
 
@@ -17,7 +18,7 @@ const mockBack = jest.fn();
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, replace: mockReplace, back: mockBack }),
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => ({ id: 'booking-1' }),
   useFocusEffect: () => {},
 }));
 
@@ -56,6 +57,7 @@ jest.mock('@/features/account/AccountProvider', () => ({
 jest.mock('../api', () => {
   const venue = { id: 'venue-tan-binh-arena', name: 'Tân Bình Arena', activeCourtCount: 0 };
   return {
+    fetchOwnerBookingDetail: jest.fn(),
     fetchMyOwnerApplications: jest.fn().mockResolvedValue([]),
     fetchOwnerVenues: jest.fn().mockResolvedValue({ venues: [venue] }),
     fetchOwnerVenueSchedule: jest.fn().mockResolvedValue({
@@ -68,7 +70,7 @@ jest.mock('../api', () => {
 });
 
 async function renderWithProviders(ui: React.ReactElement) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } } });
   return render(
     <SafeAreaProvider
       initialMetrics={{
@@ -145,4 +147,18 @@ describe('Owner role screens', () => {
       expect(mockBack).toHaveBeenCalled();
     });
   });
+});
+
+it('shows a paid booking without a manual receipt action', async () => {
+  const paid = {
+    id: 'booking-1', bookingCode: 'SHT-1', status: 'CONFIRMED', paymentStatus: 'PAID',
+    customerName: 'Khách', customerPhone: '', venueId: 'v', venueName: 'Cơ sở', courtId: 'c',
+    courtName: 'Sân', courtCategory: 'VIP', bookingDate: '2030-01-01', startTime: '09:00',
+    endTime: '10:00', playerCount: 2, totalPriceVnd: '120000', customerNote: null, timeline: [],
+  } as const;
+  jest.mocked(fetchOwnerBookingDetail).mockResolvedValue({ ...paid, timeline: [] });
+  await renderWithProviders(<OwnerBookingDetailScreen />);
+  expect(await screen.findByText('Đã xác nhận')).toBeTruthy();
+  expect(screen.getByText(/Đã thanh toán đủ/)).toBeTruthy();
+  expect(screen.queryByText('Xác nhận đã nhận tiền')).toBeNull();
 });

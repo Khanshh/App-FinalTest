@@ -179,7 +179,7 @@ function BookingPaymentContent({ bookingId }: { bookingId: string }) {
   const [now, setNow] = useState(Date.now);
   const [imageError, setImageError] = useState(false);
   const [copied, setCopied] = useState('');
-  const [downloadError, setDownloadError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [focused, setFocused] = useState(false);
   const foreground = useSyncExternalStore(subscribeToForeground, isForeground, isForeground);
   const visible = focused && foreground;
@@ -209,6 +209,7 @@ function BookingPaymentContent({ bookingId }: { bookingId: string }) {
 
   useEffect(() => {
     if (!userId || !status || status === 'HELD') return;
+    if (status === 'CONFIRMED') void client.invalidateQueries({ queryKey: ['notifications', userId] });
     void client.invalidateQueries({ queryKey: ['bookings', userId] });
     void client.invalidateQueries({ queryKey: ['booking-detail', userId, bookingId] });
     void client.invalidateQueries({ queryKey: ['court-availability'] });
@@ -243,10 +244,16 @@ function BookingPaymentContent({ bookingId }: { bookingId: string }) {
       <Failure message={query.error.message} /><Button onPress={() => void refetch({ cancelRefetch: false })}>Thử lại</Button>
     </> : <ActivityIndicator />}</BookingFrame>;
   }
+  if (status === 'HELD' && payment?.confirmationMode !== 'SEPAY') {
+    return <BookingFrame title="Thanh toán bằng QR">
+      <Failure message="Chưa xác minh được tài khoản nhận tiền của SHUTTLE. Vui lòng không chuyển khoản." />
+      <Button onPress={() => router.push('/account/help')}>Liên hệ hỗ trợ</Button>
+    </BookingFrame>;
+  }
   const action = status === 'HELD' && payment ? <RoundIcon icon="download-outline" label="Mở ảnh QR để tải"
     onPress={remaining > 0 ? () => {
       if (Date.now() >= localDeadline) return;
-      void Linking.openURL(payment.qrImageUrl).catch(() => setDownloadError('Không thể mở ảnh QR.'));
+      void Linking.openURL(payment.qrImageUrl).catch(() => setActionError('Không thể mở ảnh QR.'));
     } : undefined} /> : undefined;
 
   return (
@@ -263,7 +270,8 @@ function BookingPaymentContent({ bookingId }: { bookingId: string }) {
       </> : status === 'EXPIRED' ? <>
         <Text variant="headlineSmall">Đã hết hạn giữ chỗ</Text>
         <BookingOrderDetails checkout={checkout} />
-        <Text>Nếu bạn đã chuyển tiền, hãy giữ lại mã giao dịch để đối soát.</Text>
+        <Text>Nếu đã chuyển tiền, đừng chuyển lại. Hãy giữ mã giao dịch và liên hệ hỗ trợ SHUTTLE để đối soát.</Text>
+        <Button onPress={() => router.push('/account/help')}>Liên hệ hỗ trợ</Button>
         <Button mode="contained" onPress={() => {
           if (router.canGoBack()) router.back();
           else router.replace('/home');
@@ -279,12 +287,12 @@ function BookingPaymentContent({ bookingId }: { bookingId: string }) {
           setCopied(message);
         }} />
         {copied && <BookingText tone="accent" accessibilityLiveRegion="polite">{copied}</BookingText>}
-        {downloadError && <Failure message={downloadError} />}
         {query.error && <>
           <Failure message={query.error.message} />
           <Button onPress={() => void refetch({ cancelRefetch: false })}>Tải lại đơn đặt sân</Button>
         </>}
       </>}
+      {actionError && <Failure message={actionError} />}
     </BookingFrame>
   );
 }

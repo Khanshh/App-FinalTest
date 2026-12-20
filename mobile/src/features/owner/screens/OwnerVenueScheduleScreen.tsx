@@ -6,6 +6,7 @@ import { ActivityIndicator, Icon, Text, useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useSession } from '@/features/auth/SessionProvider';
+import { CourtImages } from '../CourtImages';
 import { useOwner } from '../OwnerProvider';
 import type { OwnerScheduleSlot } from '../types';
 
@@ -53,8 +54,11 @@ export function OwnerVenueScheduleScreen() {
   const { data: schedule, isFetching: loading, isError, refetch } = useQuery({
     queryKey: ['owner-venue-schedule', session?.userId, activeVenueId, selectedDate, selectedCourtId],
     enabled: Boolean(activeVenueId),
+    refetchInterval: 15_000,
     queryFn: () => getVenueSchedule(activeVenueId!, selectedDate, selectedCourtId),
   });
+
+  const currentCourt = schedule?.courts.find(item => item.id === schedule.selectedCourtId);
 
   useFocusEffect(
     useCallback(() => {
@@ -190,6 +194,10 @@ export function OwnerVenueScheduleScreen() {
             );
           })}
         </ScrollView>
+
+        {currentCourt && activeVenueId && (
+          <CourtImages key={currentCourt.id} court={currentCourt} venueId={activeVenueId} />
+        )}
 
         <View style={styles.legendRow}>
           <View style={styles.legendItem}>

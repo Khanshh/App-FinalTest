@@ -12,12 +12,14 @@ from app.api.routes.otp import problem
 from app.core.config import get_settings
 from app.core.database import get_engine
 from app.core.problems import ApiProblem, api_problem_handler
+from app.notifications.push import push_worker
 from app.ownerapplication.service import OwnerApplicationError
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    yield
+    async with push_worker():
+        yield
     if get_engine.cache_info().currsize:
         get_engine().dispose()
         get_engine.cache_clear()

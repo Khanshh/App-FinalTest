@@ -9,7 +9,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { FeedbackState } from '@/components/FeedbackState';
 import { MotionPressable } from '@/components/Motion';
 import { useSession } from '@/features/auth/SessionProvider';
-import { ApiError, http } from '@/lib/http';
+import { ApiError } from '@/lib/http';
+import { privateImage } from '@/lib/media';
 import type { Page } from '@/lib/apiTypes';
 import { fontFamily, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
@@ -120,7 +121,6 @@ export function ChatScreen() {
     : isVenueContact ? 'Chủ sân'
       : participant?.memberKind === 'CUSTOMER' ? 'Khách hàng' : undefined;
   const contextLabel = venueName || 'Trao đổi về đặt sân';
-  const imageBase = http.defaults.baseURL ?? '';
 
   const invalidateInboxes = (userId: string) => Promise.all([
     client.invalidateQueries({ queryKey: messageInboxKey(userId, 'customer') }),
@@ -267,14 +267,13 @@ export function ChatScreen() {
           renderItem={({ item }) => {
             const own = item.sender.id === currentUserId;
             const canDelete = own && Boolean(session) && !item.deletedAt;
-            const mediaUrl = (url: string) => new URL(url, imageBase).toString();
             return (
               <View style={[styles.messageLine, own && styles.messageLineOwn]}>
                 <View style={[styles.bubble, own ? styles.bubbleOwn : styles.bubbleOther]}>
                   {item.deletedAt && <Text style={[styles.messageText, own && styles.messageTextOwn]}>Tin nhắn đã được thu hồi</Text>}
                   {!item.deletedAt && item.type === 'IMAGE' && item.attachments.map(attachment => (
                     <Image key={attachment.mediaAssetId}
-                      source={{ uri: mediaUrl(attachment.url), headers: { Authorization: `Bearer ${session?.accessToken ?? ''}` } }}
+                      source={privateImage(attachment.url, session?.accessToken)}
                       style={[styles.messageImage, { width: Math.max(1, Math.min(220, contentWidth - 32)) }]} resizeMode="cover" />
                   ))}
                   {!item.deletedAt && item.type === 'ACTION' ? <Text style={styles.messageText}>Nội dung cuộc trò chuyện được chia sẻ.</Text> : null}

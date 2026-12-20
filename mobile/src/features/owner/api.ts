@@ -73,6 +73,15 @@ export async function createOwnerCourt(
   return data;
 }
 
+export async function updateCourtImages(
+  token: string, venueId: string, courtId: string, imageUrls: string[],
+) {
+  const { data } = await http.patch<OwnerCourt>(
+    `/owner/venues/${venueId}/courts/${courtId}`, { imageUrls }, { headers: authHeader(token) },
+  );
+  return data;
+}
+
 export async function fetchOwnerBookingDetail(
   accessToken: string,
   bookingId: string,

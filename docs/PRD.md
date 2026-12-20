@@ -2,6 +2,8 @@
 
 **Trạng thái:** Phạm vi sản phẩm chuyển theo [thiết kế pen.dev](DESIGN.md); chi tiết nghiệp vụ và tiêu chí nghiệm thu các luồng mới chưa đầy đủ. Đây là nguồn phạm vi nghiệp vụ, không coi ví dụ trong hình là quyết định đã duyệt.
 
+**Thanh toán tập trung** — SHUTTLE giữ sân 10 phút, tạo QR theo từng đơn vào tài khoản MB của hệ thống và tự xác nhận qua SePay. Khách và chủ sân cùng nhận thông báo. Chủ sân xem số liệu cơ sở thuộc quyền. Admin xem tổng tiền đã thu và lịch sử giao dịch. Hoa hồng, chi trả và hoàn tiền nằm ngoài phần triển khai này.
+
 **Quyết định Identity mới nhất:** Đăng ký bằng Gmail và mật khẩu tối thiểu 8 ký tự; gửi OTP 6 số đến Gmail để xác minh quyền sở hữu trước khi tạo tài khoản. Đăng nhập bằng Gmail/mật khẩu, không dùng OTP. Quên mật khẩu: gửi OTP đến Gmail, xác minh trước rồi mới cho đặt mật khẩu mới. Tài khoản từ luồng OTP cũ đặt mật khẩu lần đầu qua quên mật khẩu. Giữ chính sách OTP hiện tại: hiệu lực 5 phút, gửi lại sau 60 giây, sai 5 lần khóa 15 phút. Không dùng Google OAuth. Mật khẩu chỉ lưu dưới dạng hash.
 
 ## Người dùng và mục tiêu
@@ -19,7 +21,7 @@ Luồng định hướng: khách tìm cơ sở/sân, xem lịch, xác nhận đ�
 
 ## Chưa chốt
 
-Độ dài khung, giữ chỗ/hết hạn, thời điểm xác nhận, giá theo giờ, QR/thanh toán/đối soát/hoàn tiền, ưu đãi, push, chat, đánh giá, retention và các phần chính sách phiên chưa xác nhận cần BA và các chủ module thống nhất. Đặt trực tiếp và bảo trì cần xác nhận lại. Không tự bổ sung hoặc loại bỏ các chức năng chỉ dựa vào hình hoặc tài liệu cũ.
+Độ dài khung, giá theo giờ, đối soát ngoại lệ, hoàn tiền, ưu đãi, push, chat, đánh giá, retention và các phần chính sách phiên chưa xác nhận cần BA và các chủ module thống nhất. Đặt trực tiếp và bảo trì cần xác nhận lại. Không tự bổ sung hoặc loại bỏ các chức năng chỉ dựa vào hình hoặc tài liệu cũ.
 
 ## Nghiệm thu
 
@@ -31,9 +33,9 @@ Từng feature chỉ được coi hoàn thành khi quy tắc, API và schema đ�
 |---|---|---|
 | Guest/mobile | Xem, tìm cơ sở và lịch trước đăng nhập | Expo foundation và Home mẫu; chưa có danh mục/lịch nghiệp vụ thật. |
 | Identity | Đăng ký Gmail/mật khẩu với OTP email; đăng nhập bằng mật khẩu; quên mật khẩu qua OTP | Có API và UI ba luồng, phiên và migration `0005`; cần chạy kiểm thử PostgreSQL riêng, kiểm tra Android/SMTP thật. Chưa có role enforcement nghiệp vụ. |
-| Khách hàng | Chọn lịch, đặt, xem/hủy đơn; thiết kế thể hiện thanh toán, đánh giá, ưu đãi | Chưa có API, schema hay màn nghiệp vụ hoàn chỉnh; điều kiện hủy theo trạng thái và hoàn tiền chưa chốt. |
-| Chủ sân | Gửi hồ sơ; sau duyệt quản lý nhiều cơ sở và lịch thuộc quyền | Chưa có API hay database nghiệp vụ tương ứng. |
-| Admin | Xét duyệt và tra cứu trong phạm vi được cấp | Chưa có API xét duyệt hay role enforcement; Admin không mặc định điều hành sân. |
+| Khách hàng | Chọn lịch, đặt, xem/hủy đơn; thiết kế thể hiện thanh toán, đánh giá, ưu đãi | Có thanh toán tập trung qua SePay, điều kiện hủy theo trạng thái và hoàn tiền chưa chốt. |
+| Chủ sân | Gửi hồ sơ; sau duyệt quản lý nhiều cơ sở và lịch thuộc quyền | Có quản lý sân và lịch. Không cấu hình QR riêng. |
+| Admin | Xét duyệt và tra cứu trong phạm vi được cấp | Có API xét duyệt và báo cáo thu tiền yêu cầu quyền Admin. Admin không mặc định điều hành sân. |
 
 Các nhóm này không phải cam kết thứ tự phát hành. Xem [ROADMAP.md](ROADMAP.md) để phối hợp phụ thuộc; không lấy số lượng task, bảng hay endpoint trong kế hoạch lịch sử làm tiêu chí hoàn thành.
 
@@ -71,7 +73,7 @@ Tài liệu mô tả nghiệp vụ và phạm vi sản phẩm, không phải thi
 
 Sản phẩm gồm khách chưa đăng nhập, khách hàng, chủ sân và Admin. Các nhóm chức năng theo thiết kế gồm xem/tìm/chia sẻ cơ sở và lịch; đăng nhập Gmail bằng OTP qua email; đặt, thanh toán QR, xem và hủy lịch; đánh giá; ưu đãi; thông báo; tin nhắn; hồ sơ và cài đặt; đăng ký chủ sân, quản lý cơ sở/sân/lịch; Admin duyệt hồ sơ và tra cứu. Chi tiết và trạng thái chưa xác nhận xem DESIGN.md.
 
-**Các quyết định đã xác nhận:** khách được hủy bất cứ lúc nào, không áp dụng giới hạn 4 hoặc 24 giờ; xác thực dùng Gmail và OTP qua email. Thiết kế mô tả thanh toán QR nhưng phương thức xác nhận giao dịch chưa chốt. Thời lượng khung, phạm vi hủy theo trạng thái đơn, hoàn tiền và các quyết định mở khác chưa chốt; không suy diễn từ phần lịch sử bên dưới.
+**Các quyết định đã xác nhận:** khách được hủy bất cứ lúc nào, không áp dụng giới hạn 4 hoặc 24 giờ; xác thực dùng Gmail và OTP qua email. Thanh toán QR tập trung dùng xác nhận tự động qua SePay. Thời lượng khung, phạm vi hủy theo trạng thái đơn, hoàn tiền và các quyết định mở khác chưa chốt; không suy diễn từ phần lịch sử bên dưới.
 
 ---
 

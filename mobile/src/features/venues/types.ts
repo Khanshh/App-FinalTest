@@ -3,6 +3,7 @@ export type VenueSort = 'relevance' | 'price_asc' | 'rating_desc' | 'distance_as
 export type PriceRangeKey = 'ALL' | 'UNDER_100K' | '100K_150K' | 'OVER_150K';
 
 export interface PublicCourt {
+  imageUrls?: string[];
   id: string;
   venueId: string;
   name: string;
@@ -13,6 +14,7 @@ export interface PublicCourt {
 }
 
 export interface VenueSummary {
+  coverUrl?: string | null;
   id: string;
   name: string;
   address: string;

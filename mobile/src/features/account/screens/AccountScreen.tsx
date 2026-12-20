@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
-  Avatar,
   Button,
   Card,
   Chip,
@@ -16,6 +15,7 @@ import {
   useTheme,
 } from 'react-native-paper';
 
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { BottomNav } from '@/components/BottomNav';
 import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -24,13 +24,6 @@ import { fontFamily, spacing } from '@/theme/theme';
 import { fetchBookingStats } from '../api';
 import { useAccount } from '../AccountProvider';
 import type { AccountRoleView } from '../types';
-
-function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'U';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
 
 interface MenuRowProps {
   icon: string;
@@ -138,16 +131,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
           : router.push({ pathname: '/', params: { screen: 'login' } })}
       >
         <Card.Content style={styles.profileRow}>
-          {profile.avatarUrl ? (
-            <Avatar.Image size={56} source={{ uri: profile.avatarUrl }} />
-          ) : (
-            <Avatar.Text
-              size={56}
-              label={initialsOf(profile.fullName || profile.email)}
-              style={{ backgroundColor: theme.colors.primaryContainer }}
-              color={theme.colors.onPrimaryContainer}
-            />
-          )}
+          <ProfileAvatar name={profile.fullName} url={profile.avatarUrl} token={session?.accessToken} />
           <View style={styles.profileInfo}>
             <Text variant="titleMedium" style={[styles.bold, { color: theme.colors.onSurface }]}>
               {profile.fullName || profile.email || t('common.guest')}
@@ -233,19 +217,11 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
         style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
       >
         {isOwnerView ? (
-          <>
-            <MenuRow
-              icon="qrcode"
-              title={t('account.ownerQr')}
-              onPress={() => router.push('/account/owner-qr')}
-            />
-            <Divider />
-            <MenuRow
-              icon="tag-outline"
-              title={t('account.ownerPromotions')}
-              onPress={() => router.push('/account/owner-promotions')}
-            />
-          </>
+          <MenuRow
+            icon="tag-outline"
+            title={t('account.ownerPromotions')}
+            onPress={() => router.push('/account/owner-promotions')}
+          />
         ) : (
           <MenuRow
             icon="ticket-percent-outline"

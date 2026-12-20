@@ -13,6 +13,19 @@
 
 ## Đã triển khai
 
+### Thanh toán tập trung
+
+- `POST /api/v1/bookings` yêu cầu Bearer và `Idempotency-Key`. Giữ chỗ 10 phút, chốt số tiền và tài khoản MB từ cấu hình backend. Cùng khách, khóa và nội dung trả lại đơn cũ. Thiếu cấu hình trả `503 PAYMENT_UNAVAILABLE`.
+- `GET /api/v1/bookings/{id}` chỉ cho khách đứng tên đơn. Trong lúc giữ chỗ, `payment.confirmationMode=SEPAY`, QR chứa tài khoản hệ thống, số tiền và mã riêng. Trả `409 LEGACY_CHECKOUT` nếu còn đơn thủ công chưa hết hạn. Đơn hết hạn hoặc đã xác nhận không có QR.
+- `POST /api/v1/payments/webhooks/sepay` kiểm tra chữ ký HMAC, thời gian, mã, tài khoản, số tiền và hạn giữ sân. Giao dịch hợp lệ chuyển thanh toán thành `PAID`, đơn thành `CONFIRMED` và tạo hai thông báo. Webhook trùng không tạo thêm thông báo hay doanh thu. Khoản muộn hoặc sai không xác nhận sân.
+- Ngừng API `/owner/payment-qrs`, `report-transfer` và `confirm-transfer`. Chủ sân xem đơn đã xác nhận tại cơ sở thuộc quyền qua `GET /api/v1/owner/bookings/{id}`.
+
+### Báo cáo thu tiền của Admin
+
+`GET /api/v1/admin/revenue` yêu cầu Bearer có quyền ADMIN. Nhận `venueId` (UUID), `fromDate`, `toDate` (YYYY-MM-DD, bao gồm hai đầu theo Asia/Ho_Chi_Minh), `page` từ 0 và `size` từ 1 đến 100, mặc định 20. Bỏ lọc để xem toàn bộ. Trả 401 khi thiếu phiên, 403 khi thiếu quyền và 422 khi bộ lọc không hợp lệ.
+
+Trả `totalVnd`, `totalElements` (số đơn đã thu), `daily` (ngày có thu, gồm `day`, `amountVnd`), `venues` (id và tên cho bộ lọc), `page`, `size`, `items`. Mỗi giao dịch gồm `bookingCode`, `venueName`, `courtName`, `reference`, `paidAt`, `amountVnd`, sắp theo thời điểm nhận tiền mới nhất. `todayVnd` và `monthVnd` tính theo cơ sở, độc lập với khoảng ngày. Tiền trả dưới dạng chuỗi số nguyên VND. Các tổng và biểu đồ độc lập với phân trang.
+
 ### Thay đổi trên `v4`
 
 - `GET /api/v1/promotions` yêu cầu Bearer token, trả mảng ưu đãi theo trạng thái chủ sân đã đặt (`ACTIVE`, `UPCOMING`, `ENDED`) và số lượt còn lại `remaining`. Không trả bản nháp, thống kê nội bộ hoặc quyền sử dụng của từng khách. API này chỉ dùng để xem. Việc áp mã và tính giảm giá khi thanh toán chưa được chốt.
@@ -85,6 +98,8 @@ Swagger tại `/docs` liệt kê các thao tác dưới tag `notifications`. M�
 
 | Method và path | Phản hồi 200 | Hành vi |
 |---|---|---|
+| `PUT /api/v1/notifications/device` | `{"registered": true}` | Body `{"token": "<FCM Android>"}`. Gắn thiết bị với phiên hiện tại, thay token cũ. Trả `false` khi máy chủ chưa bật FCM. |
+| `DELETE /api/v1/notifications/device` | `204`, không body | Hủy đăng ký và các lượt gửi đang chờ của phiên hiện tại. Có thể gọi lại. |
 | `GET /api/v1/notifications` | `{items, page, size, totalElements}` | `page` bắt đầu từ 0, mặc định 0. `size` từ 1 đến 100, mặc định 20. Mới nhất trước theo `createdAt DESC, id DESC`. Trang vượt phạm vi trả `items: []` và tổng số của riêng người nhận. |
 | `GET /api/v1/notifications/unread-count` | `{"unreadCount": 3}` | Đếm thông báo có `readAt` bằng `null` trong hộp thư. |
 | `PATCH /api/v1/notifications/{notificationId}/read` | Một đối tượng thông báo | Ghi nhận lần đọc đầu tiên. Gọi lại trả cùng `readAt`. UUID không tồn tại và UUID thuộc hộp thư khác đều trả cùng lỗi 404. |
@@ -93,7 +108,7 @@ Swagger tại `/docs` liệt kê các thao tác dưới tag `notifications`. M�
 
 Mỗi thông báo trả về các trường `id`, `type`, `title`, `body`, `targetKind`, `targetId`, `readAt` và `createdAt`. ID dùng UUID, thời gian dùng ISO 8601 UTC. Cặp trường đích có thể cùng bằng `null`. Hai thao tác PATCH không yêu cầu body và ghi thay đổi trong transaction của request trước khi trả thành công.
 
-Thông báo được tạo bởi service backend trong transaction của nghiệp vụ; không có API cho client tùy ý tạo thông báo. Chưa có sự kiện booking/thanh toán thật nên hộp thư có thể rỗng. Migration `0006_notification_deletion` thêm `deleted_at`; cần nâng cấp database sau khi kiểm tra đúng môi trường.
+Thông báo được tạo bởi service backend trong transaction của nghiệp vụ; không có API cho client tùy ý tạo thông báo. Thanh toán thành công tạo thông báo `checkout` cho khách và `owner_booking` cho chủ sân, cùng `targetId` là ID đơn. Migration `0006_notification_deletion` thêm `deleted_at`; cần nâng cấp database sau khi kiểm tra đúng môi trường.
 
 Lỗi hộp thư dùng `application/problem+json` với `type`, `title`, `status`, `detail`, `instance`, `code` và `requestId`. Mã lỗi gồm `401 AUTHENTICATION_REQUIRED` (kèm `WWW-Authenticate: Bearer`), `404 RESOURCE_NOT_FOUND` và `422 VALIDATION_ERROR` cho tham số phân trang hoặc UUID sai định dạng.
 

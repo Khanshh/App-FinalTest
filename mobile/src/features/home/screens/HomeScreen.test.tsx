@@ -6,9 +6,15 @@ import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import HomeRoute from '@/app/home';
+import { bookingsApi } from '@/features/bookings/api';
+import { vietnamDateKey } from '@/features/bookings/time';
+import { searchVenues } from '@/features/venues/api';
 import { HomeScreen } from './HomeScreen';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() }, usePathname: () => '/home' }));
+jest.mock('@/features/account/useCustomerPromotions', () => ({
+  useCustomerPromotions: () => ({ data: [] }),
+}));
 jest.mock('@/features/notifications/NotificationBell', () => ({ NotificationBell: () => null }));
 jest.mock('@/features/bookings/api', () => ({
   bookingsApi: { list: jest.fn().mockResolvedValue({ items: [{
@@ -37,6 +43,28 @@ function TestProviders({ children }: { children: ReactNode }) {
     </SafeAreaProvider>
   );
 }
+
+it('keeps a usable home without bookings, offers, or venues', async () => {
+  (bookingsApi.list as jest.Mock).mockResolvedValueOnce({ items: [] });
+  jest.mocked(searchVenues).mockResolvedValueOnce([]);
+  await render(<HomeRoute />, { wrapper: TestProviders });
+  expect(await screen.findByText('Chưa có dữ liệu sân')).toBeTruthy();
+  expect(await screen.findByText('Bạn chưa có lịch sắp tới')).toBeTruthy();
+  expect(screen.getAllByLabelText(/Chọn ngày /)).toHaveLength(5);
+  await fireEvent.press(screen.getByText('Bạn chưa có lịch sắp tới'));
+  expect(router.push).toHaveBeenCalledWith('/venues');
+});
+
+it('carries the selected Vietnam date to the venue and quick calendar', async () => {
+  await render(<HomeScreen onGuestLogin={jest.fn()} />, { wrapper: TestProviders });
+  const venue = await screen.findByText('CLB Hải Lâm');
+  const date = vietnamDateKey(new Date(Date.now() + 86400000));
+  await fireEvent.press(screen.getAllByLabelText(/Chọn ngày /)[1]);
+  await fireEvent.press(venue);
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/venues/[id]', params: { id: 'venue-1', date } });
+  await fireEvent.press(screen.getByText('Xem lịch'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/venues/[id]/availability', params: { id: 'venue-1', date } });
+});
 
 it('opens the venue returned by the backend from Home', async () => {
   await render(<HomeScreen fullName="Mai Anh" />, { wrapper: TestProviders });

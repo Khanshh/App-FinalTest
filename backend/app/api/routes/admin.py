@@ -1,7 +1,9 @@
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -20,7 +22,9 @@ from app.admin_directory.service import (
     list_users,
 )
 from app.api.admin_auth import AdminIdentity, require_admin
+from app.booking.revenue import RevenuePage, platform_revenue
 from app.core.database import get_db
+from app.identity.sessions import utc_now
 from app.ownerapplication.schemas import (
     ApplicationDetailResponse,
     ApplicationDocumentDto,
@@ -30,6 +34,7 @@ from app.ownerapplication.schemas import (
     RejectApplicationResponse,
 )
 from app.ownerapplication.service import (
+    application_image,
     approve_application,
     get_application_detail,
     list_applications,
@@ -72,6 +77,13 @@ def admin_mark_application_document_viewed(
     db: Annotated[Session, Depends(get_db)],
 ):
     return mark_document_viewed(db, application_id, document_id)
+
+
+@router.get("/applications/{application_id}/documents/{document_id}/image")
+def admin_document_image(
+    application_id: UUID, document_id: UUID, db: Annotated[Session, Depends(get_db)]
+) -> FileResponse:
+    return application_image(db, application_id, document_id)
 
 
 @router.post("/applications/{application_id}/approve", response_model=ApproveApplicationResponse)
@@ -122,3 +134,19 @@ def admin_list_users(
 @router.get("/users/{user_id}", response_model=AdminUserDetailResponse)
 def admin_get_user(user_id: UUID, db: Annotated[Session, Depends(get_db)]):
     return get_user_detail(db, user_id)
+
+
+@router.get("/revenue", response_model=RevenuePage)
+def admin_revenue(
+    response: Response,
+    db: Annotated[Session, Depends(get_db)],
+    venue_id: Annotated[UUID | None, Query(alias="venueId")] = None,
+    start: Annotated[date | None, Query(alias="fromDate")] = None,
+    end: Annotated[date | None, Query(alias="toDate")] = None,
+    page: Annotated[int, Query(ge=0)] = 0,
+    size: Annotated[int, Query(ge=1, le=100)] = 20,
+):
+    response.headers["Cache-Control"] = "no-store"
+    return platform_revenue(
+        db, now=utc_now(), venue_id=venue_id, start=start, end=end, page=page, size=size
+    )

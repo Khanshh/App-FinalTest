@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
 from app.notifications.models import Notification
+from app.notifications.push import enqueue
 
 
 @dataclass
@@ -49,6 +50,7 @@ def create_notification(
     )
     created = session.scalar(statement)
     if created is not None:
+        enqueue(session, created)
         return created
 
     existing = select(Notification).where(

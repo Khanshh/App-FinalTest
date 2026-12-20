@@ -82,7 +82,11 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
   const slotWidth = effectiveContentWidth < 220 ? '100%' : compact ? '47%' : '31.5%';
   const today = dateKey.format(new Date());
   const [courtId, setCourtId] = useState(venue.courts[0].id);
-  const [date, setDate] = useState(today);
+  const { date: requested } = useLocalSearchParams<{ date?: string }>();
+  const initial = requested && /^\d{4}-\d{2}-\d{2}$/.test(requested)
+    && requested >= today && Number.isFinite(Date.parse(requested))
+    && dateKey.format(new Date(requested)) === requested ? requested : today;
+  const [date, setDate] = useState(initial);
   const [firstDate, setFirstDate] = useState(today);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);

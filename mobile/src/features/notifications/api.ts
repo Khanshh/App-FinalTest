@@ -19,6 +19,15 @@ export const inboxKey = (userId: string | undefined) => ['notifications', userId
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 export const notificationsApi = {
+  async register(token: string, deviceToken: string): Promise<boolean> {
+    const response = await http.put<{ registered: boolean }>(
+      `${path}/device`, { token: deviceToken }, { headers: auth(token) },
+    );
+    return response.data.registered;
+  },
+  async unregister(token: string): Promise<void> {
+    await http.delete(`${path}/device`, { headers: auth(token) });
+  },
   async list(token: string, page: number, size = 20, signal?: AbortSignal): Promise<Page<InboxNotification>> {
     return (await http.get<Page<InboxNotification>>(path, { params: { page, size }, signal, headers: auth(token) })).data;
   },
@@ -39,5 +48,6 @@ export const notificationsApi = {
 export const unreadQuery = (userId: string | undefined, token: string | undefined) => queryOptions({
   queryKey: [...inboxKey(userId), 'unread-count'],
   enabled: !!userId && !!token,
+  refetchInterval: 15_000,
   queryFn: ({ signal }) => notificationsApi.unreadCount(token!, signal),
 });

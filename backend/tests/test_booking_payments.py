@@ -1,6 +1,7 @@
 import hmac
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID, uuid4
 
@@ -10,11 +11,13 @@ from pydantic import ValidationError
 from sqlalchemy import create_engine, delete, func, select
 from sqlalchemy.orm import Session
 
+from app.account.models import OwnerPaymentQr
 from app.account.service import ResourceNotFoundError
 from app.booking import sepay, service
 from app.booking.checkout import VIETNAM_TIME, get_checkout, hold
 from app.booking.models import Booking, BookingSlot, PaymentAttempt, PaymentEvent
 from app.booking.owner_service import get_owner_booking_detail, get_owner_venue_schedule
+from app.booking.revenue import platform_revenue
 from app.booking.schemas import HoldRequest, SepayTransfer
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
@@ -22,6 +25,7 @@ from app.core.problems import ApiProblem
 from app.identity.dependencies import get_current_user
 from app.identity.models import User, UserRole
 from app.main import create_app
+from app.notifications.models import Notification
 from app.venue.models import Court, Venue
 
 
@@ -95,6 +99,15 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(
         db.flush()
         db.add_all([UserRole(user_id=uid, role_code="OWNER") for uid in (first, second)])
         db.add(
+            OwnerPaymentQr(
+                owner_id=first,
+                bank_name="MB Bank",
+                account_number="987654321",
+                account_holder="TEST RECIPIENT",
+                is_default=True,
+            )
+        )
+        db.add(
             Venue(
                 id=venue_id,
                 name="Booking test",
@@ -131,6 +144,7 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(
     late_event_id = event_id + 2
     excess_event_id = event_id + 3
     unmatched_event_id = event_id + 4
+    wrong_account_id = event_id + 5
     unknown_reference = f"{prefix}{uuid4().hex[:16].upper()}"
     foreign_reference = f"{foreign_prefix}{uuid4().hex[:16].upper()}"
 
@@ -179,6 +193,8 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(
         assert all(digit in "0123456789ABCDEF" for digit in reference[-16:])
         qr = parse_qs(urlsplit(checkout.payment.qrImageUrl).query)
         assert qr["des"] == [reference]
+        assert qr["acc"] == [settings.payment_mb_account_number]
+        assert checkout.payment.confirmationMode == "SEPAY"
         assert qr["amount"] == ["240000"]
 
         with Session(engine) as db, TestClient(app) as client:
@@ -252,7 +268,7 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(
             transfer = SepayTransfer(
                 id=event_id,
                 transactionDate=now.strftime("%Y-%m-%d %H:%M:%S"),
-                accountNumber=settings.payment_mb_account_number,
+                accountNumber=checkout.payment.accountNumber,
                 content=f"Thanh toan {reference.lower()}" if reference_field == "content" else "",
                 code=reference.lower() if reference_field == "code" else None,
                 transferType="in",
@@ -271,6 +287,11 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(
                 assert deliver(client, mixed).json() == {"success": True}
                 assert db.get(PaymentEvent, event_id) is None
                 assert get_checkout(db, checkout.id, winner).status == "HELD"
+            wrong_account = transfer.model_copy(
+                update={"id": wrong_account_id, "accountNumber": "999999999"}
+            )
+            assert deliver(client, wrong_account).json() == {"success": True}
+            assert db.get(PaymentEvent, wrong_account_id).result == "ACCOUNT_MISMATCH"
             for wrong_id, wrong_amount in ((mismatch_event_id, 239000), (excess_event_id, 241000)):
                 wrong = transfer.model_copy(update={"id": wrong_id, "transferAmount": wrong_amount})
                 assert deliver(client, wrong).json() == {"success": True}
@@ -286,11 +307,43 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(
             assert db.get(PaymentEvent, unmatched_event_id).result == "UNMATCHED"
             assert db.get(PaymentEvent, unmatched_event_id).payment_attempt_id is None
             assert get_checkout(db, checkout.id, winner).status == "HELD"
+            # A failure writing the second notice rolls back payment, booking and first notice.
+            original_notify = sepay.create_notification
+
+            def fail_owner_notice(*args, **kwargs):
+                if kwargs["target_kind"] == "owner_booking":
+                    raise RuntimeError("notification failed")
+                return original_notify(*args, **kwargs)
+
+            with (
+                patch.object(sepay, "create_notification", side_effect=fail_owner_notice),
+                pytest.raises(RuntimeError, match="notification failed"),
+            ):
+                deliver(client, transfer)
+            db.expire_all()
+            assert get_checkout(db, checkout.id, winner).status == "HELD"
+            assert db.get(PaymentEvent, event_id) is None
+            assert (
+                db.scalar(select(Notification).where(Notification.target_id == checkout.id)) is None
+            )
             assert deliver(client, transfer).json() == {"success": True}
             assert deliver(client, transfer).json() == {"success": True}
+            report = platform_revenue(
+                db, now=now, venue_id=venue_id, start=None, end=None, page=0, size=20
+            )
+            assert report.totalElements == 1 and report.totalVnd == "240000"
+            assert report.items[0].reference == reference
             db.expire_all()
             paid = get_checkout(db, checkout.id, winner)
             assert paid.status == "CONFIRMED" and paid.payment is None
+            notices = db.scalars(
+                select(Notification).where(Notification.target_id == checkout.id)
+            ).all()
+            assert len(notices) == 2
+            assert {(n.recipient_id, n.target_kind) for n in notices} == {
+                (first, "owner_booking"),
+                (winner, "checkout"),
+            }
             owner = db.get(User, first)
             owner_booking = get_owner_booking_detail(db, owner, checkout.id)
             assert owner_booking.paymentStatus == "PAID"
@@ -394,15 +447,18 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(
                             late_event_id,
                             excess_event_id,
                             unmatched_event_id,
+                            wrong_account_id,
                         ]
                     )
                 )
             )
+            db.execute(delete(Notification).where(Notification.target_id.in_(ids)))
             db.execute(delete(PaymentAttempt).where(PaymentAttempt.booking_id.in_(ids)))
             db.execute(delete(BookingSlot).where(BookingSlot.booking_id.in_(ids)))
             db.execute(delete(Booking).where(Booking.customer_id.in_([first, second])))
             db.execute(delete(Court).where(Court.id == court_id))
             db.execute(delete(Venue).where(Venue.id == venue_id))
+            db.execute(delete(OwnerPaymentQr).where(OwnerPaymentQr.owner_id == first))
             db.execute(delete(UserRole).where(UserRole.user_id.in_([first, second])))
             db.execute(delete(User).where(User.id.in_([first, second])))
         engine.dispose()

@@ -19,6 +19,7 @@ import {
   fetchOwnerVenueSchedule,
   submitOwnerApplication,
   updateOwnerApplication,
+  updateCourtImages,
 } from './api';
 import type {
   OwnerApplication,
@@ -51,6 +52,7 @@ interface OwnerContextValue {
   selectedVenueId: string;
   setSelectedVenueId: (venueId: string) => void;
   getVenueSchedule: (venueId: string, dateIso: string, courtId?: string) => Promise<OwnerVenueSchedule>;
+  saveCourtImages: (venueId: string, courtId: string, urls: string[]) => Promise<void>;
   addCourt: (venueId: string, payload: OwnerCourtCreatePayload) => Promise<OwnerCourt>;
   getBookingDetail: (bookingId: string) => Promise<OwnerBookingDetail | null>;
 }
@@ -108,6 +110,17 @@ function OwnerState({ children }: PropsWithChildren) {
     return token;
   }, [token]);
 
+  async function refreshCourts(id: string) {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: venuesKey }),
+      client.invalidateQueries({ queryKey: ['owner-venue-schedule', userId, id] }),
+      client.invalidateQueries({ queryKey: ['venue-detail', id] }),
+      client.invalidateQueries({ queryKey: ['home-venues'] }),
+      client.invalidateQueries({ queryKey: ['venue-search'] }),
+      client.invalidateQueries({ queryKey: ['venue', id] }),
+    ]);
+  }
+
   function rememberApplication(application: OwnerApplication) {
     client.setQueryData<OwnerApplication[]>(applicationsKey, current => [
       application, ...(current ?? []).filter(item => item.id !== application.id),
@@ -141,14 +154,13 @@ function OwnerState({ children }: PropsWithChildren) {
       return rememberApplication(application);
     },
     venues, selectedVenueId, setSelectedVenueId, getVenueSchedule, getBookingDetail,
+    saveCourtImages: async (id, courtId, urls) => {
+      await updateCourtImages(requireToken(), id, courtId, urls);
+      await refreshCourts(id);
+    },
     addCourt: async (id, payload) => {
       const court = await createOwnerCourt(requireToken(), id, payload);
-      await Promise.all([
-        client.invalidateQueries({ queryKey: venuesKey }),
-        client.invalidateQueries({ queryKey: ['owner-venue-schedule', userId, id] }),
-        client.invalidateQueries({ queryKey: ['venue-detail', id] }),
-        client.invalidateQueries({ queryKey: ['home-venues'] }),
-      ]);
+      await refreshCourts(id);
       return court;
     },
   };

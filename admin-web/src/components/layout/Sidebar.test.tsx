@@ -6,7 +6,7 @@ import { Sidebar } from './Sidebar';
 
 afterEach(cleanup);
 
-it('renders exactly the four admin navigation links', () => {
+it('renders the admin navigation links including revenue', () => {
   render(
     <MemoryRouter>
       <Sidebar />
@@ -18,6 +18,7 @@ it('renders exactly the four admin navigation links', () => {
     ['Duyệt hồ sơ', '/admin/applications'],
     ['Chủ sân', '/admin/owners'],
     ['Người dùng', '/admin/users'],
+    ['Doanh thu', '/admin/revenue'],
     ['Tài khoản', '/admin'],
   ]);
 });

@@ -78,6 +78,7 @@ function checkoutResponse(id = 'real-booking-id'): Checkout {
     id, bookingCode: 'SHT-0123456789ABCDEF', status: 'HELD', quote, playerCount: 4,
     holdExpiresAt: expiresAt, confirmedAt: null, serverTime: new Date(now).toISOString(),
     payment: {
+      confirmationMode: 'SEPAY',
       reference: 'SHT0123456789ABCDEF', amountVnd: quote.totalVnd, bankName: 'MB Bank',
       recipientName: 'Test Merchant', accountNumber: '0100000001',
       qrImageUrl: 'https://example.com/test-qr', expiresAt,
@@ -208,6 +209,16 @@ it('requires actual selection data when an obsolete development link opens confi
   expect(holdBooking).not.toHaveBeenCalled();
 });
 
+it('does not show a personal QR from a legacy checkout server', async () => {
+  const checkout = prepareCheckoutRoute();
+  jest.mocked(readCheckout).mockResolvedValueOnce({
+    ...checkout, payment: { ...checkout.payment!, confirmationMode: 'OWNER' },
+  } as unknown as Checkout);
+  await renderScreen(<BookingPayment />);
+  expect(await screen.findByText(/Chưa xác minh được tài khoản/)).toBeTruthy();
+  expect(screen.queryByLabelText('Mã QR thanh toán')).toBeNull();
+});
+
 it('shows the server QR and full payment details and can retry the image', async () => {
   const checkout = prepareCheckoutRoute();
   const payment = {
@@ -219,6 +230,8 @@ it('shows the server QR and full payment details and can retry the image', async
   try {
     await renderScreen(<BookingPayment />);
     const qr = await screen.findByLabelText('Mã QR thanh toán');
+    expect(screen.queryByText('Tôi đã chuyển khoản')).toBeNull();
+    expect(screen.getByText(/SHUTTLE tự động xác nhận/)).toBeTruthy();
     expect(qr.props.source).toEqual({ uri: payment.qrImageUrl });
     expect(screen.getByText(checkout.bookingCode)).toBeTruthy();
     expect(screen.getByText(payment.accountNumber)).toBeTruthy();

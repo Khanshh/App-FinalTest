@@ -1,7 +1,6 @@
 import { http } from '@/lib/http';
 import type {
   CustomerPromotion,
-  OwnerPaymentQr,
   OwnerPromotion,
   PromotionStatus,
   SupportCategory,
@@ -66,30 +65,6 @@ export async function updateAccountProfile(
     roles: data.roles ?? [],
     isOwner: Boolean(data.isOwner),
   };
-}
-
-export async function fetchOwnerPaymentQrs(accessToken: string): Promise<OwnerPaymentQr[]> {
-  const { data } = await http.get<OwnerPaymentQr[]>('/owner/payment-qrs', {
-    headers: authHeader(accessToken),
-  });
-  return data;
-}
-
-export async function saveOwnerPaymentQr(
-  accessToken: string,
-  payload: {
-    id?: string;
-    bankName: string;
-    accountNumber: string;
-    accountHolder: string;
-    qrImageUrl: string | null;
-    isDefault: boolean;
-  },
-): Promise<OwnerPaymentQr> {
-  const { data } = await http.put<OwnerPaymentQr>('/owner/payment-qrs', payload, {
-    headers: authHeader(accessToken),
-  });
-  return data;
 }
 
 export async function fetchCustomerPromotions(accessToken: string, signal?: AbortSignal) {

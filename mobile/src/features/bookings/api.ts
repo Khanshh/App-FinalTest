@@ -66,7 +66,7 @@ export interface BookingSelection {
 }
 
 export interface BookingQuote extends BookingSelection {
-  venue: { id: string; name: string; address: string | null };
+  venue: { id: string; name: string; address: string | null; contactPhone?: string | null };
   court: { id: string; name: string; description: string | null };
   durationMinutes: number;
   hourlyPriceVnd: string;
@@ -88,6 +88,7 @@ export interface Checkout {
     bankName: string;
     recipientName: string;
     accountNumber: string;
+    confirmationMode: 'SEPAY';
     qrImageUrl: string;
     expiresAt: string;
   } | null;
