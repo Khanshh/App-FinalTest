@@ -12,6 +12,7 @@ from app.venue.service import (
     VenueNotFoundError,
     VenueSearchParams,
     get_public_venue_detail,
+    public_court_photo,
     search_public_venues,
 )
 
@@ -57,6 +58,14 @@ def list_venues(
         return search_public_venues(db, params)
     except SQLAlchemyError:
         return problem(503, "VENUE_SEARCH_UNAVAILABLE", "Tạm thời chưa thể tìm kiếm sân.")
+
+
+@router.get("/courts/{court_id}/images/{asset_id}")
+def court_photo(court_id: UUID, asset_id: UUID, db: Database):
+    try:
+        return public_court_photo(db, court_id, asset_id)
+    except VenueNotFoundError:
+        return problem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy ảnh sân.")
 
 
 @router.get("/{venue_id}", response_model=PublicVenueDetailDto)

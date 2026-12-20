@@ -19,6 +19,7 @@ class VenueResponse(BaseModel):
 
 
 class PublicCourtDto(BaseModel):
+    imageUrls: list[str] = Field(default_factory=list)
     id: UUID
     venueId: UUID
     name: str
@@ -29,6 +30,7 @@ class PublicCourtDto(BaseModel):
 
 
 class PublicVenueSummaryDto(BaseModel):
+    coverUrl: str | None = None
     id: UUID
     name: str
     address: str

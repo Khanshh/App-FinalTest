@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse
 
 from app.core.problems import ApiProblem
 from app.identity.dependencies import CurrentUser, Database
+from app.media.images import ImagePurpose
 from app.media.schemas import MediaResponse
 from app.media.service import create_image_asset, get_image_asset
 from app.media.storage import (
@@ -25,6 +26,7 @@ def upload_media(
     user: CurrentUser,
     db: Database,
     file: Annotated[UploadFile, File()],
+    purpose: ImagePurpose | None = None,
 ) -> MediaResponse:
     try:
         header = file.file.read(12)
@@ -39,6 +41,10 @@ def upload_media(
         raise ApiProblem(413, "FILE_TOO_LARGE", "Ảnh tối đa 5 MiB, video MP4 tối đa 30 MiB.")
     try:
         if is_video:
+            if purpose:
+                raise ApiProblem(
+                    415, "UNSUPPORTED_IMAGE_TYPE", "Chỉ chấp nhận ảnh JPEG, PNG, WebP."
+                )
             if not valid_mp4_video(data):
                 raise ApiProblem(400, "INVALID_VIDEO", "Tệp MP4 phải chứa video hợp lệ.")
             mime_type = "video/mp4"
@@ -51,7 +57,7 @@ def upload_media(
     except InvalidImage:
         raise ApiProblem(400, "INVALID_IMAGE", "Dữ liệu ảnh không hợp lệ.") from None
 
-    asset = create_image_asset(db, user, data, mime_type)
+    asset = create_image_asset(db, user, data, mime_type, purpose=purpose)
     return MediaResponse(
         id=asset.id,
         url=f"/api/v1/media/{asset.id}",

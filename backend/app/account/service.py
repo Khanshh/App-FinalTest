@@ -20,6 +20,7 @@ from app.account.schemas import (
 from app.booking.statistics import CustomerStats, customer_stats, owner_totals
 from app.identity.models import User, UserRole
 from app.identity.otp import utc_now
+from app.media.images import image_id, require_images
 
 
 class ForbiddenError(Exception):
@@ -54,7 +55,7 @@ def _to_profile_dto(user: User, profile: UserProfile | None, roles: list[str]) -
         email=user.email,
         fullName=user.full_name,
         phone=user.phone,
-        avatarUrl=profile.avatar_url if profile else None,
+        avatarUrl=profile.avatar_url if profile and image_id(profile.avatar_url) else None,
         dateOfBirth=profile.date_of_birth if profile else None,
         area=profile.area if profile else None,
         gender=profile.gender if profile else None,  # type: ignore[arg-type]
@@ -150,6 +151,8 @@ def update_profile(db: Session, user: User, body: ProfileUpdateRequest) -> Profi
         if "phone" in fields:
             db_user.phone = body.phone
         if "avatarUrl" in fields:
+            if body.avatarUrl:
+                require_images(db, user.id, [body.avatarUrl], "avatar")
             profile.avatar_url = body.avatarUrl
         if "dateOfBirth" in fields:
             profile.date_of_birth = body.dateOfBirth

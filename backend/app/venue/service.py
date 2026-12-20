@@ -1,12 +1,15 @@
+import json
 import unicodedata
 from dataclasses import dataclass
 from uuid import UUID
 
+from fastapi.responses import FileResponse
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from app.booking.availability import available_counts_today
 from app.identity.otp import utc_now
+from app.media.images import image_file, image_id
 from app.reviews.service import venue_ratings
 from app.venue.models import Court, Venue
 from app.venue.schemas import (
@@ -188,6 +191,27 @@ def _venue_metrics(
     }
 
 
+def _court_photos(court: Court) -> dict[UUID, str]:
+    try:
+        photos = json.loads(court.image_urls or "[]")
+    except json.JSONDecodeError:
+        return {}
+    if not isinstance(photos, list):
+        return {}
+    return {
+        asset_id: f"/api/v1/venues/courts/{court.id}/images/{asset_id}"
+        for url in photos
+        if isinstance(url, str) and (asset_id := image_id(url))
+    }
+
+
+def public_court_photo(db: Session, court_id: UUID, asset_id: UUID) -> FileResponse:
+    court, venue = get_public_court(db, court_id)
+    if asset_id not in _court_photos(court):
+        raise VenueNotFoundError
+    return image_file(db, venue.owner_id, asset_id, "court")
+
+
 def _build_summary(
     venue: Venue, courts: list[Court], query: str, metrics: _Metrics
 ) -> PublicVenueSummaryDto:
@@ -199,6 +223,7 @@ def _build_summary(
         else []
     )
     return PublicVenueSummaryDto(
+        coverUrl=next((url for court in courts for url in _court_photos(court).values()), None),
         id=venue.id,
         name=venue.name,
         address=venue.address or "",
@@ -367,6 +392,7 @@ def get_public_venue_detail(db: Session, venue_id: UUID) -> PublicVenueDetailDto
         opening, closing = court_operating_hours(court, venue)
         court_details.append(
             PublicCourtDto(
+                imageUrls=list(_court_photos(court).values()),
                 id=court.id,
                 venueId=court.venue_id,
                 name=court.name,
