@@ -1,22 +1,21 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   Button,
   Card,
-  Chip,
+  Icon,
   ProgressBar,
-  SegmentedButtons,
   Text,
-  useTheme,
 } from 'react-native-paper';
 
-import { Screen } from '@/components/Screen';
 import { FeedbackState } from '@/components/FeedbackState';
+import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
 import { formatVnd } from '@/features/venues/searchLogic';
-import { spacing } from '@/theme/theme';
+import { fontFamily, spacing, useDesignColors } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
+import { formatViDate } from '../components/CalendarDatePicker';
 import type { OwnerPromotion, PromotionStatus } from '../types';
 import { useOwnerPromotions } from '../useOwnerPromotions';
 
@@ -29,13 +28,30 @@ function formatDiscountBadge(promo: OwnerPromotion): string {
   return `GIẢM ${promo.discountValue}đ`;
 }
 
+function statusMeta(status: PromotionStatus, t: (key: string) => string): { label: string; isActive: boolean } {
+  if (status === 'ACTIVE') return { label: t('promo.tabActive'), isActive: true };
+  if (status === 'UPCOMING') return { label: t('promo.tabUpcoming'), isActive: false };
+  if (status === 'ENDED') return { label: t('promo.tabEnded'), isActive: false };
+  return { label: t('promo.tabDraft'), isActive: false };
+}
+
 export function OwnerPromotionsScreen() {
   const router = useRouter();
-  const theme = useTheme();
+  const colors = useDesignColors();
   const { t } = useAccount();
   const { session } = useSession();
   const query = useOwnerPromotions();
   const [tab, setTab] = useState<PromotionStatus>('ACTIVE');
+
+  const counts = useMemo(() => {
+    const items = query.data?.items ?? [];
+    return {
+      ACTIVE: items.filter((i) => i.status === 'ACTIVE').length,
+      UPCOMING: items.filter((i) => i.status === 'UPCOMING').length,
+      ENDED: items.filter((i) => i.status === 'ENDED').length,
+      DRAFT: items.filter((i) => i.status === 'DRAFT').length,
+    };
+  }, [query.data]);
 
   const filtered = useMemo(
     () => query.data?.items.filter((item) => item.status === tab) ?? [],
@@ -44,103 +60,133 @@ export function OwnerPromotionsScreen() {
 
   if (!session) return <Screen><FeedbackState kind="empty" message="Đăng nhập để quản lý ưu đãi." /></Screen>;
   if (query.isPending) return <Screen><FeedbackState kind="loading" /></Screen>;
-  if (query.isError) return <Screen><FeedbackState kind="error" message={query.error.message}
-    onRetry={() => void query.refetch()} /></Screen>;
+  if (query.isError) {
+    return (
+      <Screen>
+        <FeedbackState kind="error" message={query.error.message} onRetry={() => void query.refetch()} />
+      </Screen>
+    );
+  }
+
   const { totalUsed, activeCount, totalDiscountVnd } = query.data;
+
+  const tabs: { value: PromotionStatus; label: string }[] = [
+    { value: 'ACTIVE', label: `${t('promo.tabActive')} (${counts.ACTIVE})` },
+    { value: 'UPCOMING', label: t('promo.tabUpcoming') },
+    { value: 'ENDED', label: t('promo.tabEnded') },
+    { value: 'DRAFT', label: t('promo.tabDraft') },
+  ];
 
   return (
     <Screen>
-      <View style={styles.statsRow}>
-        <View style={[styles.statBox, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
-          <Text variant="titleLarge" style={styles.bold}>
-            {totalUsed}
-          </Text>
-          <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-            {t('promo.statUsed')}
-          </Text>
+      <View style={[styles.statsStrip, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+        <View style={styles.statBox}>
+          <Text style={[styles.statNum, { color: colors.ink }]}>{totalUsed}</Text>
+          <Text style={[styles.statLabel, { color: colors.muted }]}>{t('promo.statUsed')}</Text>
         </View>
-        <View style={[styles.statBox, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
-          <Text variant="titleLarge" style={[styles.bold, { color: theme.colors.primary }]}>
-            {activeCount}
-          </Text>
-          <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-            {t('promo.statApplied')}
-          </Text>
+        <View style={[styles.statSep, { backgroundColor: colors.line }]} />
+        <View style={styles.statBox}>
+          <Text style={[styles.statNum, { color: colors.accent }]}>{activeCount}</Text>
+          <Text style={[styles.statLabel, { color: colors.muted }]}>{t('promo.statApplied')}</Text>
         </View>
-        <View style={[styles.statBox, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
-          <Text variant="titleLarge" style={styles.bold}>
+        <View style={[styles.statSep, { backgroundColor: colors.line }]} />
+        <View style={styles.statBox}>
+          <Text style={[styles.statNum, { color: colors.ink }]} numberOfLines={1}>
             {formatVnd(totalDiscountVnd)}
           </Text>
-          <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-            {t('promo.statTotalDiscount')}
-          </Text>
+          <Text style={[styles.statLabel, { color: colors.muted }]}>{t('promo.statTotalDiscount')}</Text>
         </View>
       </View>
 
-      <SegmentedButtons
-        value={tab}
-        onValueChange={(value) => setTab(value as PromotionStatus)}
-        density="small"
-        buttons={[
-          { value: 'ACTIVE', label: t('promo.tabActive') },
-          { value: 'UPCOMING', label: t('promo.tabUpcoming') },
-          { value: 'ENDED', label: t('promo.tabEnded') },
-          { value: 'DRAFT', label: t('promo.tabDraft') },
-        ]}
-      />
+      <View style={styles.tabRow}>
+        {tabs.map((item) => {
+          const active = tab === item.value;
+          return (
+            <Pressable
+              key={item.value}
+              accessibilityRole="button"
+              onPress={() => setTab(item.value)}
+              style={[
+                styles.tabPill,
+                {
+                  backgroundColor: active ? colors.accent : colors.surface,
+                  borderColor: active ? colors.accent : colors.line,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.tabText,
+                  { color: active ? colors.onAccent : colors.muted },
+                ]}
+              >
+                {item.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
 
       {filtered.length === 0 ? (
         <Card
           mode="outlined"
-          style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
+          style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.line }]}
         >
           <Card.Content style={styles.emptyBox}>
-            <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>
-              {t('promo.empty')}
-            </Text>
+            <Icon source="tag-outline" size={30} color={colors.faint} />
+            <Text style={[styles.emptyText, { color: colors.muted }]}>{t('promo.empty')}</Text>
           </Card.Content>
         </Card>
       ) : (
         filtered.map((promo) => {
           const progress = promo.totalQuantity > 0 ? Math.min(1, promo.usedCount / promo.totalQuantity) : 0;
+          const meta = statusMeta(promo.status, t);
           return (
             <Card
               key={promo.id}
               mode="outlined"
-              style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
+              style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.line }]}
             >
               <Card.Content style={styles.cardContent}>
                 <View style={styles.cardHeader}>
-                  <Chip compact style={{ backgroundColor: theme.colors.primaryContainer }}>
-                    {formatDiscountBadge(promo)}
-                  </Chip>
-                  <Text variant="labelSmall" style={{ color: theme.colors.primary }}>
-                    • {promo.status}
-                  </Text>
+                  <View style={[styles.discountPill, { backgroundColor: colors.accentSoft }]}>
+                    <Text style={[styles.discountPillText, { color: colors.accent }]}>
+                      {formatDiscountBadge(promo)}
+                    </Text>
+                  </View>
+                  <View style={styles.statusRow}>
+                    <View
+                      style={[
+                        styles.statusDot,
+                        { backgroundColor: meta.isActive ? colors.accent : colors.faint },
+                      ]}
+                    />
+                    <Text style={[styles.statusText, { color: meta.isActive ? colors.accent : colors.muted }]}>
+                      {meta.label}
+                    </Text>
+                  </View>
                 </View>
 
-                <Text variant="titleMedium" style={styles.bold}>
-                  {promo.title}
-                </Text>
-                <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                <Text style={[styles.cardTitle, { color: colors.ink }]}>{promo.title}</Text>
+                <Text style={[styles.cardSub, { color: colors.muted }]}>
                   {promo.venueName} · {promo.courtScope} · {promo.timeWindow}
                 </Text>
 
-                <ProgressBar progress={progress} color={theme.colors.primary} style={styles.progress} />
+                <ProgressBar progress={progress} color={colors.accent} style={[styles.progress, { backgroundColor: colors.surface }]} />
 
                 <View style={styles.cardFooter}>
-                  <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                    {promo.usedCount}/{promo.totalQuantity} · {promo.startDate} → {promo.endDate}
+                  <Text style={[styles.footerMeta, { color: colors.muted }]}>
+                    {promo.usedCount}/{promo.totalQuantity} đã dùng · {formatViDate(promo.startDate)} – {formatViDate(promo.endDate)}
                   </Text>
-                  <Button
-                    mode="text"
-                    compact
+                  <Pressable
+                    accessibilityRole="button"
                     onPress={() =>
                       router.push({ pathname: '/account/create-promotion', params: { id: promo.id } })
                     }
+                    style={[styles.editPill, { backgroundColor: colors.surface, borderColor: colors.line }]}
                   >
-                    {t('common.edit')}
-                  </Button>
+                    <Text style={[styles.editText, { color: colors.ink }]}>{t('common.edit')}</Text>
+                  </Pressable>
                 </View>
               </Card.Content>
             </Card>
@@ -148,16 +194,17 @@ export function OwnerPromotionsScreen() {
         })
       )}
 
-      <View style={[styles.noteBox, { backgroundColor: theme.colors.primaryContainer }]}>
-        <Text variant="bodySmall" style={{ color: theme.colors.onPrimaryContainer }}>
-          {t('promo.publishNote')}
-        </Text>
+      <View style={[styles.noteBox, { backgroundColor: colors.accentSoft }]}>
+        <Icon source="information-outline" size={18} color={colors.accent} />
+        <Text style={[styles.noteText, { color: colors.ink }]}>{t('promo.publishNote')}</Text>
       </View>
 
       <Button
         mode="contained"
+        icon="plus"
         onPress={() => router.push('/account/create-promotion')}
-        style={styles.cta}
+        style={[styles.cta, { backgroundColor: colors.accent }]}
+        textColor={colors.onAccent}
       >
         {t('promo.createNew')}
       </Button>
@@ -166,23 +213,43 @@ export function OwnerPromotionsScreen() {
 }
 
 const styles = StyleSheet.create({
-  statsRow: { flexDirection: 'row', gap: spacing.sm },
-  statBox: {
-    flex: 1,
-    minWidth: 0,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingVertical: spacing.md,
+  statsStrip: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingVertical: 14,
   },
-  bold: { fontWeight: '700' },
-  card: { borderRadius: 16 },
-  cardContent: { gap: spacing.xs },
-  cardHeader: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'space-between', alignItems: 'center' },
-  progress: { height: 6, borderRadius: 999, marginVertical: 4 },
-  cardFooter: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'space-between', alignItems: 'center' },
-  emptyBox: { paddingVertical: spacing.lg, alignItems: 'center' },
-  noteBox: { padding: spacing.md, borderRadius: 12 },
-  cta: { borderRadius: 12, paddingVertical: 4 },
+  statBox: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingHorizontal: 6 },
+  statSep: { width: 1, height: 32 },
+  statNum: { fontFamily: fontFamily.semibold, fontSize: 18 },
+  statLabel: { fontFamily: fontFamily.regular, fontSize: 11, textAlign: 'center' },
+  tabRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tabPill: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  tabText: { fontFamily: fontFamily.semibold, fontSize: 12 },
+  card: { borderRadius: 18 },
+  cardContent: { gap: 8 },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  discountPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
+  discountPillText: { fontFamily: fontFamily.semibold, fontSize: 11.5 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  statusText: { fontFamily: fontFamily.medium, fontSize: 12 },
+  cardTitle: { fontFamily: fontFamily.semibold, fontSize: 15 },
+  cardSub: { fontFamily: fontFamily.regular, fontSize: 12.5 },
+  progress: { height: 6, borderRadius: 999, marginVertical: 2 },
+  cardFooter: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  footerMeta: { fontFamily: fontFamily.regular, fontSize: 11.5, flex: 1 },
+  editPill: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, borderWidth: 1 },
+  editText: { fontFamily: fontFamily.semibold, fontSize: 12 },
+  emptyBox: { paddingVertical: 28, alignItems: 'center', gap: 8 },
+  emptyText: { fontFamily: fontFamily.regular, fontSize: 13, textAlign: 'center' },
+  noteBox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14 },
+  noteText: { flex: 1, fontFamily: fontFamily.regular, fontSize: 12.5, lineHeight: 18 },
+  cta: { borderRadius: 14, paddingVertical: 4 },
 });
