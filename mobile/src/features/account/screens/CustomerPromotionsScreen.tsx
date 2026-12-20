@@ -1,20 +1,21 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Card, Chip, Icon, SegmentedButtons, Text, useTheme } from 'react-native-paper';
+import { Card, Icon, Text } from 'react-native-paper';
 
 import { FeedbackState } from '@/components/FeedbackState';
-import { useCustomerPromotions } from '../useCustomerPromotions';
 import { Screen } from '@/components/Screen';
-import { spacing } from '@/theme/theme';
+import { fontFamily, spacing, useDesignColors } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
+import { formatViDate } from '../components/CalendarDatePicker';
 import type { CustomerPromotion, PromotionStatus } from '../types';
+import { useCustomerPromotions } from '../useCustomerPromotions';
 
 function formatShortDiscount(promo: CustomerPromotion): string {
-  if (promo.discountType === 'PERCENT') return `-${promo.discountValue}%`;
+  if (promo.discountType === 'PERCENT') return `GIẢM ${promo.discountValue}%`;
   const num = Number(promo.discountValue);
-  if (Number.isFinite(num) && num >= 1000) return `-${Math.round(num / 1000)}K`;
-  return `-${promo.discountValue}đ`;
+  if (Number.isFinite(num) && num >= 1000) return `GIẢM ${Math.round(num / 1000)}K`;
+  return `GIẢM ${promo.discountValue}đ`;
 }
 
 function formatVnd(raw: string): string {
@@ -25,7 +26,7 @@ function formatVnd(raw: string): string {
 
 export function CustomerPromotionsScreen() {
   const router = useRouter();
-  const theme = useTheme();
+  const colors = useDesignColors();
   const { t } = useAccount();
   const query = useCustomerPromotions();
   const [tab, setTab] = useState<Exclude<PromotionStatus, 'DRAFT'>>('ACTIVE');
@@ -33,107 +34,107 @@ export function CustomerPromotionsScreen() {
   if (!query.isEnabled) return <Screen><FeedbackState kind="empty" message="Đăng nhập để xem ưu đãi." /></Screen>;
   if (query.isPending) return <Screen><FeedbackState kind="loading" /></Screen>;
   if (query.isError) {
-    return <Screen><FeedbackState kind="error" message="Không tải được ưu đãi." onRetry={() => void query.refetch()} /></Screen>;
+    return (
+      <Screen>
+        <FeedbackState kind="error" message="Không tải được ưu đãi." onRetry={() => void query.refetch()} />
+      </Screen>
+    );
   }
 
-  const visiblePromotions = query.data.filter(item => item.status === tab);
+  const visiblePromotions = query.data.filter((item) => item.status === tab);
+
+  const tabs: { value: Exclude<PromotionStatus, 'DRAFT'>; label: string }[] = [
+    { value: 'ACTIVE', label: 'Đang diễn ra' },
+    { value: 'UPCOMING', label: 'Sắp diễn ra' },
+    { value: 'ENDED', label: 'Đã kết thúc' },
+  ];
 
   return (
     <Screen>
-      <SegmentedButtons
-        value={tab}
-        onValueChange={(value) => setTab(value as Exclude<PromotionStatus, 'DRAFT'>)}
-        density="small"
-        buttons={[
-          { value: 'ACTIVE', label: 'Đang diễn ra' },
-          { value: 'UPCOMING', label: 'Sắp diễn ra' },
-          { value: 'ENDED', label: 'Đã kết thúc' },
-        ]}
-      />
+      <View style={styles.tabRow}>
+        {tabs.map((item) => {
+          const active = tab === item.value;
+          return (
+            <Pressable
+              key={item.value}
+              accessibilityRole="button"
+              onPress={() => setTab(item.value)}
+              style={[
+                styles.tabPill,
+                {
+                  backgroundColor: active ? colors.accent : colors.surface,
+                  borderColor: active ? colors.accent : colors.line,
+                },
+              ]}
+            >
+              <Text style={[styles.tabText, { color: active ? colors.onAccent : colors.muted }]}>
+                {item.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
 
       {visiblePromotions.length === 0 ? (
         <Card
           mode="outlined"
-          style={[
-            styles.card,
-            { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
-          ]}
+          style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.line }]}
         >
           <Card.Content style={styles.emptyBox}>
-            <Icon source="ticket-percent-outline" size={36} color={theme.colors.onSurfaceVariant} />
-            <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>
-              {t('promo.empty')}
-            </Text>
+            <Icon source="ticket-percent-outline" size={34} color={colors.faint} />
+            <Text style={[styles.emptyText, { color: colors.muted }]}>{t('promo.empty')}</Text>
           </Card.Content>
         </Card>
       ) : (
         <View style={styles.listGap}>
-          {visiblePromotions.map((promo) => {
-            return (
-              <Card
-                key={promo.id}
-                mode="outlined"
-                style={[
-                  styles.card,
-                  {
-                    backgroundColor: theme.colors.surface,
-                    borderColor: theme.colors.outlineVariant,
-                  },
+          {visiblePromotions.map((promo) => (
+            <Card
+              key={promo.id}
+              mode="outlined"
+              style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.line }]}
+            >
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  router.push({ pathname: '/account/promotion-detail', params: { id: promo.id } })
+                }
+                style={({ pressed }) => [
+                  styles.voucherCard,
+                  pressed && { backgroundColor: colors.surface },
                 ]}
               >
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() =>
-                    router.push({ pathname: '/account/promotion-detail', params: { id: promo.id } })
-                  }
-                  style={({ pressed }) => [
-                    styles.voucherRow,
-                    pressed && { backgroundColor: theme.colors.surfaceVariant },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.discountBadge,
-                      { backgroundColor: theme.colors.primaryContainer },
-                    ]}
-                  >
-                    <Icon
-                      source="ticket-percent-outline"
-                      size={20}
-                      color={theme.colors.onPrimaryContainer}
-                    />
-                    <Text
-                      variant="titleSmall"
-                      style={[styles.bold, { color: theme.colors.onPrimaryContainer }]}
-                    >
+                <View style={styles.topRow}>
+                  <View style={[styles.discountPill, { backgroundColor: colors.accentSoft }]}>
+                    <Text style={[styles.discountPillText, { color: colors.accent }]}>
                       {formatShortDiscount(promo)}
                     </Text>
                   </View>
+                  <Text style={[styles.remainText, { color: colors.accent }]}>
+                    Còn {promo.remaining} lượt
+                  </Text>
+                </View>
 
-                  <View style={styles.voucherBody}>
-                    <Text variant="titleSmall" style={styles.bold} numberOfLines={1}>
-                      {promo.title}
-                    </Text>
-                    <Text
-                      variant="bodySmall"
-                      numberOfLines={1}
-                      style={{ color: theme.colors.onSurfaceVariant }}
-                    >
-                      {promo.venueName} · {promo.timeWindow}
-                    </Text>
-                    <View style={styles.metaRow}>
-                      <Chip compact>Đơn từ {formatVnd(promo.minOrderVnd)}</Chip>
-                      <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                        Còn {promo.remaining} lượt · HSD {promo.endDate}
-                      </Text>
-                    </View>
+                <Text style={[styles.title, { color: colors.ink }]} numberOfLines={2}>
+                  {promo.title}
+                </Text>
+                <Text style={[styles.sub, { color: colors.muted }]} numberOfLines={1}>
+                  {promo.venueName} · {promo.timeWindow}
+                </Text>
+
+                <View style={[styles.divider, { backgroundColor: colors.line }]} />
+
+                <View style={styles.footerRow}>
+                  <Text style={[styles.meta, { color: colors.muted }]}>
+                    Đơn từ {formatVnd(promo.minOrderVnd)} · HSD {formatViDate(promo.endDate)}
+                  </Text>
+                  <View style={styles.detailLink}>
+                    <Text style={[styles.detailLinkText, { color: colors.accent }]}>Chi tiết</Text>
+                    <Icon source="chevron-right" size={16} color={colors.accent} />
                   </View>
-
-                  <Icon source="chevron-right" size={20} color={theme.colors.onSurfaceVariant} />
-                </Pressable>
-              </Card>
-            );
-          })}
+                </View>
+              </Pressable>
+            </Card>
+          ))}
         </View>
       )}
     </Screen>
@@ -141,24 +142,28 @@ export function CustomerPromotionsScreen() {
 }
 
 const styles = StyleSheet.create({
+  tabRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tabPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  tabText: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
   listGap: { gap: spacing.sm },
-  card: { borderRadius: 16, overflow: 'hidden' },
+  card: { borderRadius: 18, overflow: 'hidden' },
   emptyBox: { alignItems: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
-  voucherRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: spacing.md,
-    gap: spacing.md,
-  },
-  discountBadge: {
-    width: 68,
-    height: 68,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-  },
-  voucherBody: { flex: 1, gap: 4 },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
-  bold: { fontWeight: '700' },
+  emptyText: { fontFamily: fontFamily.regular, fontSize: 13, textAlign: 'center' },
+  voucherCard: { padding: 16, gap: 8 },
+  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  discountPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
+  discountPillText: { fontFamily: fontFamily.semibold, fontSize: 11.5 },
+  remainText: { fontFamily: fontFamily.medium, fontSize: 12 },
+  title: { fontFamily: fontFamily.semibold, fontSize: 15 },
+  sub: { fontFamily: fontFamily.regular, fontSize: 12.5 },
+  divider: { height: 1, marginVertical: 2 },
+  footerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  meta: { fontFamily: fontFamily.regular, fontSize: 11.5, flex: 1 },
+  detailLink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  detailLinkText: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
 });
