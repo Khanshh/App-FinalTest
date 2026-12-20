@@ -1,3 +1,8 @@
+/* global __dirname */
+const fs = require('node:fs');
+const path = require('node:path');
+const firebase = fs.existsSync(path.join(__dirname, 'google-services.json'));
+
 /** @type {import('expo/config').ExpoConfig} */
 const config = {
   name: 'Sân Cầu',
@@ -7,11 +12,14 @@ const config = {
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   platforms: ['android'],
+  extra: { androidPush: firebase },
   android: {
+    ...(firebase ? { googleServicesFile: './google-services.json' } : {}),
     package: 'com.example.badminton.mobile',
   },
   plugins: [
     'expo-router',
+    ['expo-notifications', { defaultChannel: 'shuttle' }],
     'expo-status-bar',
     'expo-font',
     'expo-secure-store',

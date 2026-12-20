@@ -14,6 +14,7 @@ class Settings(BaseSettings):
         env_file=PROJECT_DIR / ".env", env_file_encoding="utf-8", extra="ignore"
     )
 
+    fcm_credentials_file: Path | None = None
     app_env: Literal["local", "test", "prod"] = "local"
     otp_smtp_user: str = ""
     otp_smtp_password: SecretStr = SecretStr("")
