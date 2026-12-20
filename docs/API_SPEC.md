@@ -1,5 +1,15 @@
 # API SPEC — Trạng thái hợp đồng
 
+## Upload avatar và QR nhận tiền (triển khai hiện tại)
+
+- `POST /api/v1/media`: multipart `file`, Bearer token. Ảnh JPEG/PNG/WebP tối đa 5 MiB; backend kiểm tra nội dung file. Trả `id`, `url`, `mimeType`, `sizeBytes`.
+- `PATCH /api/v1/account/profile` với `avatarUrl: "/api/v1/media/<uuid>"`: lưu avatar của chính người đăng nhập, áp dụng cho CUSTOMER, OWNER và ADMIN.
+- `PUT /api/v1/owner/payment-qrs`: giữ các trường ngân hàng hiện có; `qrImageUrl` nhận đường dẫn media vừa upload hoặc URL QR tạo sẵn. Chỉ OWNER được lưu QR của mình.
+- Khi gắn đường dẫn media, backend kiểm tra file là ảnh và thuộc người đang đăng nhập. Tham chiếu không hợp lệ trả `422 INVALID_IMAGE_REFERENCE`; lưu thất bại không thay ảnh hiện có. URL HTTP(S) trước đây vẫn được hỗ trợ.
+- Đọc file qua `GET /api/v1/media/<uuid>` có xác thực; không thêm Bearer token vào URL ảnh bên ngoài. Trên admin web, ảnh nội bộ được tải thành Blob với header xác thực.
+- Mobile upload khi chọn ảnh; người dùng bấm lưu QR để liên kết ảnh. Avatar trên mobile và admin được lưu ngay sau upload, chỉ PATCH trường `avatarUrl`, không bắt buộc nhập lại các trường hồ sơ khác. Hủy chọn ảnh giữ nguyên giá trị cũ. Upload xong nhưng chưa lưu có thể để lại media chưa được tham chiếu; chưa có tác vụ dọn tự động.
+- QR này là ảnh nhận tiền do chủ sân quản lý; luồng checkout có đối soát thanh toán hiện tại không thay đổi.
+
 **Hợp đồng Identity hiện hành** được mô tả ngay dưới đây. Các endpoint mật khẩu của phụ lục lịch sử, mốc hủy 24 giờ và khung giờ tròn trong đặc tả cũ không còn là hợp đồng hiện hành. Hợp đồng các nghiệp vụ khác theo pen.dev vẫn cần thống nhất riêng.
 
 ## Quy ước chung của dự án

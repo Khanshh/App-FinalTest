@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
 from sqlalchemy import and_, func, or_, select
@@ -12,6 +13,33 @@ from app.media.models import MediaAsset
 from app.media.schemas import MediaResponse
 from app.media.storage import asset_path, persist_image
 from app.reviews.access import reviewed_media_ids
+
+
+def validate_owned_image_url(db: Session, user_id: UUID, url: str | None) -> None:
+    """Validate uploaded image references without trusting client-provided ownership."""
+    if url is None:
+        return
+    prefix = "/api/v1/media/"
+    if url.startswith(prefix):
+        try:
+            asset_id = UUID(url.removeprefix(prefix))
+        except ValueError:
+            raise ApiProblem(
+                422, "INVALID_IMAGE_REFERENCE", "Đường dẫn ảnh không hợp lệ."
+            ) from None
+        assets = owned_media(db, user_id, [asset_id])
+        asset = assets.get(asset_id)
+        if asset is None or not asset.mime_type.startswith("image/"):
+            raise ApiProblem(422, "INVALID_IMAGE_REFERENCE", "Chọn ảnh do chính bạn tải lên.")
+        if url != f"{prefix}{asset_id}":
+            raise ApiProblem(422, "INVALID_IMAGE_REFERENCE", "Đường dẫn ảnh không hợp lệ.")
+        return
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        raise ApiProblem(422, "INVALID_IMAGE_REFERENCE", "Đường dẫn ảnh không hợp lệ.") from None
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ApiProblem(422, "INVALID_IMAGE_REFERENCE", "Đường dẫn ảnh không hợp lệ.")
 
 
 def owned_media(db: Session, user_id: UUID, ids: list[UUID]) -> dict[UUID, MediaResponse]:

@@ -1,5 +1,19 @@
 # DATABASE — Thiết kế PostgreSQL cho ứng dụng đặt sân cầu lông
 
+## Nơi lưu avatar và ảnh QR hiện tại
+
+Không cần migration mới cho upload avatar/QR; dùng các bảng đã tồn tại:
+
+| Dữ liệu | Bảng/cột thực tế |
+|---|---|
+| Metadata mọi ảnh upload | `media_assets`: `id`, `uploaded_by`, `storage_key`, `mime_type`, `size_bytes`, `created_at` |
+| Avatar CUSTOMER, OWNER, ADMIN | `user_profiles.avatar_url`, theo `user_profiles.user_id` |
+| QR nhận tiền của chủ sân | `owner_payment_qrs.qr_image_url`, theo `owner_payment_qrs.owner_id` |
+
+Hai cột URL lưu `/api/v1/media/<uuid>` cho ảnh upload; đây là tham chiếu dạng chuỗi được service kiểm tra quyền sở hữu, chưa phải foreign key. Ảnh tạo từ VietQR vẫn có thể lưu URL bên ngoài. Đây là triển khai hiện tại, khác đề xuất `users.avatar_media_id` trong phần thiết kế lịch sử phía dưới.
+
+Nội dung file nằm ngoài PostgreSQL và ngoài source tree, dưới `MEDIA_STORAGE_DIR` (mặc định `~/.local/share/shuttle/media`). File có dạng `<2 ký tự đầu UUID>/<UUID bỏ dấu gạch>`, không có đuôi; MIME được lưu trong database. Trên máy Windows của LENOVO, mặc định là `C:\Users\LENOVO\.local\share\shuttle\media`. Cần giữ cả database lẫn thư mục này khi sao lưu. Không tự xóa ảnh cũ hoặc file chưa liên kết trong luồng thay ảnh.
+
 ## Lịch đặt cá nhân và đánh giá — revision `0010_booking_reviews`
 
 Migration kế thừa `0009_chat_deletion`. Lịch cá nhân dùng lại users, courts và venues. Khóa định danh dùng UUID, thời điểm dùng timestamptz.

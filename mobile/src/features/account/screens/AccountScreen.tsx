@@ -23,6 +23,7 @@ import { useOptionalOwner } from '@/features/owner/OwnerProvider';
 import { fontFamily, spacing } from '@/theme/theme';
 import { fetchBookingStats } from '../api';
 import { useAccount } from '../AccountProvider';
+import { accountImageSource } from '../images';
 import type { AccountRoleView } from '../types';
 
 function initialsOf(name: string): string {
@@ -139,7 +140,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
       >
         <Card.Content style={styles.profileRow}>
           {profile.avatarUrl ? (
-            <Avatar.Image size={56} source={{ uri: profile.avatarUrl }} />
+            <Avatar.Image size={56} source={accountImageSource(profile.avatarUrl, session?.accessToken)} />
           ) : (
             <Avatar.Text
               size={56}
@@ -233,7 +234,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
         style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
       >
         {isOwnerView ? (
-          <>
+          <View>
             <MenuRow
               icon="qrcode"
               title={t('account.ownerQr')}
@@ -245,7 +246,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
               title={t('account.ownerPromotions')}
               onPress={() => router.push('/account/owner-promotions')}
             />
-          </>
+          </View>
         ) : (
           <MenuRow
             icon="ticket-percent-outline"
@@ -260,14 +261,14 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
         style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
       >
         {isOwnerView ? (
-          <>
+          <View>
             <MenuRow
               icon="bell-outline"
               title="Thông báo"
               onPress={() => router.push('/notifications')}
             />
             <Divider />
-          </>
+          </View>
         ) : null}
         <MenuRow
           icon="cog-outline"
@@ -281,14 +282,14 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
           onPress={() => router.push('/account/help')}
         />
         {!isOwnerView ? (
-          <>
+          <View>
             <Divider />
             <MenuRow
               icon="file-document-outline"
               title={t('account.termsPolicy')}
               onPress={() => setNotice(t('account.termsPolicy'))}
             />
-          </>
+          </View>
         ) : null}
       </Card>
 

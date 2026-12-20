@@ -14,9 +14,11 @@ import {
 } from 'react-native-paper';
 
 import { Screen } from '@/components/Screen';
+import { useSession } from '@/features/auth/SessionProvider';
 import { spacing } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
 import { parseBirthday } from '../birthday';
+import { accountImageSource, pickAccountImage } from '../images';
 import type { Gender } from '../types';
 
 function initialsOf(name: string): string {
@@ -27,10 +29,18 @@ function initialsOf(name: string): string {
 }
 
 export function PersonalInfoScreen() {
+  const { session } = useSession();
+  return <PersonalInfoForm key={session?.userId} />;
+}
+
+function PersonalInfoForm() {
   const theme = useTheme();
+  const { session } = useSession();
   const { profile, saveProfile, t } = useAccount();
 
-  const { avatarUrl } = profile;
+  const [uploadedAvatar, setUploadedAvatar] = useState<string>();
+  const avatarUrl = uploadedAvatar ?? profile.avatarUrl;
+  const [uploading, setUploading] = useState(false);
   const [fullName, setFullName] = useState(profile.fullName);
   const [phone, setPhone] = useState(profile.phone);
   const [dateOfBirth, setDateOfBirth] = useState(profile.dateOfBirth);
@@ -39,6 +49,24 @@ export function PersonalInfoScreen() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
+
+  async function handleUploadAvatar() {
+    setError('');
+    setToast('');
+    setUploading(true);
+    try {
+      const url = await pickAccountImage(session?.accessToken ?? '', true);
+      if (url) {
+        await saveProfile({ avatarUrl: url });
+        setUploadedAvatar(url);
+        setToast(t('profile.avatarSaved'));
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('common.error'));
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function handleSave() {
     const cleanedName = fullName.trim();
@@ -59,7 +87,6 @@ export function PersonalInfoScreen() {
       await saveProfile({
         fullName: cleanedName,
         phone: cleanedPhone,
-        avatarUrl,
         dateOfBirth: birthday ?? '',
         area: area.trim(),
         gender,
@@ -80,7 +107,7 @@ export function PersonalInfoScreen() {
       >
         <Card.Content style={styles.avatarRow}>
           {avatarUrl ? (
-            <Avatar.Image size={56} source={{ uri: avatarUrl }} />
+            <Avatar.Image size={56} source={accountImageSource(avatarUrl, session?.accessToken)} />
           ) : (
             <Avatar.Text
               size={56}
@@ -93,6 +120,11 @@ export function PersonalInfoScreen() {
             <Text variant="titleMedium" style={styles.bold}>
               {t('profile.avatarTitle')}
             </Text>
+            <Button mode="contained" icon="image-plus" buttonColor="#087F62" textColor="#FFFFFF"
+              loading={uploading} disabled={saving || uploading || !session} onPress={handleUploadAvatar}>
+              {t('profile.uploadAvatar')}
+            </Button>
+            <Text variant="bodySmall">{t('profile.avatarSaveHint')}</Text>
           </View>
         </Card.Content>
       </Card>
@@ -186,7 +218,7 @@ export function PersonalInfoScreen() {
 
       {error ? <HelperText type="error">{error}</HelperText> : null}
 
-      <Button mode="contained" loading={saving} disabled={saving} onPress={handleSave} style={styles.cta}>
+      <Button mode="contained" loading={saving} disabled={saving || uploading} onPress={handleSave} style={styles.cta}>
         {t('profile.saveButton')}
       </Button>
 

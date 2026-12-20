@@ -22,6 +22,7 @@ from app.account.schemas import (
 from app.booking.statistics import CustomerStats, customer_stats, owner_totals
 from app.identity.models import User, UserRole
 from app.identity.otp import utc_now
+from app.media.service import validate_owned_image_url
 
 
 class ForbiddenError(Exception):
@@ -172,6 +173,7 @@ def update_profile(db: Session, user: User, body: ProfileUpdateRequest) -> Profi
         if "phone" in fields:
             db_user.phone = body.phone
         if "avatarUrl" in fields:
+            validate_owned_image_url(db, user.id, body.avatarUrl)
             profile.avatar_url = body.avatarUrl
         if "dateOfBirth" in fields:
             profile.date_of_birth = body.dateOfBirth
@@ -205,6 +207,7 @@ def list_owner_qrs(db: Session, user: User) -> list[OwnerQrDto]:
 def upsert_owner_qr(db: Session, user: User, body: OwnerQrUpsertRequest) -> OwnerQrDto:
     try:
         require_owner(db, user)
+        validate_owned_image_url(db, user.id, body.qrImageUrl)
         owner_id = user.id
         # Serialize changes to the default QR for this owner, including new records.
         db.execute(select(User.id).where(User.id == owner_id).with_for_update())

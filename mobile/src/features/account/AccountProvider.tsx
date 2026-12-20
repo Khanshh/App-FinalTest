@@ -195,26 +195,21 @@ function AccountState({ children }: PropsWithChildren) {
 
   const saveProfile = useCallback(
     async (patch: Partial<UserProfile>) => {
-      const merged: UserProfile = {
-        ...profile,
-        ...patch,
-        email: profile.email,
-      };
       if (sessionToken) {
         const remote = await updateAccountProfile(sessionToken, {
-          fullName: merged.fullName,
-          phone: merged.phone,
-          avatarUrl: merged.avatarUrl,
-          dateOfBirth: merged.dateOfBirth || null,
-          area: merged.area,
-          gender: merged.gender,
+          ...(patch.fullName !== undefined && { fullName: patch.fullName }),
+          ...(patch.phone !== undefined && { phone: patch.phone }),
+          ...(patch.avatarUrl !== undefined && { avatarUrl: patch.avatarUrl }),
+          ...(patch.dateOfBirth !== undefined && { dateOfBirth: patch.dateOfBirth || null }),
+          ...(patch.area !== undefined && { area: patch.area }),
+          ...(patch.gender !== undefined && { gender: patch.gender }),
         });
         setProfile(remote);
         return;
       }
       throw new ApiError('Vui lòng đăng nhập để cập nhật hồ sơ.', 'http', 401);
     },
-    [profile, sessionToken],
+    [sessionToken],
   );
 
   const saveOwnerQr = useCallback(

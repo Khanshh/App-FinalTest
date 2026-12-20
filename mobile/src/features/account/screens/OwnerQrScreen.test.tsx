@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AxiosError, type AxiosAdapter } from 'axios';
 import * as SecureStore from 'expo-secure-store';
+import * as ImagePicker from 'expo-image-picker';
 import { Text } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -29,6 +30,7 @@ jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn().mockResolvedValue(null),
   setItemAsync: jest.fn().mockResolvedValue(undefined),
 }));
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 
 const originalAdapter = http.defaults.adapter;
 const ownerQrPath = '/api/v1/owner/payment-qrs';
@@ -41,6 +43,7 @@ function setupAdapter({ failPut = false, existing = [savedQr] } = {}) {
       return { ...response, data: { userId: mockSession.userId, isOwner: true, roles: ['OWNER'] } };
     }
     if (path.endsWith('/owner/promotions')) return { ...response, data: { items: [] } };
+    if (path === '/api/v1/media') return { ...response, data: { url: '/api/v1/media/11111111-1111-4111-8111-111111111111' } };
     if (path !== ownerQrPath) throw new Error(`Unexpected path: ${path}`);
     if (config.method === 'get') return { ...response, data: existing };
     if (failPut) {
@@ -128,4 +131,20 @@ it('requires a new QR after the account number changes', async () => {
   await fireEvent.press(screen.getByText('Lưu mã QR'));
   expect(await screen.findByText('Chưa có ảnh QR. Hãy bấm Tạo lại.')).toBeTruthy();
   expect(adapter.mock.calls.some(([config]) => config.method === 'put')).toBe(false);
+});
+
+it('uploads a library image and saves its server reference as the owner QR', async () => {
+  jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValue({ canceled: false, assets: [
+    { uri: 'file:///qr.png', width: 100, height: 100, mimeType: 'image/png', fileSize: 100 },
+  ] });
+  const adapter = setupAdapter();
+  await openScreen();
+  await screen.findByDisplayValue(savedQr.accountNumber);
+  await fireEvent.press(screen.getByText('Tải ảnh lên'));
+  await fireEvent.press(await screen.findByText('Lưu mã QR'));
+  expect(await screen.findByText('Đã lưu mã QR nhận tiền thành công.')).toBeTruthy();
+  const requests = adapter.mock.calls.map(([config]) => config);
+  expect(requests.find(config => config.method === 'post')?.data).toBeInstanceOf(FormData);
+  expect(JSON.parse(requests.find(config => config.method === 'put')!.data).qrImageUrl)
+    .toBe('/api/v1/media/11111111-1111-4111-8111-111111111111');
 });

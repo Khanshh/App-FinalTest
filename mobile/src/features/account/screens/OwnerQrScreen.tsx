@@ -18,6 +18,7 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { ApiError } from '@/lib/http';
 import { spacing } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
+import { accountImageSource, pickAccountImage } from '../images';
 import type { OwnerPaymentQr } from '../types';
 
 const BANKS = [
@@ -44,6 +45,7 @@ export function OwnerQrScreen() {
 
 function OwnerQrForm() {
   const theme = useTheme();
+  const { session } = useSession();
   const { ownerQr, saveOwnerQr, t } = useAccount();
 
   const [draft, setDraft] = useState<Partial<QrDraft>>({});
@@ -54,6 +56,8 @@ function OwnerQrForm() {
   const isDefault = draft.isDefault ?? ownerQr?.isDefault ?? true;
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const busy = saving || uploading;
   const [toast, setToast] = useState('');
 
   function setField<K extends keyof QrDraft>(field: K, value: QrDraft[K]) {
@@ -73,6 +77,20 @@ function OwnerQrForm() {
     }
     setError('');
     setField('qrImageUrl', url);
+  }
+
+  async function handleUploadQr() {
+    setError('');
+    setToast('');
+    setUploading(true);
+    try {
+      const url = await pickAccountImage(session?.accessToken ?? '');
+      if (url) setField('qrImageUrl', url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('common.error'));
+    } finally {
+      setUploading(false);
+    }
   }
 
   async function handleSave() {
@@ -121,6 +139,7 @@ function OwnerQrForm() {
         {BANKS.map((bank) => (
           <Chip
             key={bank.code}
+            disabled={busy}
             selected={bankName === bank.name}
             onPress={() => setField('bankName', bank.name)}
             mode={bankName === bank.name ? 'flat' : 'outlined'}
@@ -141,6 +160,7 @@ function OwnerQrForm() {
             activeUnderlineColor="transparent"
             style={[styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
             label={t('qr.bankLabel')}
+            editable={!busy}
             value={bankName}
             onChangeText={(value) => setField('bankName', value)}
           />
@@ -150,6 +170,7 @@ function OwnerQrForm() {
             activeUnderlineColor="transparent"
             style={[styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
             label={t('qr.accountNumber')}
+            editable={!busy}
             placeholder="Nhập số tài khoản"
             value={accountNumber}
             onChangeText={(value) => setField('accountNumber', value)}
@@ -161,6 +182,7 @@ function OwnerQrForm() {
             activeUnderlineColor="transparent"
             style={[styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
             label={t('qr.accountHolder')}
+            editable={!busy}
             value={accountHolder}
             onChangeText={(value) => setField('accountHolder', value.toUpperCase())}
             autoCapitalize="characters"
@@ -186,7 +208,7 @@ function OwnerQrForm() {
           {qrImageUrl ? (
             <View style={[styles.qrFrame, { borderColor: theme.colors.outlineVariant }]}>
               <Image
-                source={{ uri: qrImageUrl }}
+                source={accountImageSource(qrImageUrl, session?.accessToken)}
                 style={styles.qrImage}
                 resizeMode="contain"
                 accessibilityLabel={t('qr.previewTitle')}
@@ -202,8 +224,12 @@ function OwnerQrForm() {
           )}
 
           <View style={styles.qrActions}>
-            <Button mode="outlined" icon="refresh" onPress={handleGenerateQr} style={styles.flexOne}>
+            <Button mode="outlined" icon="refresh" disabled={busy} onPress={handleGenerateQr} style={styles.flexOne}>
               {t('qr.generateAuto')}
+            </Button>
+            <Button mode="contained" icon="image-plus" buttonColor="#087F62" textColor="#FFFFFF"
+              loading={uploading} disabled={busy} onPress={handleUploadQr} style={styles.flexOne}>
+              {t('qr.uploadImage')}
             </Button>
           </View>
         </Card.Content>
@@ -233,7 +259,7 @@ function OwnerQrForm() {
         mode="contained"
         icon="check"
         loading={saving}
-        disabled={saving}
+        disabled={busy}
         onPress={handleSave}
         style={styles.cta}
       >

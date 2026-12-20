@@ -9,6 +9,7 @@ import * as api from './api';
 
 vi.mock('../auth/SessionProvider');
 vi.mock('./api');
+vi.mock('./AdminAvatar', () => ({ AdminAvatar: () => <div>Ảnh đại diện</div> }));
 
 beforeEach(() => {
   vi.mocked(useSession, { partial: true }).mockReturnValue({
