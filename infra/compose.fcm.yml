@@ -1,0 +1,11 @@
+services:
+  backend:
+    environment:
+      FCM_CREDENTIALS_FILE: /run/secrets/shuttle-fcm.json
+    volumes:
+      - type: bind
+        source: ${FCM_CREDENTIALS_FILE:?Set the absolute Firebase Admin JSON path on the server}
+        target: /run/secrets/shuttle-fcm.json
+        read_only: true
+        bind:
+          create_host_path: false

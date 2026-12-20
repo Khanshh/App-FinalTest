@@ -19,6 +19,7 @@ Desktop.ini
 google-services.json
 *firebase-adminsdk*.json
 firebase-service-account*.json
+firebase-admin*.json
 
 # Node / Expo dependencies, caches and generated output
 node_modules/

@@ -1,5 +1,31 @@
 # Frontend Sân Cầu
 
+## Dùng server chung của nhóm
+
+Lấy code nhánh `v4`, cài Node 22.22.1 và mở terminal trong `mobile/`.
+Đặt dòng `EXPO_PUBLIC_API_URL=https://<tên-miền-server>/api/v1` do người vận hành
+cung cấp vào `mobile/.env`. Dùng URL HTTPS hiện tại của nhóm cho cả máy ảo và
+điện thoại thật. Không cần chạy Docker, FastAPI hoặc PostgreSQL trên máy dev.
+
+```sh
+npm ci
+npm start -- --go
+```
+
+Expo Go tương thích SDK 58 dùng được hộp thư. Để thử push khi đóng ứng dụng,
+nhận `google-services.json` của app Android từ nhóm, đặt trong `mobile/` và
+cài JDK 17, Android SDK cùng thiết bị có Google Play Services. Sau `npm ci`
+chạy các lệnh sau, kể cả khi đã từng build trước khi cấu hình Firebase.
+
+```sh
+npx expo prebuild --platform android --no-install
+npm run android:build
+```
+
+Những lần sau chạy `npx expo start --dev-client`. Khi link tunnel thay đổi,
+cập nhật `mobile/.env` và khởi động lại Metro với `--clear`. Chỉ người quản lý
+server cần khóa Firebase Admin, OTP và SePay. Xem [kiểm tra hai thiết bị](../docs/DEPLOYMENT.md).
+
 Ứng dụng Android trên `v4` đã kết nối backend cho Identity, danh mục sân, khung giờ, giữ chỗ, checkout QR, lịch đặt, đánh giá, tin nhắn, thông báo và các màn chủ sân. Lịch cá nhân có thể mở lại mã QR của đơn đang được giữ chỗ. Tìm sân và các màn tài khoản dùng API ở cả bản phát triển. Dữ liệu giả chỉ nằm trong kiểm thử. Thanh toán dùng QR riêng cho từng đơn, cùng tài khoản MB của nền tảng. Khách giữ nguyên số tiền và nội dung chuyển khoản. Màn QR tự kiểm tra trạng thái mỗi 3 giây khi đang mở và khi quay lại từ ứng dụng ngân hàng. Kết quả thành công do backend xác nhận qua SePay. Nếu đơn hết hạn sau khi chuyển, giữ mã giao dịch và liên hệ hỗ trợ SHUTTLE. Chủ sân nhận thông báo khi đơn đã thanh toán và xem lịch tại cơ sở của mình.
 
 ## Thông báo Android khi đã thoát app

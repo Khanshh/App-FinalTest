@@ -62,6 +62,10 @@ afterEach(() => {
   focusManager.setFocused(undefined);
   mockParams = {};
   mockSession = null;
+  // A failed assertion can leave a queued one-shot response for the next customer.
+  jest.mocked(holdBooking).mockReset();
+  jest.mocked(getBookingQuote).mockReset();
+  jest.mocked(readCheckout).mockReset();
   jest.clearAllMocks();
 });
 
@@ -113,7 +117,7 @@ it('retries the same hold payload and blocks additional taps while it is pending
   expect(router.replace).toHaveBeenCalledWith({
     pathname: '/booking/[bookingId]', params: { bookingId: 'real-booking-id' },
   });
-});
+}, 30_000); // First native render can load Paper lazily on a Windows-mounted checkout.
 
 it('requires a second confirmation when the server returns a different price', async () => {
   jest.mocked(holdBooking).mockRejectedValueOnce(new ApiError('Giá thay đổi', 'http', 409, {

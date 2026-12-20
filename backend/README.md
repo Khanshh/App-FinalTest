@@ -1,5 +1,9 @@
 # Shuttle backend
 
+Nếu dùng chung server, xem [hướng dẫn cập nhật nhánh deploy](../docs/DEPLOYMENT.md).
+Thành viên chạy [mobile với API nhóm](../mobile/README.md) có thể bỏ qua việc
+cài backend local bên dưới.
+
 Nhánh `v4` thu tiền đặt sân qua tài khoản MB của nền tảng. Hồ sơ chủ sân do Admin xét duyệt. Tài khoản cũ chưa có mật khẩu dùng luồng quên mật khẩu để đặt mật khẩu lần đầu.
 
 ## Thông báo Android
