@@ -10,29 +10,39 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.identity.sessions import InvalidSession, current_user
-from app.notifications import service
+from app.identity.sessions import InvalidSession, current_session
+from app.notifications import push, service
 from app.notifications.schemas import (
     MarkAllReadResponse,
     NotificationPageResponse,
     NotificationResponse,
     ProblemDetails,
+    PushRegistration,
+    PushStatus,
     UnreadCountResponse,
 )
 
 
-def authenticated_recipient_id(
+def authenticated_session(
     credentials: Annotated[
         HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
     ],
     db: Annotated[Session, Depends(get_db)],
-) -> UUID:
+) -> tuple[UUID, UUID]:
     if credentials is not None:
         try:
-            return current_user(db, credentials.credentials).id
+            login = current_session(db, credentials.credentials)
+            return login.user_id, login.id
         except InvalidSession:
             pass
     raise HTTPException(401, "Authentication required.", headers={"WWW-Authenticate": "Bearer"})
+
+
+Login = Annotated[tuple[UUID, UUID], Depends(authenticated_session)]
+
+
+def authenticated_recipient_id(login: Login) -> UUID:
+    return login[0]
 
 
 def _problem(request: Request, status: int, code: str, detail: str, headers=None) -> JSONResponse:
@@ -85,6 +95,22 @@ router = APIRouter(
 invalid_parameters = {"description": "Invalid request parameters", "content": problem_content}
 Recipient = Annotated[UUID, Depends(authenticated_recipient_id)]
 Database = Annotated[Session, Depends(get_db)]
+
+
+@router.put("/device", responses={422: invalid_parameters})
+def register_device(body: PushRegistration, login: Login, db: Database) -> PushStatus:
+    if not push.configured():
+        return PushStatus(registered=False)
+    push.register(db, login[1], body.token.get_secret_value())
+    db.commit()
+    return PushStatus(registered=True)
+
+
+@router.delete("/device", status_code=204)
+def unregister_device(login: Login, db: Database) -> Response:
+    push.unregister(db, login[1])
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.get("", responses={422: invalid_parameters})

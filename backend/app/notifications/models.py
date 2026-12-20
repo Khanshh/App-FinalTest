@@ -49,3 +49,26 @@ class Notification(Base):
         DateTime(timezone=True), server_default=text("now()")
     )
     source_event_key: Mapped[str | None] = mapped_column(String(200))
+
+
+class PushDevice(Base):
+    __tablename__ = "push_devices"
+
+    session_id: Mapped[UUID] = mapped_column(
+        ForeignKey("auth_sessions.id", ondelete="CASCADE"), primary_key=True
+    )
+    token: Mapped[str] = mapped_column(String(2048), unique=True)
+
+
+class PushDelivery(Base):
+    __tablename__ = "push_deliveries"
+    __table_args__ = (Index("ix_push_deliveries_due", "due_at"),)
+
+    session_id: Mapped[UUID] = mapped_column(
+        ForeignKey("push_devices.session_id", ondelete="CASCADE"), primary_key=True
+    )
+    notification_id: Mapped[UUID] = mapped_column(
+        ForeignKey("notifications.id", ondelete="CASCADE"), primary_key=True
+    )
+    attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))

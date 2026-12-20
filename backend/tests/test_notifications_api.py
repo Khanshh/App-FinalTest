@@ -21,12 +21,14 @@ def test_inbox_requires_authentication(monkeypatch):
     def invalid(*_):
         raise InvalidSession
 
-    monkeypatch.setattr("app.notifications.router.current_user", invalid)
+    monkeypatch.setattr("app.notifications.router.current_session", invalid)
     app = create_app()
     app.dependency_overrides[get_db] = lambda: None
     with TestClient(app) as client:
         for method, path in [
             ("GET", INBOX),
+            ("PUT", f"{INBOX}/device"),
+            ("DELETE", f"{INBOX}/device"),
             ("GET", f"{INBOX}/unread-count"),
             ("PATCH", f"{INBOX}/{uuid4()}/read"),
             ("PATCH", f"{INBOX}/read-all"),
@@ -51,20 +53,22 @@ def test_swagger_exposes_protected_inbox_operations():
     routes = {path: set(ops) for path, ops in spec["paths"].items() if path.startswith(INBOX)}
     assert routes == {
         INBOX: {"get"},
+        f"{INBOX}/device": {"put", "delete"},
         f"{INBOX}/unread-count": {"get"},
         f"{INBOX}/{{notificationId}}/read": {"patch"},
         f"{INBOX}/read-all": {"patch"},
         f"{INBOX}/{{notificationId}}": {"delete"},
     }
     for path, methods in routes.items():
-        operation = spec["paths"][path][next(iter(methods))]
-        (bearer,) = operation["security"][0]
-        assert spec["components"]["securitySchemes"][bearer]["scheme"] == "bearer"
-        assert "application/problem+json" in operation["responses"]["401"]["content"]
-        if "get" in methods or "patch" in methods:
-            assert "application/json" in operation["responses"]["200"]["content"]
-        else:
-            assert "204" in operation["responses"]
+        for method in methods:
+            operation = spec["paths"][path][method]
+            (bearer,) = operation["security"][0]
+            assert spec["components"]["securitySchemes"][bearer]["scheme"] == "bearer"
+            assert "application/problem+json" in operation["responses"]["401"]["content"]
+            if method == "delete":
+                assert "204" in operation["responses"]
+            else:
+                assert "application/json" in operation["responses"]["200"]["content"]
 
 
 @pytest.fixture

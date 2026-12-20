@@ -34,7 +34,7 @@ def main() -> None:
         db.execute(text("SET TRANSACTION READ ONLY"))
         versions = db.scalars(text("SELECT version_num FROM alembic_version")).all()
         print("Alembic:", ", ".join(versions))
-        if versions != ["0015_owner_checkout"]:
+        if versions != ["0016_notification_push"]:
             raise SystemExit("Kiểm tra phiên bản schema trước khi chuyển thanh toán.")
         active = active_owner_holds(db, utc_now())
         if active:
