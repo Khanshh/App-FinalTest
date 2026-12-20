@@ -5,6 +5,8 @@ import { Button, Dialog, Icon, Portal, Snackbar, Switch, Text, useTheme } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { pickImagesFromLibrary, takePhotoWithCamera } from '../mediaPicker';
+import { useSession } from '@/features/auth/SessionProvider';
+import { uploadSelection } from '@/lib/media';
 import { useOwner } from '../OwnerProvider';
 
 const MAX_COURT_IMAGES = 5;
@@ -33,6 +35,7 @@ function parseHoursRange(raw: string): { openingHour: number; closingHour: numbe
 
 export function AddCourtScreen() {
   const router = useRouter();
+  const { session } = useSession();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { venueId } = useLocalSearchParams<{ venueId?: string }>();
@@ -89,7 +92,7 @@ export function AddCourtScreen() {
   }
 
   async function handleSave() {
-    if (!targetVenue) {
+    if (!targetVenue || !session) {
       setErrorMessage('Chưa chọn được cơ sở. Vui lòng kiểm tra lại.');
       return;
     }
@@ -117,11 +120,11 @@ export function AddCourtScreen() {
         openingHour: parsedHours.openingHour,
         closingHour: parsedHours.closingHour,
         isActive,
-        imageUrls,
+        imageUrls: await uploadSelection(session.accessToken, imageUrls, 'court'),
       });
       router.back();
-    } catch {
-      setErrorMessage('Không thể lưu sân mới. Vui lòng thử lại.');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Không thể lưu sân mới. Vui lòng thử lại.');
     } finally {
       setSaving(false);
     }
