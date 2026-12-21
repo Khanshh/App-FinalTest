@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MotionButton as Button } from '@/components/Motion';
 import { FeedbackState } from '@/components/FeedbackState';
+import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useSession } from '@/features/auth/SessionProvider';
 import { ApiError } from '@/lib/http';
 import { usePageLayout } from '@/theme/usePageLayout';
@@ -39,6 +40,7 @@ export function NotificationsScreen() {
   const styles = makeStyles(colors);
   const client = useQueryClient();
   const { session } = useSession();
+  const { t } = useOptionalTranslation();
   const key = inboxKey(session?.userId);
   const count = useQuery(unreadQuery(session?.userId, session?.accessToken));
   const inbox = useInfiniteQuery({
@@ -66,9 +68,9 @@ export function NotificationsScreen() {
   });
 
   function confirmDelete(item: InboxNotification) {
-    Alert.alert('Xóa thông báo?', 'Thông báo sẽ không còn hiển thị trong hộp thư của bạn.', [
-      { text: 'Hủy', style: 'cancel' },
-      { text: 'Xóa', style: 'destructive', onPress: () => remove.mutate(item.id) },
+    Alert.alert(t('notifications.deleteTitle'), t('notifications.deleteMessage'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('notifications.deleteBtn'), style: 'destructive', onPress: () => remove.mutate(item.id) },
     ]);
   }
 
@@ -85,7 +87,7 @@ export function NotificationsScreen() {
     }
   }
   const sections = [
-    { title: 'HÔM NAY', data: recent }, { title: 'TRƯỚC ĐÓ', data: earlier },
+    { title: t('notifications.today'), data: recent }, { title: t('notifications.earlier'), data: earlier },
   ].filter(section => section.data.length > 0);
 
   function loadMore() {
@@ -97,18 +99,18 @@ export function NotificationsScreen() {
       return <FeedbackState kind="error" message={errorText(inbox.error)} onRetry={loadMore} />;
     }
     if (inbox.isFetchingNextPage) return <FeedbackState kind="loading" />;
-    if (inbox.hasNextPage) return <Button onPress={loadMore}>Tải thêm</Button>;
-    return sections.length > 0 ? <Text style={styles.end}>Bạn đã xem hết thông báo</Text> : undefined;
+    if (inbox.hasNextPage) return <Button onPress={loadMore}>{t('notifications.loadMore')}</Button>;
+    return sections.length > 0 ? <Text style={styles.end}>{t('notifications.end')}</Text> : undefined;
   }
 
   return (
     <SafeAreaView style={styles.screen}>
       <View style={[column, styles.header]}>
         <IconButton icon="arrow-left" size={18} style={styles.back} containerColor={colors.surface} iconColor={colors.ink}
-          accessibilityLabel="Quay lại" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
-        <Text variant="titleMedium" accessibilityRole="header" style={styles.title}>Thông báo</Text>
+          accessibilityLabel={t('common.back')} onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
+        <Text variant="titleMedium" accessibilityRole="header" style={styles.title}>{t('notifications.title')}</Text>
         <Button compact onPress={() => mark.mutate(null)} disabled={mark.isPending || !count.data?.unreadCount}>
-          Đọc tất cả
+          {t('notifications.readAll')}
         </Button>
       </View>
       {mark.isError && <FeedbackState kind="error" message={errorText(mark.error)}
@@ -117,7 +119,7 @@ export function NotificationsScreen() {
         onRetry={() => remove.mutate(remove.variables)} />}
       {count.isError && inbox.isSuccess && <FeedbackState kind="error" message={errorText(count.error)}
         onRetry={() => void count.refetch()} />}
-      {!session ? <FeedbackState kind="empty" message="Vui lòng đăng nhập để xem thông báo." /> :
+      {!session ? <FeedbackState kind="empty" message={t('notifications.loginRequired')} /> :
         inbox.isPending ? <FeedbackState kind="loading" /> :
         inbox.isError && !inbox.isFetchNextPageError ? (
           <FeedbackState kind="error" message={errorText(inbox.error)}

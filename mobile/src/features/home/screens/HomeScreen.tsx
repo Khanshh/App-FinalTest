@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomNav } from '@/components/BottomNav';
 import { MotionPressable, Reveal } from '@/components/Motion';
+import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useSession } from '@/features/auth/SessionProvider';
 import { bookingsApi } from '@/features/bookings/api';
 import { dateLabel, timeLabel } from '@/features/bookings/time';
@@ -22,6 +23,7 @@ export function HomeScreen({ fullName, onGuestLogin }: { fullName?: string; onGu
   const colors = useDesignColors();
   const styles = makeStyles(colors);
   const { session } = useSession();
+  const { t } = useOptionalTranslation();
   const upcoming = useQuery({
     queryKey: ['bookings', session?.userId, 'home'],
     enabled: Boolean(session?.accessToken && !onGuestLogin),
@@ -38,23 +40,23 @@ export function HomeScreen({ fullName, onGuestLogin }: { fullName?: string; onGu
         <Reveal style={styles.header}>
           <Icon source="account-circle-outline" size={38} color={colors.accent} />
           <View style={styles.greeting}>
-            <Text style={styles.subtle}>Xin chào</Text>
+            <Text style={styles.subtle}>{t('home.greeting')}</Text>
             {!onGuestLogin && fullName ? <Text style={styles.bold}>{fullName}</Text> : null}
           </View>
           {onGuestLogin ? <View style={styles.guestBadge}>
-            <Icon source="account-outline" size={14} color={colors.accent} /><Text style={styles.guestLabel}>Khách</Text>
+            <Icon source="account-outline" size={14} color={colors.accent} /><Text style={styles.guestLabel}>{t('home.guest')}</Text>
           </View> : <NotificationBell />}
         </Reveal>
 
         {onGuestLogin && <MotionPressable accessibilityRole="button" onPress={onGuestLogin} style={styles.guestBanner}>
           <Icon source="information-outline" size={16} color={colors.accent} />
-          <Text style={styles.guestCopy}>Đang xem với tư cách khách. Đăng nhập để đặt sân.</Text>
+          <Text style={styles.guestCopy}>{t('home.guestBanner')}</Text>
           <Icon source="chevron-right" size={16} color={colors.accent} />
         </MotionPressable>}
         <MotionPressable accessibilityRole="button" onPress={() => router.push('/venues')}>
           <Reveal order={1} style={styles.search}>
             <Icon source="magnify" size={19} color={colors.muted} />
-            <Text style={styles.searchText}>Tìm sân, khu vực, quận...</Text>
+            <Text style={styles.searchText}>{t('home.searchPlaceholder')}</Text>
             <View style={styles.filter}><Icon source="tune-variant" size={18} color={colors.accent} /></View>
           </Reveal>
         </MotionPressable>
@@ -63,38 +65,38 @@ export function HomeScreen({ fullName, onGuestLogin }: { fullName?: string; onGu
           <MotionPressable accessibilityRole="button" onPress={() => router.push({
             pathname: '/bookings/detail/[id]', params: { id: next.id },
           })}>
-            <Text style={styles.sectionTitle}>Lịch sắp tới</Text>
+            <Text style={styles.sectionTitle}>{t('home.upcomingTitle')}</Text>
             <View style={styles.venue}>
               <View style={styles.venueText}>
                 <Text style={styles.bold}>{next.venueName} · {next.courtName}</Text>
                 <Text style={styles.details}>
                   {dateLabel(next.startAt)} · {timeLabel(next.startAt)} – {timeLabel(next.endAt)}
                 </Text>
-                {next.status === 'PENDING_PAYMENT' && <Text style={styles.subtle}>Chờ thanh toán</Text>}
+                {next.status === 'PENDING_PAYMENT' && <Text style={styles.subtle}>{t('home.pendingPayment')}</Text>}
               </View>
             </View>
           </MotionPressable>
         )}
 
         <View style={styles.rowBetween}>
-          <Text style={styles.sectionTitle}>Cơ sở sân cầu lông</Text>
+          <Text style={styles.sectionTitle}>{t('home.venuesTitle')}</Text>
           <MotionPressable accessibilityRole="button" onPress={() => router.push('/venues')}>
-            <Text style={styles.subtle}>Xem tất cả  ›</Text>
+            <Text style={styles.subtle}>{t('home.seeAll')}  ›</Text>
           </MotionPressable>
         </View>
         {venues.isLoading && <ActivityIndicator />}
         {venues.isError && <>
-          <Text style={styles.empty} accessibilityRole="alert">Không thể tải danh sách sân.</Text>
-          <Button onPress={() => void venues.refetch()}>Thử lại</Button>
+          <Text style={styles.empty} accessibilityRole="alert">{t('home.loadError')}</Text>
+          <Button onPress={() => void venues.refetch()}>{t('home.retry')}</Button>
         </>}
-        {venues.data?.length === 0 && <Text style={styles.empty}>Chưa có dữ liệu sân</Text>}
+        {venues.data?.length === 0 && <Text style={styles.empty}>{t('home.empty')}</Text>}
         {venues.data?.map((venue, index) => <MotionPressable key={venue.id} accessibilityRole="button"
           onPress={() => router.push({ pathname: '/venues/[id]', params: { id: venue.id } })}>
           <Reveal order={index + 1} style={styles.venue}>
             <View style={styles.venueText}>
               <Text style={styles.bold}>{venue.name}</Text>
-              <Text style={styles.details}>{venue.address} · {venue.activeCourtCount} sân</Text>
-              <Text style={styles.price}>{formatVnd(venue.minPriceVnd)}/giờ</Text>
+              <Text style={styles.details}>{venue.address} · {venue.activeCourtCount} {t('home.courtsUnit')}</Text>
+              <Text style={styles.price}>{formatVnd(venue.minPriceVnd)}{t('home.perHour')}</Text>
             </View>
           </Reveal>
         </MotionPressable>)}

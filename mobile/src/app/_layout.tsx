@@ -58,7 +58,7 @@ function Navigation() {
         <Stack.Screen name="account/profile" options={{ title: t('profile.title') }} />
         <Stack.Screen name="account/create-promotion" options={{ title: t('promo.createTitle') }} />
         <Stack.Screen name="account/my-promotions" options={{ title: t('account.myPromotions') }} />
-        <Stack.Screen name="account/promotion-detail" options={{ title: t('account.myPromotions') }} />
+        <Stack.Screen name="account/promotion-detail" options={{ title: t('promo.detailTitle') }} />
         <Stack.Screen name="account/owner-promotions" options={{ title: t('promo.listTitle') }} />
         <Stack.Screen name="account/settings" options={{ title: t('settings.title') }} />
         <Stack.Screen name="account/help" options={{ title: t('help.title') }} />

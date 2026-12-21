@@ -6,17 +6,18 @@ import { Button, Icon, Text, useTheme } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomNav } from '@/components/BottomNav';
 import { FeedbackState } from '@/components/FeedbackState';
+import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fontFamily, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { bookingsApi, type Booking, type Tab } from './api';
 import { timeLabel, vietnamDateKey } from './time';
 
-const tabs: Record<Tab, string> = { upcoming: 'Sắp tới', past: 'Đã qua', cancelled: 'Đã hủy' };
-const status = { CONFIRMED: 'Đã xác nhận', PENDING_PAYMENT: 'Chờ thanh toán', CANCELLED: 'Đã hủy' };
-function month(s: string) {
-  const [year, month] = vietnamDateKey(new Date(s)).split('-');
-  return `THÁNG ${month} · ${year}`;
+const tabKeys: Record<Tab, string> = { upcoming: 'bookings.upcoming', past: 'bookings.past', cancelled: 'bookings.cancelled' };
+const statusKeys = { CONFIRMED: 'bookings.statusConfirmed', PENDING_PAYMENT: 'bookings.statusPending', CANCELLED: 'bookings.statusCancelled' };
+function monthLabel(s: string, prefix: string) {
+  const [year, m] = vietnamDateKey(new Date(s)).split('-');
+  return `${prefix} ${m} · ${year}`;
 }
 function relative(s: string, future: boolean) {
   const minutes = Math.ceil(Math.abs(Date.parse(s) - Date.now()) / 60000);
@@ -26,6 +27,7 @@ function relative(s: string, future: boolean) {
 
 function ScheduleCard({ item }: { item: Booking }) {
   const c = useDesignColors();
+  const { t } = useOptionalTranslation();
   const date = new Date(item.startAt);
   const now = new Date();
   const cancelled = item.status === 'CANCELLED';
@@ -36,13 +38,13 @@ function ScheduleCard({ item }: { item: Booking }) {
   const weekDay = new Date(localDay).getUTCDay();
   const weekday = weekDay === 0 ? 'CN' : 'Thứ ' + (weekDay + 1);
   const shortDate = localDay.slice(5).split('-').reverse().join('/');
-  const when = days === 0 ? 'Hôm nay' : weekday + ', ' + shortDate;
-  const timing = days > 0 ? days + ' ngày nữa' : date > now ? relative(item.startAt, true) : 'Đang diễn ra';
+  const when = days === 0 ? t('bookings.today') : weekday + ', ' + shortDate;
+  const timing = days > 0 ? days + ' ngày nữa' : date > now ? relative(item.startAt, true) : t('bookings.ongoing');
   let note = timing;
   if (cancelled) note = item.cancelledAt ? relative(item.cancelledAt, false) : '';
-  else if (item.status === 'PENDING_PAYMENT') note = item.canResumePayment ? 'Thanh toán ngay' : '';
+  else if (item.status === 'PENDING_PAYMENT') note = item.canResumePayment ? t('bookings.payNow') : '';
   return <Pressable accessibilityRole="button"
-    accessibilityLabel={item.canResumePayment ? `Thanh toán ngay · ${item.venueName} · ${item.courtName}` : undefined}
+    accessibilityLabel={item.canResumePayment ? `${t('bookings.payNow')} · ${item.venueName} · ${item.courtName}` : undefined}
     onPress={() => {
       if (item.canResumePayment) {
         router.push({ pathname: '/booking/[bookingId]', params: { bookingId: item.id } });
@@ -61,7 +63,7 @@ function ScheduleCard({ item }: { item: Booking }) {
       <NativeText style={[styles.small, { color: c.muted }]}>{when} · {item.courtName}</NativeText>
       <View style={styles.wrap}>
         <View style={[styles.pill, { backgroundColor: c.raised }]}>
-          <NativeText style={[styles.statusText, { color: badgeColor }]}>{status[item.status]}</NativeText>
+          <NativeText style={[styles.statusText, { color: badgeColor }]}>{t(statusKeys[item.status])}</NativeText>
         </View>
         <NativeText style={[styles.extra, { color: c.faint }]}>{note}</NativeText>
       </View>
@@ -72,6 +74,7 @@ function ScheduleCard({ item }: { item: Booking }) {
 
 function PastCard({ item }: { item: Booking }) {
   const c = useDesignColors();
+  const { t } = useOptionalTranslation();
   const date = new Date(item.startAt);
   const shortDate = vietnamDateKey(date).slice(5).split('-').reverse().join('/');
   const length = Math.round((Date.parse(item.endAt) - date.getTime()) / 60000);
@@ -102,11 +105,11 @@ function PastCard({ item }: { item: Booking }) {
           {[1, 2, 3, 4, 5].map(star => <Icon key={star} source="star-outline" size={12} color={star <= review.rating ? c.accent : c.line} />)}
         </View>
         {!!review.comment && <NativeText numberOfLines={1} style={[styles.small, { maxWidth: 210, color: c.muted }]}>{review.comment}</NativeText>}
-      </> : <NativeText style={[styles.small, { color: c.faint }]}>{canReview ? 'Chưa đánh giá' : status[item.status]}</NativeText>}</View>
+      </> : <NativeText style={[styles.small, { color: c.faint }]}>{canReview ? t('bookings.notReviewed') : t(statusKeys[item.status])}</NativeText>}</View>
       {(review || canReview) && <Pressable accessibilityRole="button" onPress={openReview} hitSlop={5}
         style={!review && [styles.reviewButton, { backgroundColor: c.accent }]}>
         {!review && <Icon source="star-outline" size={12} color={c.onAccent} />}
-        <NativeText style={[styles.actionLabel, { color: review ? c.accent : c.onAccent }]}>{review ? 'Xem lại' : 'Đánh giá ngay'}</NativeText>
+        <NativeText style={[styles.actionLabel, { color: review ? c.accent : c.onAccent }]}>{review ? t('bookings.viewReview') : t('bookings.rateNow')}</NativeText>
       </Pressable>}
     </View>
   </View>;
@@ -118,6 +121,7 @@ export function BookingsScreen() {
   const [tab, setTab] = useState<Tab>('upcoming');
   const [pending, setPending] = useState(false);
   const c = useDesignColors();
+  const { t } = useOptionalTranslation();
   const { column, gap } = usePageLayout({ spacing: tab === 'past' ? 12 : 13 });
   const list = useInfiniteQuery({
     queryKey: ['bookings', session?.userId, tab, pending], enabled: !!session, initialPageParam: 0,
@@ -129,34 +133,34 @@ export function BookingsScreen() {
   const dateForGroup = (item: Booking) => item.cancelledAt ?? item.startAt;
   return <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
     <View style={[column, { gap, paddingTop: 2, paddingBottom: gap }]}>
-      <Text accessibilityRole="header" style={styles.title}>Lịch đặt sân</Text>
-      <View style={[styles.tabs, { backgroundColor: c.surface }]}>{(Object.keys(tabs) as Tab[]).map(key =>
+      <Text accessibilityRole="header" style={styles.title}>{t('bookings.title')}</Text>
+      <View style={[styles.tabs, { backgroundColor: c.surface }]}>{(Object.keys(tabKeys) as Tab[]).map(key =>
         <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: tab === key }}
           onPress={() => { setTab(key); setPending(false); }} style={[styles.tab, tab === key && { backgroundColor: c.raised }]}>
           <Text variant="labelMedium" style={[{ color: tab === key ? c.ink : c.muted }, {
             lineHeight: 16, fontFamily: tab === key ? fontFamily.semibold : fontFamily.medium,
             fontWeight: 'normal', letterSpacing: 0, includeFontPadding: false,
-          }]}>{tabs[key]}</Text>
+          }]}>{t(tabKeys[key])}</Text>
         </Pressable>)}</View>
       {tab === 'past' && (count > 0 || pending) && <Pressable accessibilityRole="button" onPress={() => setPending(!pending)}
         style={[styles.banner, { backgroundColor: c.accentSoft }]}>
         <Icon source={pending ? 'close' : 'star-outline'} size={14} color={c.accent} />
-        <NativeText style={[styles.bannerText, { color: c.accent }]}>{pending ? 'Xem tất cả lịch đã qua' : count + ' lượt chơi chờ bạn đánh giá'}</NativeText>
+        <NativeText style={[styles.bannerText, { color: c.accent }]}>{pending ? t('bookings.seeAllPast') : `${count} ${t('bookings.pendingReviewsSuffix')}`}</NativeText>
         <Icon source="chevron-right" size={14} color={c.accent} />
       </Pressable>}
     </View>
     <FlatList key={tab + pending} data={items} keyExtractor={item => item.id} contentContainerStyle={[column, { gap, paddingBottom: gap }]}
       refreshing={list.isRefetching} onRefresh={() => void list.refetch()}
       renderItem={({ item, index }) => <View style={{ gap }}>
-        {(!index || month(dateForGroup(items[index - 1])) !== month(dateForGroup(item))) &&
+        {(!index || monthLabel(dateForGroup(items[index - 1]), t('bookings.monthPrefix')) !== monthLabel(dateForGroup(item), t('bookings.monthPrefix'))) &&
           <Text variant="labelSmall" style={{ letterSpacing: 1.2,
             color: c.faint, fontFamily: fontFamily.semibold, fontWeight: 'normal', fontSize: 10.5, lineHeight: 14, includeFontPadding: false,
-          }}>{month(dateForGroup(item))}</Text>}
+          }}>{monthLabel(dateForGroup(item), t('bookings.monthPrefix'))}</Text>}
         {tab === 'past' ? <PastCard item={item} /> : <ScheduleCard item={item} />}</View>}
       ListEmptyComponent={list.isPending ? <FeedbackState kind="loading" /> : list.isError ? <FeedbackState kind="error" message={list.error.message} onRetry={() => void list.refetch()} /> :
-        <FeedbackState kind="empty" message={pending ? 'Bạn đã đánh giá tất cả lượt chơi đủ điều kiện.' : 'Chưa có lịch ' + tabs[tab].toLowerCase() + '.'} />}
+        <FeedbackState kind="empty" message={pending ? t('bookings.allReviewed') : `${t('bookings.emptyPrefix')} ${t(tabKeys[tab]).toLowerCase()}.`} />}
       ListFooterComponent={list.hasNextPage ? <Button loading={list.isFetchingNextPage} disabled={list.isFetching} onPress={() => void list.fetchNextPage()}>
-        {list.isFetchNextPageError ? 'Thử tải lại' : 'Xem thêm'}</Button> : undefined} />
+        {list.isFetchNextPageError ? t('bookings.retryLoad') : t('bookings.loadMore')}</Button> : undefined} />
     <BottomNav compact />
   </SafeAreaView>;
 }

@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { FeedbackState } from '@/components/FeedbackState';
 import { BottomNav } from '@/components/BottomNav';
 import { ApiError } from '@/lib/http';
+import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useSession } from '@/features/auth/SessionProvider';
 import { MotionPressable } from '@/components/Motion';
 import { fontFamily, spacing, useDesignColors } from '@/theme/theme';
@@ -19,9 +20,9 @@ import { SwipeableConversation } from '../SwipeableConversation';
 import { useInboxDeletion } from '../useInboxDeletion';
 
 type InboxFilter = 'all' | 'unread';
-const filters: { key: InboxFilter; label: string }[] = [
-  { key: 'all', label: 'Tất cả' },
-  { key: 'unread', label: 'Chưa đọc' },
+const filters: { key: InboxFilter; labelKey: string }[] = [
+  { key: 'all', labelKey: 'messages.filterAll' },
+  { key: 'unread', labelKey: 'messages.filterUnread' },
 ];
 
 function conversationName(item: Conversation) {
@@ -61,6 +62,7 @@ export function CustomerInboxScreen() {
   const colors = useDesignColors();
   const styles = makeStyles(colors);
   const { session } = useSession();
+  const { t } = useOptionalTranslation();
   const client = useQueryClient();
   const navigation = useNavigation();
   const deletion = useInboxDeletion();
@@ -148,14 +150,14 @@ export function CustomerInboxScreen() {
         ListHeaderComponent={(
           <>
             <View style={styles.header}>
-              <Text accessibilityRole="header" style={styles.title}>Tin nhắn</Text>
+              <Text accessibilityRole="header" style={styles.title}>{t('messages.title')}</Text>
               <IconButton
                 icon={({ size, color }) => <Icon source="square-pen" size={size} color={color} />}
                 size={17}
                 style={styles.composeButton}
                 containerColor={colors.surface}
                 iconColor={colors.ink}
-                accessibilityLabel="Nhắn với bộ phận hỗ trợ"
+                accessibilityLabel={t('messages.supportTitle')}
                 disabled={support.isPending}
                 onPress={createSupport}
               />
@@ -164,8 +166,8 @@ export function CustomerInboxScreen() {
             <View style={styles.search}>
               <Icon source="search" size={15} color={colors.muted} />
               <TextInput
-                accessibilityLabel="Tìm sân hoặc chủ sân"
-                placeholder="Tìm sân hoặc chủ sân"
+                accessibilityLabel={t('messages.searchPlaceholder')}
+                placeholder={t('messages.searchPlaceholder')}
                 value={search}
                 onChangeText={setSearch}
                 style={styles.searchInput}
@@ -176,7 +178,8 @@ export function CustomerInboxScreen() {
             <View style={styles.filters}>
               {filters.map(option => {
                 const selected = filter === option.key;
-                const label = option.key === 'unread' ? `${option.label}${unreadCount ? ` ${unreadCount}` : ''}` : option.label;
+                const baseLabel = t(option.labelKey);
+                const label = option.key === 'unread' ? `${baseLabel}${unreadCount ? ` ${unreadCount}` : ''}` : baseLabel;
                 return (
                   <Pressable
                     key={option.key}
@@ -191,14 +194,14 @@ export function CustomerInboxScreen() {
               })}
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Hỗ trợ"
+                accessibilityLabel={t('messages.support')}
                 accessibilityState={{ busy: support.isPending, disabled: support.isPending }}
                 disabled={support.isPending}
                 onPress={createSupport}
                 style={styles.filterChip}
               >
                 {support.isPending && <ActivityIndicator size={12} color={colors.accent} />}
-                <Text style={styles.filterText}>Hỗ trợ</Text>
+                <Text style={styles.filterText}>{t('messages.support')}</Text>
               </Pressable>
             </View>
 
@@ -219,11 +222,11 @@ export function CustomerInboxScreen() {
         onEndReached={loadMore}
         onScrollBeginDrag={deletion.closeRow}
         onEndReachedThreshold={0.25}
-        ListEmptyComponent={!session ? <FeedbackState kind="empty" message="Đăng nhập để xem tin nhắn." /> : inbox.isLoading ? (
+        ListEmptyComponent={!session ? <FeedbackState kind="empty" message={t('messages.loginRequired')} /> : inbox.isLoading ? (
           <FeedbackState kind="loading" />
         ) : inbox.isError && !inbox.data ? (
           <FeedbackState kind="error" message={errorText(inbox.error)} onRetry={() => void inbox.refetch()} />
-        ) : <FeedbackState kind="empty" message="Chưa có hội thoại" />}
+        ) : <FeedbackState kind="empty" message={t('messages.empty')} />}
         ListFooterComponent={inbox.isFetchingNextPage ? <FeedbackState kind="loading" /> : undefined}
         ListFooterComponentStyle={styles.footer}
         refreshing={inbox.isRefetching && !inbox.isFetchingNextPage}
