@@ -10,11 +10,15 @@ import { formatViDate } from '../components/CalendarDatePicker';
 import type { CustomerPromotion } from '../types';
 import { useCustomerPromotions } from '../useCustomerPromotions';
 
-function formatDiscountLabel(promo: CustomerPromotion): string {
-  if (promo.discountType === 'PERCENT') return `GIẢM ${promo.discountValue}%`;
+function formatDiscountLabel(promo: CustomerPromotion, isVi: boolean): string {
+  if (promo.discountType === 'PERCENT') {
+    return isVi ? `GIẢM ${promo.discountValue}%` : `${promo.discountValue}% OFF`;
+  }
   const num = Number(promo.discountValue);
-  if (Number.isFinite(num)) return `GIẢM ${num.toLocaleString('vi-VN')}đ`;
-  return `GIẢM ${promo.discountValue}đ`;
+  if (Number.isFinite(num)) {
+    return isVi ? `GIẢM ${num.toLocaleString('vi-VN')}đ` : `${num.toLocaleString('vi-VN')}đ OFF`;
+  }
+  return isVi ? `GIẢM ${promo.discountValue}đ` : `${promo.discountValue}đ OFF`;
 }
 
 function formatVnd(raw: string): string {
@@ -23,26 +27,27 @@ function formatVnd(raw: string): string {
   return `${num.toLocaleString('vi-VN')}đ`;
 }
 
-function statusLabel(status: CustomerPromotion['status']): string {
-  if (status === 'ACTIVE') return 'Đang diễn ra';
-  if (status === 'UPCOMING') return 'Sắp diễn ra';
-  if (status === 'ENDED') return 'Đã kết thúc';
-  return 'Nháp';
+function statusLabel(status: CustomerPromotion['status'], t: (k: string) => string): string {
+  if (status === 'ACTIVE') return t('promo.customerTabActive');
+  if (status === 'UPCOMING') return t('promo.tabUpcoming');
+  if (status === 'ENDED') return t('promo.tabEnded');
+  return t('promo.tabDraft');
 }
 
 export function PromotionDetailScreen() {
   const router = useRouter();
   const colors = useDesignColors();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { t } = useAccount();
+  const { preferences, t } = useAccount();
+  const isVi = (preferences?.language ?? 'vi') === 'vi';
   const query = useCustomerPromotions();
 
-  if (!query.isEnabled) return <Screen><FeedbackState kind="empty" message="Đăng nhập để xem ưu đãi." /></Screen>;
+  if (!query.isEnabled) return <Screen><FeedbackState kind="empty" message={t('promo.loginToView')} /></Screen>;
   if (query.isPending) return <Screen><FeedbackState kind="loading" /></Screen>;
   if (query.isError) {
     return (
       <Screen>
-        <FeedbackState kind="error" message="Không tải được ưu đãi." onRetry={() => void query.refetch()} />
+        <FeedbackState kind="error" message={t('promo.loadError')} onRetry={() => void query.refetch()} />
       </Screen>
     );
   }
@@ -57,7 +62,7 @@ export function PromotionDetailScreen() {
           style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.line }]}
         >
           <Card.Content style={styles.emptyBox}>
-            <Text style={[styles.emptyTitle, { color: colors.ink }]}>Không tìm thấy ưu đãi</Text>
+            <Text style={[styles.emptyTitle, { color: colors.ink }]}>{t('promo.notFound')}</Text>
             <Button mode="contained" onPress={() => router.back()}>
               {t('common.back')}
             </Button>
@@ -68,13 +73,13 @@ export function PromotionDetailScreen() {
   }
 
   const rows: { label: string; value: string; accent?: boolean }[] = [
-    { label: 'Cơ sở áp dụng', value: promo.venueName },
-    { label: 'Sân áp dụng', value: promo.courtScope },
-    { label: 'Khung giờ áp dụng', value: promo.timeWindow },
-    { label: 'Đơn tối thiểu', value: formatVnd(promo.minOrderVnd) },
-    { label: 'Thời gian áp dụng', value: `${formatViDate(promo.startDate)} – ${formatViDate(promo.endDate)}` },
-    { label: 'Giới hạn mỗi khách', value: `${promo.perCustomerLimit} lượt` },
-    { label: 'Lượt còn lại', value: `${promo.remaining} lượt`, accent: true },
+    { label: t('promo.venue'), value: promo.venueName },
+    { label: t('promo.courts'), value: promo.courtScope },
+    { label: t('promo.timeWindow'), value: promo.timeWindow },
+    { label: t('promo.minOrder'), value: formatVnd(promo.minOrderVnd) },
+    { label: t('promo.scheduleLabel'), value: `${formatViDate(promo.startDate)} – ${formatViDate(promo.endDate)}` },
+    { label: t('promo.perCustomer'), value: `${promo.perCustomerLimit} ${t('promo.usesUnit')}` },
+    { label: t('promo.remainingUses'), value: `${promo.remaining} ${t('promo.usesUnit')}`, accent: true },
   ];
 
   return (
@@ -82,10 +87,10 @@ export function PromotionDetailScreen() {
       <View style={[styles.heroCard, { backgroundColor: lime }]}>
         <View style={styles.heroTop}>
           <View style={styles.heroBadge}>
-            <Text style={styles.heroBadgeText}>{formatDiscountLabel(promo)}</Text>
+            <Text style={styles.heroBadgeText}>{formatDiscountLabel(promo, isVi)}</Text>
           </View>
           <View style={styles.heroStatus}>
-            <Text style={styles.heroStatusText}>{statusLabel(promo.status)}</Text>
+            <Text style={styles.heroStatusText}>{statusLabel(promo.status, t)}</Text>
           </View>
         </View>
         <Text style={styles.heroTitle}>{promo.title}</Text>
@@ -120,7 +125,7 @@ export function PromotionDetailScreen() {
         style={[styles.cta, { backgroundColor: colors.accent }]}
         textColor={colors.onAccent}
       >
-        Đặt sân áp dụng ngay
+        {t('promo.bookNow')}
       </Button>
     </Screen>
   );

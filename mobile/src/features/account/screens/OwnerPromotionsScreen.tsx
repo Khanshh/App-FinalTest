@@ -19,13 +19,15 @@ import { formatViDate } from '../components/CalendarDatePicker';
 import type { OwnerPromotion, PromotionStatus } from '../types';
 import { useOwnerPromotions } from '../useOwnerPromotions';
 
-function formatDiscountBadge(promo: OwnerPromotion): string {
-  if (promo.discountType === 'PERCENT') return `GIẢM ${promo.discountValue}%`;
+function formatDiscountBadge(promo: OwnerPromotion, isVi: boolean): string {
+  if (promo.discountType === 'PERCENT') {
+    return isVi ? `GIẢM ${promo.discountValue}%` : `${promo.discountValue}% OFF`;
+  }
   const num = Number(promo.discountValue);
   if (Number.isFinite(num) && num >= 1000) {
-    return `GIẢM ${Math.round(num / 1000)}K`;
+    return isVi ? `GIẢM ${Math.round(num / 1000)}K` : `${Math.round(num / 1000)}K OFF`;
   }
-  return `GIẢM ${promo.discountValue}đ`;
+  return isVi ? `GIẢM ${promo.discountValue}đ` : `${promo.discountValue}đ OFF`;
 }
 
 function statusMeta(status: PromotionStatus, t: (key: string) => string): { label: string; isActive: boolean } {
@@ -38,7 +40,8 @@ function statusMeta(status: PromotionStatus, t: (key: string) => string): { labe
 export function OwnerPromotionsScreen() {
   const router = useRouter();
   const colors = useDesignColors();
-  const { t } = useAccount();
+  const { preferences, t } = useAccount();
+  const isVi = preferences.language === 'vi';
   const { session } = useSession();
   const query = useOwnerPromotions();
   const [tab, setTab] = useState<PromotionStatus>('ACTIVE');
@@ -58,7 +61,7 @@ export function OwnerPromotionsScreen() {
     [query.data, tab],
   );
 
-  if (!session) return <Screen><FeedbackState kind="empty" message="Đăng nhập để quản lý ưu đãi." /></Screen>;
+  if (!session) return <Screen><FeedbackState kind="empty" message={t('promo.loginToManage')} /></Screen>;
   if (query.isPending) return <Screen><FeedbackState kind="loading" /></Screen>;
   if (query.isError) {
     return (
@@ -151,7 +154,7 @@ export function OwnerPromotionsScreen() {
                 <View style={styles.cardHeader}>
                   <View style={[styles.discountPill, { backgroundColor: colors.accentSoft }]}>
                     <Text style={[styles.discountPillText, { color: colors.accent }]}>
-                      {formatDiscountBadge(promo)}
+                      {formatDiscountBadge(promo, isVi)}
                     </Text>
                   </View>
                   <View style={styles.statusRow}>
@@ -176,7 +179,7 @@ export function OwnerPromotionsScreen() {
 
                 <View style={styles.cardFooter}>
                   <Text style={[styles.footerMeta, { color: colors.muted }]}>
-                    {promo.usedCount}/{promo.totalQuantity} đã dùng · {formatViDate(promo.startDate)} – {formatViDate(promo.endDate)}
+                    {promo.usedCount}/{promo.totalQuantity} {t('promo.usedLabel')} · {formatViDate(promo.startDate)} – {formatViDate(promo.endDate)}
                   </Text>
                   <Pressable
                     accessibilityRole="button"

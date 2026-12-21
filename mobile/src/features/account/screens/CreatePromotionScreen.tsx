@@ -41,10 +41,11 @@ function defaultDateRange(): { start: string; end: string } {
 }
 
 export function CreatePromotionScreen() {
+  const { t } = useAccount();
   const { session } = useSession();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const query = useOwnerPromotions();
-  if (!session) return <Screen><FeedbackState kind="empty" message="Đăng nhập để quản lý ưu đãi." /></Screen>;
+  if (!session) return <Screen><FeedbackState kind="empty" message={t('promo.loginToManage')} /></Screen>;
   const existing = query.data?.items.find((item) => item.id === id);
   if (id && !existing) {
     return (
@@ -54,7 +55,7 @@ export function CreatePromotionScreen() {
         ) : query.isError ? (
           <FeedbackState kind="error" message={query.error.message} onRetry={() => void query.refetch()} />
         ) : (
-          <FeedbackState kind="empty" message="Không tìm thấy ưu đãi." />
+          <FeedbackState kind="empty" message={t('promo.notFound')} />
         )}
       </Screen>
     );
@@ -73,6 +74,7 @@ function PickerDialog({
   title,
   options,
   selectedValue,
+  closeLabel,
   onSelect,
   onDismiss,
 }: {
@@ -80,6 +82,7 @@ function PickerDialog({
   title: string;
   options: SelectOption[];
   selectedValue: string;
+  closeLabel: string;
   onSelect: (value: string) => void;
   onDismiss: () => void;
 }) {
@@ -129,7 +132,7 @@ function PickerDialog({
         </Dialog.ScrollArea>
         <Dialog.Actions>
           <Button onPress={onDismiss} textColor={colors.muted}>
-            Đóng
+            {closeLabel}
           </Button>
         </Dialog.Actions>
       </Dialog>
@@ -235,12 +238,12 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
       value: v.name,
     }));
     list.push({
-      label: 'Nhập tên cơ sở khác...',
-      subtitle: 'Tự nhập thủ công',
+      label: t('promo.customVenue'),
+      subtitle: t('promo.manualInputSub'),
       value: '__CUSTOM__',
     });
     return list;
-  }, [venues]);
+  }, [venues, t]);
 
   const courtOptions = useMemo<SelectOption[]>(() => {
     const count = selectedVenue?.activeCourtCount ?? 4;
@@ -255,8 +258,8 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
 
   const timeOptions = useMemo<SelectOption[]>(() => [
     ...TIME_WINDOW_PRESETS.map((item) => ({ label: item, value: item })),
-    { label: 'Nhập khung giờ khác...', subtitle: 'Ví dụ: 05:30 – 09:00', value: '__CUSTOM__' },
-  ], []);
+    { label: t('promo.customTime'), subtitle: '05:30 – 09:00', value: '__CUSTOM__' },
+  ], [t]);
 
   async function handleSubmit(overrideStatus?: PromotionStatus) {
     if (!session || saving) return;
@@ -421,7 +424,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
           <SelectRow
             label={t('promo.venue')}
             value={venueName}
-            placeholder="Chọn cơ sở áp dụng"
+            placeholder={t('promo.selectVenue')}
             icon="storefront-outline"
             onPress={() => setVenuePickerOpen(true)}
           />
@@ -431,7 +434,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
               underlineColor="transparent"
               activeUnderlineColor="transparent"
               style={[styles.softInput, { backgroundColor: colors.surface }]}
-              label="Nhập tên cơ sở"
+              label={t('promo.venue')}
               value={venueName}
               onChangeText={setVenueName}
             />
@@ -440,7 +443,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
           <SelectRow
             label={t('promo.courts')}
             value={courtScope}
-            placeholder="Chọn sân áp dụng"
+            placeholder={t('promo.selectCourts')}
             icon="badminton"
             onPress={() => setCourtPickerOpen(true)}
           />
@@ -448,7 +451,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
           <SelectRow
             label={t('promo.timeWindow')}
             value={timeWindow}
-            placeholder="Chọn khung giờ áp dụng"
+            placeholder={t('promo.selectTime')}
             icon="clock-outline"
             onPress={() => setTimePickerOpen(true)}
           />
@@ -458,7 +461,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
               underlineColor="transparent"
               activeUnderlineColor="transparent"
               style={[styles.softInput, { backgroundColor: colors.surface }]}
-              label="Nhập khung giờ (VD: 06:00 – 10:00)"
+              label={t('promo.timeWindow')}
               value={timeWindow}
               onChangeText={setTimeWindow}
             />
@@ -477,7 +480,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
           <View style={styles.stepperRow}>
             <View>
               <Text style={[styles.rowTitle, { color: colors.ink }]}>{t('promo.quantity')}</Text>
-              <Text style={[styles.rowSub, { color: colors.muted }]}>Tổng số lượt sử dụng</Text>
+              <Text style={[styles.rowSub, { color: colors.muted }]}>{t('promo.totalUsesSub')}</Text>
             </View>
             <View style={styles.stepperControls}>
               <IconButton
@@ -501,7 +504,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
           <View style={styles.stepperRow}>
             <View>
               <Text style={[styles.rowTitle, { color: colors.ink }]}>{t('promo.perCustomer')}</Text>
-              <Text style={[styles.rowSub, { color: colors.muted }]}>Số lượt mỗi tài khoản</Text>
+              <Text style={[styles.rowSub, { color: colors.muted }]}>{t('promo.perCustomerSub')}</Text>
             </View>
             <View style={styles.stepperControls}>
               <IconButton
@@ -510,7 +513,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
                 size={18}
                 onPress={() => setPerCustomerLimit((n) => Math.max(1, n - 1))}
               />
-              <Text style={[styles.qtyText, { color: colors.ink }]}>{perCustomerLimit} lượt</Text>
+              <Text style={[styles.qtyText, { color: colors.ink }]}>{perCustomerLimit} {t('promo.usesUnit')}</Text>
               <IconButton
                 icon="plus"
                 mode="outlined"
@@ -538,7 +541,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
                 <Text style={[styles.selectLabel, { color: colors.muted }]}>{t('promo.startDate')}</Text>
               </View>
               <Text style={[styles.dateBoxValue, { color: colors.ink }]}>
-                {formatViDate(startDate) || 'Chọn ngày'}
+                {formatViDate(startDate) || t('date.select')}
               </Text>
             </Pressable>
 
@@ -557,7 +560,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
                 <Text style={[styles.selectLabel, { color: colors.muted }]}>{t('promo.endDate')}</Text>
               </View>
               <Text style={[styles.dateBoxValue, { color: colors.ink }]}>
-                {formatViDate(endDate) || 'Chọn ngày'}
+                {formatViDate(endDate) || t('date.select')}
               </Text>
             </Pressable>
           </View>
@@ -627,9 +630,10 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
 
       <PickerDialog
         visible={venuePickerOpen}
-        title="Chọn cơ sở áp dụng"
+        title={t('promo.selectVenue')}
         options={venueOptions}
         selectedValue={venueName}
+        closeLabel={t('common.close')}
         onDismiss={() => setVenuePickerOpen(false)}
         onSelect={(val) => {
           if (val === '__CUSTOM__') {
@@ -648,18 +652,20 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
 
       <PickerDialog
         visible={courtPickerOpen}
-        title="Chọn sân áp dụng"
+        title={t('promo.selectCourts')}
         options={courtOptions}
         selectedValue={courtScope}
+        closeLabel={t('common.close')}
         onDismiss={() => setCourtPickerOpen(false)}
         onSelect={setCourtScope}
       />
 
       <PickerDialog
         visible={timePickerOpen}
-        title="Chọn khung giờ áp dụng"
+        title={t('promo.selectTime')}
         options={timeOptions}
         selectedValue={timeWindow}
+        closeLabel={t('common.close')}
         onDismiss={() => setTimePickerOpen(false)}
         onSelect={(val) => {
           if (val === '__CUSTOM__') {
@@ -673,7 +679,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
 
       <CalendarDatePicker
         visible={datePickerTarget !== null}
-        title={datePickerTarget === 'start' ? 'Chọn ngày bắt đầu' : 'Chọn ngày kết thúc'}
+        title={datePickerTarget === 'start' ? t('date.selectStart') : t('date.selectEnd')}
         value={datePickerTarget === 'start' ? startDate : endDate}
         minDateIso={datePickerTarget === 'end' ? startDate : undefined}
         onDismiss={() => setDatePickerTarget(null)}

@@ -3,8 +3,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, Dialog, Icon, Portal, Text } from 'react-native-paper';
 
 import { fontFamily, useDesignColors } from '@/theme/theme';
+import { useOptionalTranslation } from '../PreferencesProvider';
 
-const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const WEEKDAYS_EN = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
@@ -43,13 +45,16 @@ interface CalendarDatePickerProps {
 
 export function CalendarDatePicker({
   visible,
-  title = 'Chọn ngày',
+  title,
   value,
   minDateIso,
   onDismiss,
   onSelect,
 }: CalendarDatePickerProps) {
   const colors = useDesignColors();
+  const { language, t } = useOptionalTranslation();
+  const weekdays = language === 'vi' ? WEEKDAYS_VI : WEEKDAYS_EN;
+  const resolvedTitle = title ?? t('date.select');
   const initialDate = parseIsoDate(value) ?? new Date();
   const [viewYear, setViewYear] = useState(initialDate.getFullYear());
   const [viewMonth, setViewMonth] = useState(initialDate.getMonth());
@@ -102,24 +107,24 @@ export function CalendarDatePicker({
         onDismiss={onDismiss}
         style={[styles.dialog, { backgroundColor: colors.raised }]}
       >
-        <Dialog.Title style={[styles.dialogTitle, { color: colors.ink }]}>{title}</Dialog.Title>
+        <Dialog.Title style={[styles.dialogTitle, { color: colors.ink }]}>{resolvedTitle}</Dialog.Title>
         <Dialog.Content style={styles.content}>
           <View style={styles.monthBar}>
             <Pressable
               onPress={prevMonth}
               accessibilityRole="button"
-              accessibilityLabel="Tháng trước"
+              accessibilityLabel="Previous month"
               style={[styles.navBtn, { backgroundColor: colors.surface }]}
             >
               <Icon source="chevron-left" size={20} color={colors.ink} />
             </Pressable>
             <Text style={[styles.monthLabel, { color: colors.ink }]}>
-              Tháng {pad2(viewMonth + 1)} / {viewYear}
+              {t('date.month')} {pad2(viewMonth + 1)} / {viewYear}
             </Text>
             <Pressable
               onPress={nextMonth}
               accessibilityRole="button"
-              accessibilityLabel="Tháng sau"
+              accessibilityLabel="Next month"
               style={[styles.navBtn, { backgroundColor: colors.surface }]}
             >
               <Icon source="chevron-right" size={20} color={colors.ink} />
@@ -127,7 +132,7 @@ export function CalendarDatePicker({
           </View>
 
           <View style={styles.weekRow}>
-            {WEEKDAYS.map((day) => (
+            {weekdays.map((day) => (
               <Text key={day} style={[styles.weekLabel, { color: colors.muted }]}>
                 {day}
               </Text>
@@ -174,10 +179,10 @@ export function CalendarDatePicker({
         </Dialog.Content>
         <Dialog.Actions style={styles.actions}>
           <Button onPress={pickToday} textColor={colors.accent}>
-            Hôm nay
+            {t('date.today')}
           </Button>
           <Button onPress={onDismiss} textColor={colors.muted}>
-            Đóng
+            {t('common.close')}
           </Button>
         </Dialog.Actions>
       </Dialog>

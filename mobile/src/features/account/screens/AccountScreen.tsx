@@ -95,9 +95,9 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
   const latestApp = ownerCtx?.latestApplication ?? null;
   const primaryVenue = ownerCtx?.venues?.[0];
   const dynamicVenueSummary = primaryVenue
-    ? `${primaryVenue.name} · ${primaryVenue.activeCourtCount} sân đang hoạt động`
-    : ownerCtx?.loadingVenues ? 'Đang tải cơ sở…'
-      : ownerCtx?.venuesError ? 'Không tải được cơ sở' : 'Chưa có cơ sở';
+    ? `${primaryVenue.name} · ${primaryVenue.activeCourtCount} ${t('account.activeCourtsSuffix')}`
+    : ownerCtx?.loadingVenues ? t('account.loadingVenues')
+      : ownerCtx?.venuesError ? t('account.venuesError') : t('account.noVenues');
 
   async function confirmLogout() {
     setLogoutOpen(false);
@@ -213,7 +213,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
               {isOwnerView
                 ? t('account.manageVenueTitle')
                 : latestApp && latestApp.status !== 'APPROVED'
-                  ? latestApp.status === 'REJECTED' ? 'Hồ sơ chủ sân bị từ chối' : 'Hồ sơ chủ sân đang chờ duyệt'
+                  ? latestApp.status === 'REJECTED' ? t('account.ownerRejected') : t('account.ownerPending')
                   : t('account.registerOwnerTitle')}
             </Text>
             <Text variant="bodySmall" style={{ color: theme.colors.onPrimaryContainer }}>
@@ -255,7 +255,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
           <>
             <MenuRow
               icon="bell-outline"
-              title="Thông báo"
+              title={t('account.notifications')}
               onPress={() => router.push('/notifications')}
             />
             <Divider />
@@ -290,7 +290,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
         style={[styles.logoutBtn, { borderColor: theme.colors.outlineVariant }]}
         onPress={() => session ? setLogoutOpen(true) : router.push({ pathname: '/', params: { screen: 'login' } })}
       >
-        {session ? t('account.logout') : 'Đăng nhập'}
+        {session ? t('account.logout') : t('account.loginNow')}
       </Button>
 
       <Portal>

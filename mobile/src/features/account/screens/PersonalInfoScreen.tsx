@@ -239,7 +239,7 @@ export function PersonalInfoScreen() {
 
       <CalendarDatePicker
         visible={dobPickerOpen}
-        title="Chọn ngày sinh"
+        title={t('date.selectDob')}
         value={dobIso}
         onDismiss={() => setDobPickerOpen(false)}
         onSelect={(iso) => setDateOfBirth(formatViDate(iso))}

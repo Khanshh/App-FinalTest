@@ -22,11 +22,11 @@ import { useAccount } from '../AccountProvider';
 import { submitSupportTicket } from '../api';
 import type { SupportCategory, SupportTicket } from '../types';
 
-const CATEGORY_OPTIONS: { value: SupportCategory; label: string }[] = [
-  { value: 'COURT_ISSUE', label: 'Báo lỗi sân' },
-  { value: 'BOOKING', label: 'Đặt sân' },
-  { value: 'PAYMENT', label: 'Thanh toán' },
-  { value: 'OTHER', label: 'Khác' },
+const CATEGORY_OPTIONS: { value: SupportCategory; labelKey: string }[] = [
+  { value: 'COURT_ISSUE', labelKey: 'help.catCourt' },
+  { value: 'BOOKING', labelKey: 'help.catBooking' },
+  { value: 'PAYMENT', labelKey: 'help.catPayment' },
+  { value: 'OTHER', labelKey: 'help.catOther' },
 ];
 
 const FAQS = [
@@ -53,7 +53,7 @@ const FAQS = [
   {
     id: 'faq-4',
     q: 'Tôi có thể đổi ngôn ngữ và giao diện sáng/tối ở đâu?',
-    a: 'Vào Tài khoản → Cài đặt ứng dụng để đổi ngôn ngữ (Việt, Anh, Nhật, Hàn) và chế độ Sáng/Tối.',
+    a: 'Vào Tài khoản → Cài đặt ứng dụng để đổi ngôn ngữ (Tiếng Việt, English) và chế độ Sáng/Tối.',
   },
 ];
 
@@ -157,7 +157,7 @@ export function HelpSupportScreen() {
             <Icon source="chat-outline" size={20} color={colors.accent} />
           </View>
           <Text style={[styles.quickTitle, { color: colors.ink }]}>{t('help.quickChat')}</Text>
-          <Text style={[styles.quickSub, { color: colors.muted }]}>Phản hồi ~5 phút</Text>
+          <Text style={[styles.quickSub, { color: colors.muted }]}>{t('help.replyEta')}</Text>
         </Pressable>
 
         <Pressable
@@ -170,7 +170,7 @@ export function HelpSupportScreen() {
           <View style={[styles.quickIcon, { backgroundColor: colors.accentSoft }]}>
             <Icon source="phone-outline" size={20} color={colors.accent} />
           </View>
-          <Text style={[styles.quickTitle, { color: colors.ink }]}>Gọi hotline</Text>
+          <Text style={[styles.quickTitle, { color: colors.ink }]}>{t('help.quickHotline')}</Text>
           <Text style={[styles.quickSub, { color: colors.muted }]}>1900 6868</Text>
         </Pressable>
 
@@ -185,7 +185,7 @@ export function HelpSupportScreen() {
             <Icon source="help-circle-outline" size={20} color={colors.accent} />
           </View>
           <Text style={[styles.quickTitle, { color: colors.ink }]}>{t('help.quickFaq')}</Text>
-          <Text style={[styles.quickSub, { color: colors.muted }]}>{FAQS.length} chủ đề</Text>
+          <Text style={[styles.quickSub, { color: colors.muted }]}>{FAQS.length} {t('help.topicsUnit')}</Text>
         </Pressable>
 
         <Pressable
@@ -199,7 +199,7 @@ export function HelpSupportScreen() {
             <Icon source="flag-outline" size={20} color={colors.accent} />
           </View>
           <Text style={[styles.quickTitle, { color: colors.ink }]}>{t('help.quickReport')}</Text>
-          <Text style={[styles.quickSub, { color: colors.muted }]}>Gửi phản ánh</Text>
+          <Text style={[styles.quickSub, { color: colors.muted }]}>{t('help.sendFeedback')}</Text>
         </Pressable>
       </View>
 
@@ -245,7 +245,7 @@ export function HelpSupportScreen() {
                       { color: active ? colors.accent : colors.muted },
                     ]}
                   >
-                    {cat.label}
+                    {t(cat.labelKey)}
                   </Text>
                 </Pressable>
               );
@@ -296,7 +296,7 @@ export function HelpSupportScreen() {
 
       <View style={[styles.hotlineBanner, { backgroundColor: colors.surface, borderColor: colors.line }]}>
         <View style={styles.hotlineTextWrap}>
-          <Text style={[styles.hotlineTitle, { color: colors.ink }]}>Cần hỗ trợ ngay?</Text>
+          <Text style={[styles.hotlineTitle, { color: colors.ink }]}>{t('help.needHelpNow')}</Text>
           <Text style={[styles.hotlineSub, { color: colors.muted }]}>Hotline 1900 6868 · 8:00 – 22:00</Text>
         </View>
         <Pressable
@@ -304,7 +304,7 @@ export function HelpSupportScreen() {
           onPress={callHotline}
           style={[styles.hotlineBtn, { backgroundColor: colors.accent }]}
         >
-          <Text style={[styles.hotlineBtnText, { color: colors.onAccent }]}>Gọi</Text>
+          <Text style={[styles.hotlineBtnText, { color: colors.onAccent }]}>{t('help.callBtn')}</Text>
         </Pressable>
       </View>
 

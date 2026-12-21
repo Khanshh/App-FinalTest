@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { useColorScheme } from 'react-native';
+import { translate } from './i18n';
 import { readJsonStorage, writeJsonStorage } from './storage';
-import type { PersistedPreferences } from './types';
+import type { AppLanguage, PersistedPreferences } from './types';
 
 const key = 'shuttle.account.preferences';
 const defaults: Omit<PersistedPreferences, 'themeMode'> = {
@@ -41,7 +42,10 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
 
   if (!overrides) return null;
   const preferences: PersistedPreferences = {
-    ...defaults, themeMode: scheme === 'dark' ? 'dark' : 'light', ...overrides,
+    ...defaults,
+    themeMode: scheme === 'dark' ? 'dark' : 'light',
+    ...overrides,
+    language: overrides.language === 'en' ? 'en' : 'vi',
   };
   return <Context.Provider value={{ preferences, updatePreferences }}>{children}</Context.Provider>;
 }
@@ -50,4 +54,11 @@ export function usePreferences() {
   const value = useContext(Context);
   if (!value) throw new Error('PreferencesProvider is required');
   return value;
+}
+
+export function useOptionalTranslation() {
+  const value = useContext(Context);
+  const language: AppLanguage = value?.preferences.language ?? 'vi';
+  const t = useCallback((translationKey: string) => translate(language, translationKey), [language]);
+  return { language, t };
 }

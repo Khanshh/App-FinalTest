@@ -1,4 +1,4 @@
-export type AppLanguage = 'vi' | 'en' | 'ja' | 'ko';
+export type AppLanguage = 'vi' | 'en';
 export type AccountRoleView = 'CUSTOMER' | 'OWNER';
 export type Gender = 'MALE' | 'FEMALE' | 'OTHER';
 export type DiscountType = 'PERCENT' | 'FIXED';

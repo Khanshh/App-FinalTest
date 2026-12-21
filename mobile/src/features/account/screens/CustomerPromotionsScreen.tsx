@@ -11,11 +11,15 @@ import { formatViDate } from '../components/CalendarDatePicker';
 import type { CustomerPromotion, PromotionStatus } from '../types';
 import { useCustomerPromotions } from '../useCustomerPromotions';
 
-function formatShortDiscount(promo: CustomerPromotion): string {
-  if (promo.discountType === 'PERCENT') return `GIẢM ${promo.discountValue}%`;
+function formatShortDiscount(promo: CustomerPromotion, isVi: boolean): string {
+  if (promo.discountType === 'PERCENT') {
+    return isVi ? `GIẢM ${promo.discountValue}%` : `${promo.discountValue}% OFF`;
+  }
   const num = Number(promo.discountValue);
-  if (Number.isFinite(num) && num >= 1000) return `GIẢM ${Math.round(num / 1000)}K`;
-  return `GIẢM ${promo.discountValue}đ`;
+  if (Number.isFinite(num) && num >= 1000) {
+    return isVi ? `GIẢM ${Math.round(num / 1000)}K` : `${Math.round(num / 1000)}K OFF`;
+  }
+  return isVi ? `GIẢM ${promo.discountValue}đ` : `${promo.discountValue}đ OFF`;
 }
 
 function formatVnd(raw: string): string {
@@ -27,16 +31,17 @@ function formatVnd(raw: string): string {
 export function CustomerPromotionsScreen() {
   const router = useRouter();
   const colors = useDesignColors();
-  const { t } = useAccount();
+  const { preferences, t } = useAccount();
+  const isVi = (preferences?.language ?? 'vi') === 'vi';
   const query = useCustomerPromotions();
   const [tab, setTab] = useState<Exclude<PromotionStatus, 'DRAFT'>>('ACTIVE');
 
-  if (!query.isEnabled) return <Screen><FeedbackState kind="empty" message="Đăng nhập để xem ưu đãi." /></Screen>;
+  if (!query.isEnabled) return <Screen><FeedbackState kind="empty" message={t('promo.loginToView')} /></Screen>;
   if (query.isPending) return <Screen><FeedbackState kind="loading" /></Screen>;
   if (query.isError) {
     return (
       <Screen>
-        <FeedbackState kind="error" message="Không tải được ưu đãi." onRetry={() => void query.refetch()} />
+        <FeedbackState kind="error" message={t('promo.loadError')} onRetry={() => void query.refetch()} />
       </Screen>
     );
   }
@@ -44,9 +49,9 @@ export function CustomerPromotionsScreen() {
   const visiblePromotions = query.data.filter((item) => item.status === tab);
 
   const tabs: { value: Exclude<PromotionStatus, 'DRAFT'>; label: string }[] = [
-    { value: 'ACTIVE', label: 'Đang diễn ra' },
-    { value: 'UPCOMING', label: 'Sắp diễn ra' },
-    { value: 'ENDED', label: 'Đã kết thúc' },
+    { value: 'ACTIVE', label: t('promo.customerTabActive') },
+    { value: 'UPCOMING', label: t('promo.tabUpcoming') },
+    { value: 'ENDED', label: t('promo.tabEnded') },
   ];
 
   return (
@@ -106,11 +111,11 @@ export function CustomerPromotionsScreen() {
                 <View style={styles.topRow}>
                   <View style={[styles.discountPill, { backgroundColor: colors.accentSoft }]}>
                     <Text style={[styles.discountPillText, { color: colors.accent }]}>
-                      {formatShortDiscount(promo)}
+                      {formatShortDiscount(promo, isVi)}
                     </Text>
                   </View>
                   <Text style={[styles.remainText, { color: colors.accent }]}>
-                    Còn {promo.remaining} lượt
+                    {t('promo.remainingLabel')} {promo.remaining} {t('promo.usesUnit')}
                   </Text>
                 </View>
 
@@ -125,10 +130,10 @@ export function CustomerPromotionsScreen() {
 
                 <View style={styles.footerRow}>
                   <Text style={[styles.meta, { color: colors.muted }]}>
-                    Đơn từ {formatVnd(promo.minOrderVnd)} · HSD {formatViDate(promo.endDate)}
+                    {t('promo.minOrderPrefix')} {formatVnd(promo.minOrderVnd)} · {formatViDate(promo.endDate)}
                   </Text>
                   <View style={styles.detailLink}>
-                    <Text style={[styles.detailLinkText, { color: colors.accent }]}>Chi tiết</Text>
+                    <Text style={[styles.detailLinkText, { color: colors.accent }]}>{t('promo.detailLink')}</Text>
                     <Icon source="chevron-right" size={16} color={colors.accent} />
                   </View>
                 </View>
