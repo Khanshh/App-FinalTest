@@ -1,19 +1,24 @@
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Button, Card, Chip, Divider, Icon, Text, useTheme } from 'react-native-paper';
+import { Button, Card, Divider, Text } from 'react-native-paper';
 
 import { FeedbackState } from '@/components/FeedbackState';
-import { useCustomerPromotions } from '../useCustomerPromotions';
 import { Screen } from '@/components/Screen';
-import { spacing } from '@/theme/theme';
+import { fontFamily, lime, spacing, useDesignColors } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
+import { formatViDate } from '../components/CalendarDatePicker';
 import type { CustomerPromotion } from '../types';
+import { useCustomerPromotions } from '../useCustomerPromotions';
 
-function formatDiscountLabel(promo: CustomerPromotion): string {
-  if (promo.discountType === 'PERCENT') return `GIẢM ${promo.discountValue}%`;
+function formatDiscountLabel(promo: CustomerPromotion, isVi: boolean): string {
+  if (promo.discountType === 'PERCENT') {
+    return isVi ? `GIẢM ${promo.discountValue}%` : `${promo.discountValue}% OFF`;
+  }
   const num = Number(promo.discountValue);
-  if (Number.isFinite(num)) return `GIẢM ${num.toLocaleString('vi-VN')}đ`;
-  return `GIẢM ${promo.discountValue}đ`;
+  if (Number.isFinite(num)) {
+    return isVi ? `GIẢM ${num.toLocaleString('vi-VN')}đ` : `${num.toLocaleString('vi-VN')}đ OFF`;
+  }
+  return isVi ? `GIẢM ${promo.discountValue}đ` : `${promo.discountValue}đ OFF`;
 }
 
 function formatVnd(raw: string): string {
@@ -22,24 +27,29 @@ function formatVnd(raw: string): string {
   return `${num.toLocaleString('vi-VN')}đ`;
 }
 
-function statusLabel(status: CustomerPromotion['status']): string {
-  if (status === 'ACTIVE') return 'Đang diễn ra';
-  if (status === 'UPCOMING') return 'Sắp diễn ra';
-  if (status === 'ENDED') return 'Đã kết thúc';
-  return 'Nháp';
+function statusLabel(status: CustomerPromotion['status'], t: (k: string) => string): string {
+  if (status === 'ACTIVE') return t('promo.customerTabActive');
+  if (status === 'UPCOMING') return t('promo.tabUpcoming');
+  if (status === 'ENDED') return t('promo.tabEnded');
+  return t('promo.tabDraft');
 }
 
 export function PromotionDetailScreen() {
   const router = useRouter();
-  const theme = useTheme();
+  const colors = useDesignColors();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { t } = useAccount();
+  const { preferences, t } = useAccount();
+  const isVi = (preferences?.language ?? 'vi') === 'vi';
   const query = useCustomerPromotions();
 
-  if (!query.isEnabled) return <Screen><FeedbackState kind="empty" message="Đăng nhập để xem ưu đãi." /></Screen>;
+  if (!query.isEnabled) return <Screen><FeedbackState kind="empty" message={t('promo.loginToView')} /></Screen>;
   if (query.isPending) return <Screen><FeedbackState kind="loading" /></Screen>;
   if (query.isError) {
-    return <Screen><FeedbackState kind="error" message="Không tải được ưu đãi." onRetry={() => void query.refetch()} /></Screen>;
+    return (
+      <Screen>
+        <FeedbackState kind="error" message={t('promo.loadError')} onRetry={() => void query.refetch()} />
+      </Screen>
+    );
   }
 
   const promo = query.data.find((item) => item.id === id);
@@ -49,15 +59,10 @@ export function PromotionDetailScreen() {
       <Screen>
         <Card
           mode="outlined"
-          style={[
-            styles.card,
-            { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
-          ]}
+          style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.line }]}
         >
           <Card.Content style={styles.emptyBox}>
-            <Text variant="titleMedium" style={styles.bold}>
-              Không tìm thấy ưu đãi
-            </Text>
+            <Text style={[styles.emptyTitle, { color: colors.ink }]}>{t('promo.notFound')}</Text>
             <Button mode="contained" onPress={() => router.back()}>
               {t('common.back')}
             </Button>
@@ -67,127 +72,100 @@ export function PromotionDetailScreen() {
     );
   }
 
+  const rows: { label: string; value: string; accent?: boolean }[] = [
+    { label: t('promo.venue'), value: promo.venueName },
+    { label: t('promo.courts'), value: promo.courtScope },
+    { label: t('promo.timeWindow'), value: promo.timeWindow },
+    { label: t('promo.minOrder'), value: formatVnd(promo.minOrderVnd) },
+    { label: t('promo.scheduleLabel'), value: `${formatViDate(promo.startDate)} – ${formatViDate(promo.endDate)}` },
+    { label: t('promo.perCustomer'), value: `${promo.perCustomerLimit} ${t('promo.usesUnit')}` },
+    { label: t('promo.remainingUses'), value: `${promo.remaining} ${t('promo.usesUnit')}`, accent: true },
+  ];
 
   return (
     <Screen>
-      <Card
-        mode="contained"
-        style={[styles.heroCard, { backgroundColor: theme.colors.primaryContainer }]}
-      >
-        <Card.Content style={styles.heroContent}>
-          <View style={styles.heroTop}>
-            <Icon source="ticket-percent-outline" size={26} color={theme.colors.onPrimaryContainer} />
-            <Chip compact>{statusLabel(promo.status)}</Chip>
+      <View style={[styles.heroCard, { backgroundColor: lime }]}>
+        <View style={styles.heroTop}>
+          <View style={styles.heroBadge}>
+            <Text style={styles.heroBadgeText}>{formatDiscountLabel(promo, isVi)}</Text>
           </View>
-          <Text
-            variant="headlineSmall"
-            style={[styles.bold, { color: theme.colors.onPrimaryContainer }]}
-          >
-            {formatDiscountLabel(promo)}
-          </Text>
-          <Text variant="titleMedium" style={[styles.bold, { color: theme.colors.onPrimaryContainer }]}>
-            {promo.title}
-          </Text>
-          {promo.description ? (
-            <Text variant="bodyMedium" style={{ color: theme.colors.onPrimaryContainer }}>
-              {promo.description}
-            </Text>
-          ) : null}
-        </Card.Content>
-      </Card>
+          <View style={styles.heroStatus}>
+            <Text style={styles.heroStatusText}>{statusLabel(promo.status, t)}</Text>
+          </View>
+        </View>
+        <Text style={styles.heroTitle}>{promo.title}</Text>
+        {promo.description ? <Text style={styles.heroDesc}>{promo.description}</Text> : null}
+      </View>
 
       <Card
         mode="outlined"
-        style={[
-          styles.card,
-          { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
-        ]}
+        style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.line }]}
       >
-        <View style={styles.infoRow}>
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            Cơ sở áp dụng
-          </Text>
-          <Text variant="bodyMedium" style={styles.bold}>
-            {promo.venueName}
-          </Text>
-        </View>
-        <Divider />
-        <View style={styles.infoRow}>
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            Sân áp dụng
-          </Text>
-          <Text variant="bodyMedium" style={styles.bold}>
-            {promo.courtScope}
-          </Text>
-        </View>
-        <Divider />
-        <View style={styles.infoRow}>
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            Khung giờ áp dụng
-          </Text>
-          <Text variant="bodyMedium" style={styles.bold}>
-            {promo.timeWindow}
-          </Text>
-        </View>
-        <Divider />
-        <View style={styles.infoRow}>
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            Đơn tối thiểu
-          </Text>
-          <Text variant="bodyMedium" style={styles.bold}>
-            {formatVnd(promo.minOrderVnd)}
-          </Text>
-        </View>
-        <Divider />
-        <View style={styles.infoRow}>
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            Thời gian áp dụng
-          </Text>
-          <Text variant="bodyMedium" style={styles.bold}>
-            {promo.startDate} → {promo.endDate}
-          </Text>
-        </View>
-        <Divider />
-        <View style={styles.infoRow}>
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            Giới hạn mỗi khách
-          </Text>
-          <Text variant="bodyMedium" style={styles.bold}>
-            {promo.perCustomerLimit} lượt
-          </Text>
-        </View>
-        <Divider />
-        <View style={styles.infoRow}>
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            Lượt còn lại
-          </Text>
-          <Text variant="bodyMedium" style={[styles.bold, { color: theme.colors.primary }]}>
-            {promo.remaining} lượt
-          </Text>
-        </View>
+        {rows.map((row, idx) => (
+          <View key={row.label}>
+            <View style={styles.infoRow}>
+              <Text style={[styles.infoLabel, { color: colors.muted }]}>{row.label}</Text>
+              <Text
+                style={[
+                  styles.infoValue,
+                  { color: row.accent ? colors.accent : colors.ink },
+                ]}
+              >
+                {row.value}
+              </Text>
+            </View>
+            {idx < rows.length - 1 ? <Divider style={{ backgroundColor: colors.line }} /> : null}
+          </View>
+        ))}
       </Card>
 
-      <Button mode="contained" onPress={() => router.back()} style={styles.closeBtn}>
-        {t('common.close')}
+      <Button
+        mode="contained"
+        onPress={() => router.push('/venues')}
+        style={[styles.cta, { backgroundColor: colors.accent }]}
+        textColor={colors.onAccent}
+      >
+        {t('promo.bookNow')}
       </Button>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  heroCard: { borderRadius: 18 },
-  heroContent: { gap: spacing.xs },
+  heroCard: {
+    borderRadius: 20,
+    padding: 20,
+    gap: 10,
+  },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  card: { borderRadius: 16, overflow: 'hidden' },
+  heroBadge: {
+    backgroundColor: '#0E1613',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  heroBadgeText: { fontFamily: fontFamily.semibold, fontSize: 12, color: lime },
+  heroStatus: {
+    backgroundColor: 'rgba(14, 22, 19, 0.1)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  heroStatusText: { fontFamily: fontFamily.semibold, fontSize: 11.5, color: '#0E1613' },
+  heroTitle: { fontFamily: fontFamily.semibold, fontSize: 20, color: '#0E1613' },
+  heroDesc: { fontFamily: fontFamily.regular, fontSize: 13, color: '#2B3A33', lineHeight: 19 },
+  card: { borderRadius: 18, overflow: 'hidden' },
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 14,
-    paddingHorizontal: spacing.md,
-    gap: spacing.md,
+    paddingHorizontal: 16,
+    gap: 12,
   },
+  infoLabel: { fontFamily: fontFamily.regular, fontSize: 13 },
+  infoValue: { fontFamily: fontFamily.semibold, fontSize: 13.5, textAlign: 'right', flexShrink: 1 },
   emptyBox: { alignItems: 'center', paddingVertical: spacing.lg, gap: spacing.md },
-  bold: { fontWeight: '700' },
-  closeBtn: { borderRadius: 12, paddingVertical: 4 },
+  emptyTitle: { fontFamily: fontFamily.semibold, fontSize: 16 },
+  cta: { borderRadius: 14, paddingVertical: 4 },
 });

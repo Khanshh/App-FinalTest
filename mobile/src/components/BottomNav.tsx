@@ -3,18 +3,19 @@ import { StyleSheet, View } from 'react-native';
 import { Icon, Text, useTheme } from 'react-native-paper';
 
 import { MotionPressable } from '@/components/Motion';
+import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { Icon as OutlineIcon, type IconName } from '@/features/messages/presentation';
 import { fontFamily } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 
 export type MainTab = 'home' | 'venues' | 'bookings' | 'messages' | 'account';
 
-const TABS: { key: MainTab; icon: string; label: string; route: '/home' | '/venues' | '/messages' | '/account' | '/bookings' }[] = [
-  { key: 'home', icon: 'home-outline', label: 'Trang chủ', route: '/home' },
-  { key: 'venues', icon: 'magnify', label: 'Tìm sân', route: '/venues' },
-  { key: 'bookings', icon: 'calendar-check-outline', label: 'Lịch đặt', route: '/bookings' },
-  { key: 'messages', icon: 'chat-outline', label: 'Tin nhắn', route: '/messages' },
-  { key: 'account', icon: 'account-outline', label: 'Tài khoản', route: '/account' },
+const TABS: { key: MainTab; icon: string; labelKey: string; route: '/home' | '/venues' | '/messages' | '/account' | '/bookings' }[] = [
+  { key: 'home', icon: 'home-outline', labelKey: 'nav.home', route: '/home' },
+  { key: 'venues', icon: 'magnify', labelKey: 'nav.venues', route: '/venues' },
+  { key: 'bookings', icon: 'calendar-check-outline', labelKey: 'nav.bookings', route: '/bookings' },
+  { key: 'messages', icon: 'chat-outline', labelKey: 'nav.messages', route: '/messages' },
+  { key: 'account', icon: 'account-outline', labelKey: 'nav.account', route: '/account' },
 ];
 
 const outlineIcons: Record<MainTab, IconName> = { home: 'house', venues: 'search', bookings: 'calendar-check', messages: 'message-circle', account: 'user-round' };
@@ -36,6 +37,7 @@ export function BottomNav({ isGuest = false, compact = false, outline = false, o
   const active = mainTabForPath(usePathname());
   const theme = useTheme();
   const { column } = usePageLayout({ inset: 12 });
+  const { t } = useOptionalTranslation();
 
   function handlePress(tab: (typeof TABS)[number]) {
     if (tab.key === active) {
@@ -66,12 +68,13 @@ export function BottomNav({ isGuest = false, compact = false, outline = false, o
       <View style={[column, styles.row, compact && { paddingTop: 11, paddingBottom: 4 }]}>
         {TABS.map((tab) => {
           const isActive = tab.key === active;
+          const label = t(tab.labelKey);
           return (
             <MotionPressable
               key={tab.key}
               style={[styles.item, compact && { minHeight: 39 }]}
               accessibilityRole="button"
-              accessibilityLabel={tab.label}
+              accessibilityLabel={label}
               accessibilityHint={isActive && onActivePress ? 'Chuyển hộp thư khách hàng hoặc chủ sân' : undefined}
               accessibilityState={{ selected: isActive }}
               onPress={() => handlePress(tab)}
@@ -90,7 +93,7 @@ export function BottomNav({ isGuest = false, compact = false, outline = false, o
                   compact && { fontSize: 9.5, lineHeight: 13, includeFontPadding: false, letterSpacing: 0 },
                 ]}
               >
-                {tab.label}
+                {label}
               </Text>
             </MotionPressable>
           );

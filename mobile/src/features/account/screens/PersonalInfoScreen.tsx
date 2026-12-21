@@ -1,15 +1,13 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import {
   Button,
   Card,
-  Chip,
   HelperText,
-  SegmentedButtons,
+  Icon,
   Snackbar,
   Text,
   TextInput,
-  useTheme,
 } from 'react-native-paper';
 
 import * as ImagePicker from 'expo-image-picker';
@@ -17,13 +15,14 @@ import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { useSession } from '@/features/auth/SessionProvider';
 import { uploadImage } from '@/lib/media';
 import { Screen } from '@/components/Screen';
-import { spacing } from '@/theme/theme';
+import { fontFamily, spacing, useDesignColors } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
 import { parseBirthday } from '../birthday';
+import { CalendarDatePicker, formatViDate } from '../components/CalendarDatePicker';
 import type { Gender } from '../types';
 
 export function PersonalInfoScreen() {
-  const theme = useTheme();
+  const colors = useDesignColors();
   const { profile, saveProfile, t } = useAccount();
 
   const { session } = useSession();
@@ -33,6 +32,7 @@ export function PersonalInfoScreen() {
   const [dateOfBirth, setDateOfBirth] = useState(profile.dateOfBirth);
   const [area, setArea] = useState(profile.area);
   const [gender, setGender] = useState<Gender | null>(profile.gender);
+  const [dobPickerOpen, setDobPickerOpen] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
@@ -89,18 +89,21 @@ export function PersonalInfoScreen() {
     }
   }
 
+  const dobIso = parseBirthday(dateOfBirth) ?? undefined;
+
   return (
     <Screen>
       <Card
         mode="outlined"
-        style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
+        style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.line }]}
       >
         <Card.Content style={styles.avatarRow}>
-          <ProfileAvatar name={fullName} url={profile.avatarUrl} token={session?.accessToken} />
+          <ProfileAvatar name={fullName || profile.email} url={profile.avatarUrl} token={session?.accessToken} />
           <View style={styles.avatarMeta}>
-            <Text variant="titleMedium" style={styles.bold}>
-              {t('profile.avatarTitle')}
+            <Text style={[styles.avatarName, { color: colors.ink }]}>
+              {fullName || t('profile.avatarTitle')}
             </Text>
+            <Text style={[styles.avatarSub, { color: colors.muted }]}>{profile.email}</Text>
             <View style={styles.inlineRow}>
               <Button compact icon="camera-outline" loading={uploading} disabled={saving || uploading}
                 onPress={() => void changePhoto()}>{t('profile.changePhoto')}</Button>
@@ -111,23 +114,24 @@ export function PersonalInfoScreen() {
         </Card.Content>
       </Card>
 
-      <Text variant="labelMedium" style={[styles.sectionLabel, { color: theme.colors.onSurfaceVariant }]}>
-        {t('profile.sectionInfo')}
+      <Text style={[styles.sectionLabel, { color: colors.muted }]}>
+        {t('profile.sectionInfo').toUpperCase()}
       </Text>
       <Card
         mode="outlined"
-        style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
+        style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.line }]}
       >
         <Card.Content style={styles.formGap}>
           <TextInput
             mode="flat"
             underlineColor="transparent"
             activeUnderlineColor="transparent"
-            style={[styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
+            style={[styles.softInput, { backgroundColor: colors.surface }]}
             label={t('profile.fullName')}
             value={fullName}
             onChangeText={setFullName}
           />
+
           <View style={styles.inlineRow}>
             <TextInput
               mode="flat"
@@ -137,14 +141,17 @@ export function PersonalInfoScreen() {
               value={phone}
               onChangeText={setPhone}
               keyboardType="phone-pad"
-              style={[styles.flexOne, styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
+              style={[styles.flexOne, styles.softInput, { backgroundColor: colors.surface }]}
             />
             {profile.phoneVerified ? (
-              <Chip compact style={{ backgroundColor: theme.colors.primaryContainer }}>
-                {t('profile.verified')}
-              </Chip>
+              <View style={[styles.pillBadge, { backgroundColor: colors.accentSoft }]}>
+                <Text style={[styles.pillBadgeText, { color: colors.accent }]}>
+                  {t('profile.verified')}
+                </Text>
+              </View>
             ) : null}
           </View>
+
           <View style={styles.inlineRow}>
             <TextInput
               mode="flat"
@@ -153,25 +160,36 @@ export function PersonalInfoScreen() {
               label={t('profile.email')}
               value={profile.email}
               editable={false}
-              style={[styles.flexOne, styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
+              style={[styles.flexOne, styles.softInput, { backgroundColor: colors.surface }]}
             />
-            <Chip compact>{t('profile.fixed')}</Chip>
+            <View style={[styles.pillBadge, { backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1 }]}>
+              <Text style={[styles.pillBadgeText, { color: colors.muted }]}>{t('profile.fixed')}</Text>
+            </View>
           </View>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setDobPickerOpen(true)}
+            style={({ pressed }) => [
+              styles.dateRow,
+              { backgroundColor: colors.surface, borderColor: colors.line },
+              pressed && { opacity: 0.8 },
+            ]}
+          >
+            <View style={styles.dateBody}>
+              <Text style={[styles.dateLabel, { color: colors.muted }]}>{t('profile.dob')}</Text>
+              <Text style={[styles.dateValue, { color: dateOfBirth ? colors.ink : colors.faint }]}>
+                {dobIso ? formatViDate(dobIso) : dateOfBirth || 'dd/mm/yyyy'}
+              </Text>
+            </View>
+            <Icon source="calendar-month-outline" size={20} color={colors.accent} />
+          </Pressable>
+
           <TextInput
             mode="flat"
             underlineColor="transparent"
             activeUnderlineColor="transparent"
-            style={[styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
-            label={t('profile.dob')}
-            value={dateOfBirth}
-            onChangeText={setDateOfBirth}
-            placeholder="dd/mm/yyyy"
-          />
-          <TextInput
-            mode="flat"
-            underlineColor="transparent"
-            activeUnderlineColor="transparent"
-            style={[styles.softInput, { backgroundColor: theme.colors.surfaceVariant }]}
+            style={[styles.softInput, { backgroundColor: colors.surface }]}
             label={t('profile.area')}
             value={area}
             onChangeText={setArea}
@@ -179,30 +197,67 @@ export function PersonalInfoScreen() {
         </Card.Content>
       </Card>
 
-      <Text variant="labelMedium" style={[styles.sectionLabel, { color: theme.colors.onSurfaceVariant }]}>
-        {t('profile.genderSection')}
+      <Text style={[styles.sectionLabel, { color: colors.muted }]}>
+        {t('profile.genderSection').toUpperCase()}
       </Text>
-      <SegmentedButtons
-        value={gender ?? ''}
-        onValueChange={(value) => setGender(value as Gender)}
-        buttons={[
+      <View style={styles.genderRow}>
+        {([
           { value: 'MALE', label: t('profile.genderMale') },
           { value: 'FEMALE', label: t('profile.genderFemale') },
           { value: 'OTHER', label: t('profile.genderOther') },
-        ]}
-      />
+        ] as { value: Gender; label: string }[]).map((item) => {
+          const active = gender === item.value;
+          return (
+            <Pressable
+              key={item.value}
+              accessibilityRole="button"
+              onPress={() => setGender(item.value)}
+              style={[
+                styles.genderPill,
+                {
+                  backgroundColor: active ? colors.accentSoft : colors.surface,
+                  borderColor: active ? colors.accent : colors.line,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.genderText,
+                  { color: active ? colors.accent : colors.muted },
+                ]}
+              >
+                {item.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
 
-      <View style={[styles.noteBox, { backgroundColor: theme.colors.primaryContainer }]}>
-        <Text variant="bodySmall" style={{ color: theme.colors.onPrimaryContainer }}>
-          {t('profile.securityNote')}
-        </Text>
+      <View style={[styles.noteBox, { backgroundColor: colors.accentSoft }]}>
+        <Icon source="shield-check-outline" size={18} color={colors.accent} />
+        <Text style={[styles.noteText, { color: colors.ink }]}>{t('profile.securityNote')}</Text>
       </View>
 
       {error ? <HelperText type="error">{error}</HelperText> : null}
 
-      <Button mode="contained" loading={saving} disabled={saving || uploading} onPress={handleSave} style={styles.cta}>
+      <Button
+        mode="contained"
+        loading={saving}
+        disabled={saving || uploading}
+        onPress={handleSave}
+        style={[styles.cta, { backgroundColor: colors.accent }]}
+        textColor={colors.onAccent}
+      >
         {t('profile.saveButton')}
       </Button>
+
+      <CalendarDatePicker
+        visible={dobPickerOpen}
+        title={t('date.selectDob')}
+        value={dobIso}
+        onDismiss={() => setDobPickerOpen(false)}
+        onSelect={(iso) => setDateOfBirth(formatViDate(iso))}
+      />
 
       <Snackbar visible={Boolean(toast)} onDismiss={() => setToast('')} duration={2400}>
         {toast}
@@ -212,15 +267,45 @@ export function PersonalInfoScreen() {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 16 },
-  bold: { fontWeight: '700' },
+  card: { borderRadius: 18 },
   avatarRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  avatarMeta: { flex: 1, minWidth: 0, gap: 2 },
-  sectionLabel: { marginTop: spacing.xs, letterSpacing: 0.6 },
+  avatarMeta: { flex: 1, minWidth: 0, gap: 3 },
+  avatarName: { fontFamily: fontFamily.semibold, fontSize: 16 },
+  avatarSub: { fontFamily: fontFamily.regular, fontSize: 12.5 },
+  sectionLabel: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 11,
+    letterSpacing: 0.8,
+    marginTop: spacing.xs,
+  },
   formGap: { gap: spacing.sm },
   softInput: { borderRadius: 12, borderTopLeftRadius: 12, borderTopRightRadius: 12, overflow: 'hidden' },
   inlineRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   flexOne: { flexGrow: 1, flexShrink: 1, flexBasis: 135 },
-  noteBox: { padding: spacing.md, borderRadius: 12 },
-  cta: { borderRadius: 12, paddingVertical: 4 },
+  pillBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  pillBadgeText: { fontFamily: fontFamily.semibold, fontSize: 11.5 },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  dateBody: { gap: 2 },
+  dateLabel: { fontFamily: fontFamily.medium, fontSize: 11 },
+  dateValue: { fontFamily: fontFamily.semibold, fontSize: 14 },
+  genderRow: { flexDirection: 'row', gap: 8 },
+  genderPill: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  genderText: { fontFamily: fontFamily.semibold, fontSize: 13 },
+  noteBox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14 },
+  noteText: { flex: 1, fontFamily: fontFamily.regular, fontSize: 12.5, lineHeight: 18 },
+  cta: { borderRadius: 14, paddingVertical: 4 },
 });

@@ -20,10 +20,11 @@ import {
 import { BottomNav } from '@/components/BottomNav';
 import { MotionPressable } from '@/components/Motion';
 import { Screen } from '@/components/Screen';
-import { CourtPhoto } from '../CourtPhoto';
+import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fontFamily, spacing } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
+import { CourtPhoto } from '../CourtPhoto';
 import { searchVenues } from '../api';
 import { countActiveFilters, formatVnd } from '../searchLogic';
 import {
@@ -35,11 +36,11 @@ import {
   type VenueSort,
 } from '../types';
 
-const SORT_OPTIONS: { value: VenueSort; label: string }[] = [
-  { value: 'relevance', label: 'Phù hợp' },
-  { value: 'price_asc', label: 'Giá thấp' },
-  { value: 'rating_desc', label: 'Đánh giá' },
-  { value: 'distance_asc', label: 'Gần nhất' },
+const SORT_OPTIONS: { value: VenueSort; labelKey: string }[] = [
+  { value: 'relevance', labelKey: 'venues.sortRelevance' },
+  { value: 'price_asc', labelKey: 'venues.sortPrice' },
+  { value: 'rating_desc', labelKey: 'venues.sortRating' },
+  { value: 'distance_asc', labelKey: 'venues.sortDistance' },
 ];
 
 const DISTANCE_OPTIONS: { value: number | null; label: string }[] = [
@@ -69,10 +70,10 @@ const COURT_TYPE_OPTIONS: { value: CourtType | null; label: string }[] = [
   { value: 'MIXED', label: 'Kết hợp' },
 ];
 
-function courtTypeLabel(type: CourtType): string {
-  if (type === 'INDOOR') return 'Trong nhà';
-  if (type === 'OUTDOOR') return 'Ngoài trời';
-  return 'Trong nhà & Ngoài trời';
+function courtTypeLabel(type: CourtType, t: (k: string) => string): string {
+  if (type === 'INDOOR') return t('venues.indoor');
+  if (type === 'OUTDOOR') return t('venues.outdoor');
+  return t('venues.mixed');
 }
 
 export function VenueSearchScreen() {
@@ -80,6 +81,7 @@ export function VenueSearchScreen() {
   const router = useRouter();
   const theme = useTheme();
   const { session } = useSession();
+  const { t } = useOptionalTranslation();
 
   const [filters, setFilters] = useState<VenueSearchFilters>(DEFAULT_VENUE_FILTERS);
   const [draftFilters, setDraftFilters] = useState<VenueSearchFilters>(DEFAULT_VENUE_FILTERS);
@@ -126,12 +128,12 @@ export function VenueSearchScreen() {
   return (
     <Screen safeTop footer={<BottomNav isGuest={!session} />}>
       <Text style={[styles.heading, { color: theme.colors.onBackground }]}>
-        Tìm sân
+        {t('venues.title')}
       </Text>
 
       <View style={styles.searchRow}>
         <Searchbar
-          placeholder="Tìm tên sân, cơ sở, địa chỉ..."
+          placeholder={t('venues.searchPlaceholder')}
           value={filters.query}
           onChangeText={(text) => setFilters((prev) => ({ ...prev, query: text }))}
           style={[styles.searchbar, { backgroundColor: theme.colors.surfaceVariant }]}
@@ -175,7 +177,7 @@ export function VenueSearchScreen() {
             mode={filters.sort === opt.value ? 'flat' : 'outlined'}
             onPress={() => setFilters((prev) => ({ ...prev, sort: opt.value }))}
           >
-            {opt.label}
+            {t(opt.labelKey)}
           </Chip>
         ))}
         <Chip
@@ -185,26 +187,26 @@ export function VenueSearchScreen() {
           mode={filters.availableOnly ? 'flat' : 'outlined'}
           onPress={() => setFilters((prev) => ({ ...prev, availableOnly: !prev.availableOnly }))}
         >
-          Còn trống hôm nay
+          {t('venues.availableToday')}
         </Chip>
       </ScrollView>
 
       <View style={styles.summaryRow}>
         <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-          {search.isFetching ? 'Đang tìm kiếm...' : `${venues.length} cơ sở phù hợp`}
+          {search.isFetching ? t('venues.searching') : `${venues.length} ${t('venues.matchedSuffix')}`}
         </Text>
         {activeFilterCount > 0 || filters.query.trim().length > 0 ? (
           <Button mode="text" compact onPress={resetAllFilters}>
-            Đặt lại bộ lọc
+            {t('venues.resetFilters')}
           </Button>
         ) : null}
       </View>
 
       {search.isPending ? (
         <View style={styles.centerState}>
-          <ActivityIndicator size="large" accessibilityLabel="Đang tải danh sách sân" />
+          <ActivityIndicator size="large" accessibilityLabel={t('venues.loading')} />
           <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            Đang tìm các sân phù hợp...
+            {t('venues.loading')}
           </Text>
         </View>
       ) : search.isError ? (
@@ -215,10 +217,10 @@ export function VenueSearchScreen() {
           <Card.Content style={styles.centerState}>
             <Icon source="alert-circle-outline" size={36} color={theme.colors.error} />
             <Text variant="bodyMedium" style={{ color: theme.colors.onSurface, textAlign: 'center' }}>
-              Không thể tải danh sách sân. Vui lòng thử lại.
+              {t('venues.loadError')}
             </Text>
             <Button mode="contained" onPress={() => void search.refetch()}>
-              Thử lại
+              {t('home.retry')}
             </Button>
           </Card.Content>
         </Card>
@@ -230,13 +232,13 @@ export function VenueSearchScreen() {
           <Card.Content style={styles.centerState}>
             <Icon source="magnify-close" size={38} color={theme.colors.onSurfaceVariant} />
             <Text variant="titleMedium" style={styles.bold}>
-              Không tìm thấy sân phù hợp
+              {t('venues.emptyTitle')}
             </Text>
             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>
-              Hãy thử từ khóa khác hoặc nới lỏng điều kiện lọc khoảng cách, mức giá và tiện ích.
+              {t('venues.emptySub')}
             </Text>
             <Button mode="outlined" onPress={resetAllFilters}>
-              Đặt lại bộ lọc
+              {t('venues.resetFilters')}
             </Button>
           </Card.Content>
         </Card>
@@ -281,7 +283,7 @@ export function VenueSearchScreen() {
                     </View>
 
                     <Text variant="labelSmall" style={{ color: theme.colors.primary, marginTop: 2 }}>
-                      {venue.distanceKm > 0 ? `${venue.distanceKm.toFixed(1)} km · ` : ''}{courtTypeLabel(venue.courtType)}
+                      {venue.distanceKm > 0 ? `${venue.distanceKm.toFixed(1)} km · ` : ''}{courtTypeLabel(venue.courtType, t)}
                     </Text>
                   </View>
                 </View>

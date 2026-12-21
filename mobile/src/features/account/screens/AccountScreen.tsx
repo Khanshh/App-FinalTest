@@ -88,9 +88,9 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
   const latestApp = ownerCtx?.latestApplication ?? null;
   const primaryVenue = ownerCtx?.venues?.[0];
   const dynamicVenueSummary = primaryVenue
-    ? `${primaryVenue.name} · ${primaryVenue.activeCourtCount} sân đang hoạt động`
-    : ownerCtx?.loadingVenues ? 'Đang tải cơ sở…'
-      : ownerCtx?.venuesError ? 'Không tải được cơ sở' : 'Chưa có cơ sở';
+    ? `${primaryVenue.name} · ${primaryVenue.activeCourtCount} ${t('account.activeCourtsSuffix')}`
+    : ownerCtx?.loadingVenues ? t('account.loadingVenues')
+      : ownerCtx?.venuesError ? t('account.venuesError') : t('account.noVenues');
 
   async function confirmLogout() {
     setLogoutOpen(false);
@@ -197,7 +197,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
               {isOwnerView
                 ? t('account.manageVenueTitle')
                 : latestApp && latestApp.status !== 'APPROVED'
-                  ? latestApp.status === 'REJECTED' ? 'Hồ sơ chủ sân bị từ chối' : 'Hồ sơ chủ sân đang chờ duyệt'
+                  ? latestApp.status === 'REJECTED' ? t('account.ownerRejected') : t('account.ownerPending')
                   : t('account.registerOwnerTitle')}
             </Text>
             <Text variant="bodySmall" style={{ color: theme.colors.onPrimaryContainer }}>
@@ -239,7 +239,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
           <>
             <MenuRow
               icon="bell-outline"
-              title="Thông báo"
+              title={t('account.notifications')}
               onPress={() => router.push('/notifications')}
             />
             <Divider />
@@ -274,7 +274,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
         style={[styles.logoutBtn, { borderColor: theme.colors.outlineVariant }]}
         onPress={() => session ? setLogoutOpen(true) : router.push({ pathname: '/', params: { screen: 'login' } })}
       >
-        {session ? t('account.logout') : 'Đăng nhập'}
+        {session ? t('account.logout') : t('account.loginNow')}
       </Button>
 
       <Portal>
@@ -305,12 +305,12 @@ const styles = StyleSheet.create({
   iconButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   heading: { fontFamily: fontFamily.semibold, fontSize: 24, flexShrink: 1 },
   bold: { fontFamily: fontFamily.semibold },
-  card: { borderRadius: 16, overflow: 'hidden' },
+  card: { borderRadius: 18, overflow: 'hidden' },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   profileInfo: { flex: 1, minWidth: 0, gap: 3 },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, marginTop: 4 },
-  roleBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
-  statsRow: { flexDirection: 'row', borderRadius: 16, paddingVertical: 14 },
+  roleBadge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999 },
+  statsRow: { flexDirection: 'row', borderRadius: 18, paddingVertical: 14 },
   statBox: {
     flex: 1,
     minWidth: 0,
@@ -318,16 +318,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
   },
-  highlightCard: { borderRadius: 16 },
+  highlightCard: { borderRadius: 18 },
   highlightRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 14,
+    paddingVertical: 15,
     paddingHorizontal: spacing.md,
   },
   menuLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1, minWidth: 0 },
   menuTextGroup: { flex: 1, minWidth: 0, gap: 2 },
-  logoutBtn: { borderRadius: 16, marginTop: spacing.xs },
+  logoutBtn: { borderRadius: 14, marginTop: spacing.xs },
 });

@@ -6,6 +6,8 @@ import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import HomeRoute from '@/app/home';
+import { PreferencesProvider } from '@/features/account/PreferencesProvider';
+import * as storage from '@/features/account/storage';
 import { bookingsApi } from '@/features/bookings/api';
 import { vietnamDateKey } from '@/features/bookings/time';
 import { searchVenues } from '@/features/venues/api';
@@ -64,6 +66,28 @@ it('carries the selected Vietnam date to the venue and quick calendar', async ()
   expect(router.push).toHaveBeenCalledWith({ pathname: '/venues/[id]', params: { id: 'venue-1', date } });
   await fireEvent.press(screen.getByText('Xem lịch'));
   expect(router.push).toHaveBeenCalledWith({ pathname: '/venues/[id]/availability', params: { id: 'venue-1', date } });
+});
+
+it('uses the saved English preference for guest navigation and the quick calendar', async () => {
+  const read = jest.spyOn(storage, 'readJsonStorage').mockResolvedValueOnce({ language: 'en' });
+  try {
+    await render(
+      <PreferencesProvider><HomeScreen onGuestLogin={jest.fn()} /></PreferencesProvider>,
+      { wrapper: TestProviders },
+    );
+    expect(await screen.findByText('Where will you play today?')).toBeTruthy();
+    expect(screen.getByLabelText('Explore')).toBeTruthy();
+    const days = screen.getAllByLabelText(/Select date /);
+    expect(days).toHaveLength(5);
+    await fireEvent.press(days[1]);
+    await fireEvent.press(await screen.findByText('View schedule'));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/venues/[id]/availability',
+      params: { id: 'venue-1', date: vietnamDateKey(new Date(Date.now() + 86400000)) },
+    });
+  } finally {
+    read.mockRestore();
+  }
 });
 
 it('opens the venue returned by the backend from Home', async () => {

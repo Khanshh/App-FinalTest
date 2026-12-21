@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomNav } from '@/components/BottomNav';
 import { MotionPressable } from '@/components/Motion';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
+import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useCustomerPromotions } from '@/features/account/useCustomerPromotions';
 import { useSession } from '@/features/auth/SessionProvider';
 import { bookingsApi } from '@/features/bookings/api';
@@ -22,12 +23,15 @@ import { usePageLayout } from '@/theme/usePageLayout';
 
 type Props = { fullName?: string; avatarUrl?: string | null; onGuestLogin?: () => void };
 
-function dateOptions(today: string) {
+function dateOptions(today: string, language: string, todayLabel: string) {
+  const weekdays = language === 'en'
+    ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+    : ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
   return Array.from({ length: 5 }, (_, offset) => {
     const day = new Date(today);
     day.setUTCDate(day.getUTCDate() + offset);
     const key = day.toISOString().slice(0, 10);
-    const label = offset === 0 ? 'Hôm nay' : ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][day.getUTCDay()];
+    const label = offset === 0 ? todayLabel : weekdays[day.getUTCDay()];
     return { key, label, short: key.slice(8) + '/' + key.slice(5, 7) };
   });
 }
@@ -37,6 +41,7 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
   const colors = useDesignColors();
   const styles = makeStyles(colors);
   const { session } = useSession();
+  const { t, language } = useOptionalTranslation();
   const signedIn = Boolean(session?.accessToken && !onGuestLogin);
   const [now, setNow] = useState(() => new Date());
   const [selection, setSelection] = useState('');
@@ -46,7 +51,7 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
     return () => clearInterval(interval);
   }, []);
   const today = vietnamDateKey(now);
-  const days = dateOptions(today);
+  const days = dateOptions(today, language, t('bookings.today'));
   const selected = days.find(day => day.key === selection) ?? days[0];
   const dateParam = selected.key === today ? {} : { date: selected.key };
   const upcoming = useQuery({
@@ -79,7 +84,7 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
   const wideDates = effectiveContentWidth < 290;
   const bookingError = signedIn && upcoming.isError && !next;
   const checking = signedIn && upcoming.isLoading;
-  const bookingDate = next && (vietnamDateKey(new Date(next.startAt)) === today ? 'Hôm nay' : dateLabel(next.startAt));
+  const bookingDate = next && (vietnamDateKey(new Date(next.startAt)) === today ? t('bookings.today') : dateLabel(next.startAt));
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -87,22 +92,22 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}>
         <View style={styles.row}>
           <MotionPressable style={styles.user} accessibilityRole="button"
-            accessibilityLabel={onGuestLogin ? 'Đăng nhập' : 'Thông tin cá nhân'}
+            accessibilityLabel={onGuestLogin ? t('home.login') : t('profile.title')}
             onPress={onGuestLogin ?? (() => router.push('/account/profile'))}>
             <ProfileAvatar url={signedIn ? avatarUrl : null} token={session?.accessToken} name={fullName} size={40} />
             <View style={styles.copy}>
-              <Text style={styles.small}>Xin chào</Text>
-              <Text style={styles.heading} numberOfLines={2}>{onGuestLogin ? 'Khách' : fullName || 'SHUTTLE'}</Text>
+              <Text style={styles.small}>{t('home.greeting')}</Text>
+              <Text style={styles.heading} numberOfLines={2}>{onGuestLogin ? t('home.guest') : fullName || 'SHUTTLE'}</Text>
             </View>
           </MotionPressable>
           {onGuestLogin ? <MotionPressable accessibilityRole="button" onPress={onGuestLogin} style={styles.signIn}>
-            <Text style={styles.price}>Đăng nhập</Text>
+            <Text style={styles.price}>{t('home.login')}</Text>
           </MotionPressable> : <NotificationBell />}
         </View>
 
         <MotionPressable accessibilityRole="button" onPress={openSearch} style={styles.search}>
           <Icon source="magnify" size={20} color={colors.muted} />
-          <Text style={styles.searchText}>Tìm sân, khu vực, quận...</Text>
+          <Text style={styles.searchText}>{t('home.searchPlaceholder')}</Text>
           <View style={styles.filter}><Icon source="tune-variant" size={17} color={colors.accent} /></View>
         </MotionPressable>
 
@@ -113,20 +118,20 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
             <Image source={require('../../../../assets/welcome-pen.jpg')} style={styles.backdrop} />
           </View>}
           <View style={styles.row}>
-            <Text style={styles.eyebrow}>{next ? 'SẮP DIỄN RA' : 'LỊCH CHƠI'}</Text>
+            <Text style={styles.eyebrow}>{next ? t('home.soon') : t('home.schedule')}</Text>
             {next ? <View style={styles.pill}>
               <View style={styles.dot} />
-              <Text style={styles.status}>{next.status === 'PENDING_PAYMENT' ? 'Chờ thanh toán' : 'Đã xác nhận'}</Text>
+              <Text style={styles.status}>{next.status === 'PENDING_PAYMENT' ? t('home.pendingPayment') : t('bookings.statusConfirmed')}</Text>
             </View> : <Icon source="badminton" size={20} color={lime} />}
           </View>
           <View style={styles.row}>
             <View style={styles.copy}>
               <Text style={styles.heroTitle}>{next ? next.venueName + ' · ' + next.courtName
-                : checking ? 'Đang tải lịch chơi…' : bookingError ? 'Chưa tải được lịch chơi'
-                  : onGuestLogin ? 'Hôm nay chơi ở đâu?' : 'Bạn chưa có lịch sắp tới'}</Text>
+                : checking ? t('home.loadingBookings') : bookingError ? t('home.bookingError')
+                  : onGuestLogin ? t('home.guestTitle') : t('home.noBookings')}</Text>
               <Text style={styles.heroSub}>{next ? bookingDate + ' · ' + timeLabel(next.startAt) + ' – ' + timeLabel(next.endAt)
-                : checking ? 'Đang kiểm tra lịch đặt sân' : bookingError ? 'Chạm để thử lại'
-                  : onGuestLogin ? 'Xem sân trống và đăng nhập để đặt sân.' : 'Tìm sân cho buổi chơi tiếp theo'}</Text>
+                : checking ? t('home.checkingBookings') : bookingError ? t('home.tapRetry')
+                  : onGuestLogin ? t('home.guestHint') : t('home.findCourt')}</Text>
             </View>
             <View style={styles.arrow}><Icon source={bookingError ? 'refresh' : 'arrow-right'} size={18} color="#0C1311" /></View>
           </View>
@@ -137,7 +142,7 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
           {days.map(day => {
             const active = selected.key === day.key;
             return <MotionPressable key={day.key} accessibilityRole="button" accessibilityState={{ selected: active }}
-              accessibilityLabel={'Chọn ngày ' + day.short} onPress={() => setSelection(day.key)}
+              accessibilityLabel={t('home.selectDate') + ' ' + day.short} onPress={() => setSelection(day.key)}
               style={[styles.date, wideDates && styles.scrollDate, active && styles.selected]}>
               <Text style={[styles.weekday, active && styles.selectedDay]}>{day.label}</Text>
               <Text style={[styles.number, active && styles.selectedNumber]}>{day.short}</Text>
@@ -146,12 +151,12 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
         </ScrollView>
 
         <View style={styles.row}>
-          <Text style={[styles.heading, styles.flex]}>{(first?.distanceKm ?? 0) > 0 ? 'Sân gần bạn' : 'Khám phá sân'}</Text>
+          <Text style={[styles.heading, styles.flex]}>{(first?.distanceKm ?? 0) > 0 ? t('home.nearby') : t('home.explore')}</Text>
           <MotionPressable accessibilityRole="button" onPress={openSearch} style={styles.all} hitSlop={8}>
-            <Text style={styles.small}>Xem tất cả</Text><Icon source="chevron-right" size={16} color={colors.muted} />
+            <Text style={styles.small}>{t('home.seeAll')}</Text><Icon source="chevron-right" size={16} color={colors.muted} />
           </MotionPressable>
         </View>
-        {venues.isLoading && <ActivityIndicator accessibilityLabel="Đang tải sân" />}
+        {venues.isLoading && <ActivityIndicator accessibilityLabel={t('home.loadingVenues')} />}
         {venues.data?.map(venue => (
           <MotionPressable key={venue.id} accessibilityRole="button" style={styles.row}
             onPress={() => router.push({ pathname: '/venues/[id]', params: { id: venue.id, ...dateParam } })}>
@@ -161,8 +166,8 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
               <Text style={styles.small} numberOfLines={2}>{venue.address}</Text>
               <View style={styles.meta}>
                 {venue.reviewCount > 0 && <Text style={styles.rating}>★ {venue.rating.toFixed(1)}</Text>}
-                <Text style={styles.small}>{venue.distanceKm > 0 ? venue.distanceKm.toFixed(1) + ' km · ' : ''}{venue.activeCourtCount} sân</Text>
-                <Text style={styles.price}>{formatVnd(venue.minPriceVnd)}/giờ</Text>
+                <Text style={styles.small}>{venue.distanceKm > 0 ? venue.distanceKm.toFixed(1) + ' km · ' : ''}{venue.activeCourtCount} {t('home.courtsUnit')}</Text>
+                <Text style={styles.price}>{formatVnd(venue.minPriceVnd)}{t('home.perHour')}</Text>
               </View>
             </View>
             {!compact && <Icon source="chevron-right" size={18} color={colors.muted} />}
@@ -172,8 +177,8 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
           <MotionPressable accessibilityRole="button" onPress={() => void venues.refetch()} style={styles.empty}>
             <CourtPhoto name="" size={56} />
             <View style={styles.copy}>
-              <Text style={styles.venueName}>{venues.isError ? 'Không thể tải danh sách sân.' : 'Chưa có dữ liệu sân'}</Text>
-              <Text style={styles.price}>{venues.isError ? 'Thử lại' : 'Tải lại danh sách'}</Text>
+              <Text style={styles.venueName}>{venues.isError ? t('home.loadError') : t('home.empty')}</Text>
+              <Text style={styles.price}>{venues.isError ? t('home.retry') : t('home.reload')}</Text>
             </View>
             <Icon source="refresh" size={20} color={colors.accent} />
           </MotionPressable>
@@ -183,13 +188,13 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
           onPress={promo ? () => router.push({ pathname: '/account/promotion-detail', params: { id: promo.id } })
             : first ? showCalendar : onGuestLogin ?? (() => router.replace('/bookings'))}>
           <View style={compact ? styles.stretch : styles.copy}>
-            <Text style={styles.promoTitle}>{promo?.title ?? (first ? 'Chọn giờ · ' + selected.short : onGuestLogin ? 'Tham gia SHUTTLE' : 'Lịch đặt của bạn')}</Text>
+            <Text style={styles.promoTitle}>{promo?.title ?? (first ? t('home.selectTime') + ' · ' + selected.short : onGuestLogin ? t('home.join') : t('home.yourBookings'))}</Text>
             <Text style={styles.promoSub}>{promo ? promo.venueName + ' · ' + promo.timeWindow
-              : first ? 'Tại ' + first.name
-                : onGuestLogin ? 'Đăng nhập để đặt sân và quản lý lịch chơi.' : 'Xem lịch sắp tới và các buổi đã chơi.'}</Text>
+              : first ? t('home.at') + ' ' + first.name
+                : onGuestLogin ? t('home.signInHint') : t('home.bookingsHint')}</Text>
           </View>
           <View style={styles.action}>
-            <Text style={styles.actionText}>{promo ? 'Chi tiết' : !first && onGuestLogin ? 'Đăng nhập' : 'Xem lịch'}</Text>
+            <Text style={styles.actionText}>{promo ? t('home.details') : !first && onGuestLogin ? t('home.login') : t('home.viewSchedule')}</Text>
             <Icon source="arrow-right" color="#FFFFFF" size={15} />
           </View>
         </MotionPressable>

@@ -17,7 +17,7 @@ import {
 
 import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
-import { spacing, type ThemeMode } from '@/theme/theme';
+import { fontFamily, spacing, type ThemeMode } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
 import { LANGUAGE_OPTIONS } from '../i18n';
 
@@ -224,19 +224,19 @@ export function AppSettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  sectionLabel: { letterSpacing: 0.6 },
-  card: { borderRadius: 16, overflow: 'hidden' },
+  sectionLabel: { fontFamily: fontFamily.semibold, fontSize: 11, letterSpacing: 0.8, marginTop: spacing.xs },
+  card: { borderRadius: 18, overflow: 'hidden' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 14,
+    paddingVertical: 15,
     paddingHorizontal: spacing.md,
   },
   rowInline: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
-  blockRow: { paddingVertical: 14, paddingHorizontal: spacing.md, gap: spacing.sm },
+  blockRow: { paddingVertical: 15, paddingHorizontal: spacing.md, gap: spacing.sm },
   rowLeft: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0, gap: spacing.md },
   rowRight: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: spacing.xs },
   permissionActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  logoutBtn: { borderRadius: 12, marginTop: spacing.xs },
+  logoutBtn: { borderRadius: 14, marginTop: spacing.xs },
 });
