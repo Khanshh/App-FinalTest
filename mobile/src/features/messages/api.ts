@@ -1,5 +1,8 @@
+import { uploadMedia, type MediaUpload } from '@/lib/media';
 import type { Page } from '@/lib/apiTypes';
 import { http } from '@/lib/http';
+
+export type { MediaUpload };
 
 export interface Conversation {
   id: string;
@@ -39,13 +42,6 @@ export interface MessageHistory {
   latestSequence: number | null;
 }
 
-export interface MediaUpload {
-  id: string;
-  url: string;
-  mimeType: string;
-  sizeBytes: number;
-}
-
 export const messageInboxKey = (userId: string, box: 'customer' | 'owner') =>
   ['messages', userId, box] as const;
 
@@ -75,10 +71,10 @@ export const messagesApi = {
     )).data;
   },
 
-  async openVenue(accessToken: string, venueId: string): Promise<{ id: string; kind: 'VENUE' }> {
+  async openVenue(accessToken: string, venueId: string, bookingId?: string): Promise<{ id: string; kind: 'VENUE' }> {
     return (await http.post<{ id: string; kind: 'VENUE' }>(
       '/conversations',
-      { kind: 'VENUE', venueId },
+      { kind: 'VENUE', venueId, bookingId },
       { headers: { Authorization: `Bearer ${accessToken}` } },
     )).data;
   },
@@ -135,10 +131,6 @@ export const messagesApi = {
     accessToken: string,
     image: { uri: string; name: string; type: string },
   ): Promise<MediaUpload> {
-    const data = new FormData();
-    data.append('file', image as unknown as Blob);
-    return (await http.post<MediaUpload>('/media', data, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    })).data;
+    return uploadMedia(accessToken, image);
   },
 };

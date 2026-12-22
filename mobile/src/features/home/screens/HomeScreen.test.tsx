@@ -14,9 +14,6 @@ import { searchVenues } from '@/features/venues/api';
 import { HomeScreen } from './HomeScreen';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() }, usePathname: () => '/home' }));
-jest.mock('@/features/account/useCustomerPromotions', () => ({
-  useCustomerPromotions: () => ({ data: [] }),
-}));
 jest.mock('@/features/notifications/NotificationBell', () => ({ NotificationBell: () => null }));
 jest.mock('@/features/bookings/api', () => ({
   bookingsApi: { list: jest.fn().mockResolvedValue({ items: [{
@@ -29,9 +26,17 @@ jest.mock('@/features/venues/api', () => ({
     id: 'venue-1', name: 'CLB Hải Lâm', address: '100 Yên Duyên', activeCourtCount: 3, minPriceVnd: '70000',
   }]),
 }));
-const mockProfile = { userId: 'current', fullName: 'Mai Anh' };
+const mockProfile = { userId: 'current', fullName: 'Mai Anh', isOwner: false };
+const mockSelectVenue = jest.fn();
+jest.mock('@/features/owner/OwnerProvider', () => ({
+  useOwner: () => ({
+    venues: [{ id: 'owned', name: 'Cơ sở 2', courtCount: 4, activeCourtCount: 2 }],
+    overview: { totalRevenueVnd: '600000', totalBookingsCount: 5 },
+    setSelectedVenueId: mockSelectVenue,
+  }),
+}));
 jest.mock('@/features/account/AccountProvider', () => ({
-  useAccount: () => ({ profile: mockProfile }),
+  useAccount: () => ({ profile: mockProfile, roleView: 'OWNER', t: (k: string) => k }),
 }));
 jest.mock('@/features/auth/SessionProvider', () => ({
   useSession: () => ({ session: { userId: 'current', accessToken: 'token', email: 'example@gmail.com' } }),
@@ -131,4 +136,33 @@ it('opens the upcoming booking returned for the active account', async () => {
   expect(router.push).toHaveBeenCalledWith({
     pathname: '/bookings/detail/[id]', params: { id: 'booking-1' },
   });
+});
+
+it('the second venue banner opens its own schedule on the chosen date', async () => {
+  const venue = { activeCourtCount: 1, minPriceVnd: '60000' };
+  (searchVenues as jest.Mock).mockResolvedValueOnce([
+    { ...venue, id: 'one', name: 'Sân A' }, { ...venue, id: 'two', name: 'Sân B' },
+  ]);
+  await render(<HomeScreen onGuestLogin={jest.fn()} />, { wrapper: TestProviders });
+  await screen.findByText('Sân B');
+  await fireEvent.press(screen.getAllByLabelText(/Chọn ngày /)[1]);
+  await fireEvent.press(screen.getAllByText('Xem lịch')[1]);
+  expect(router.push).toHaveBeenLastCalledWith({ pathname: '/venues/[id]/availability',
+    params: { id: 'two', date: vietnamDateKey(new Date(Date.now() + 86400000)) } });
+});
+
+it('shows only the current owner’s venues and opens the selected schedule', async () => {
+  mockProfile.isOwner = true;
+  try {
+    await render(<HomeRoute />, { wrapper: TestProviders });
+    expect(screen.getByText('600.000đ')).toBeTruthy();
+    expect(screen.queryByText('CLB Hải Lâm')).toBeNull();
+    await fireEvent.press(screen.getByText('Cơ sở 2'));
+    expect(mockSelectVenue).toHaveBeenCalledWith('owned');
+    expect(router.push).toHaveBeenLastCalledWith('/owner/venues');
+    await fireEvent.press(screen.getByLabelText('Tin nhắn'));
+    expect(router.replace).toHaveBeenLastCalledWith('/messages/owner');
+  } finally {
+    mockProfile.isOwner = false;
+  }
 });

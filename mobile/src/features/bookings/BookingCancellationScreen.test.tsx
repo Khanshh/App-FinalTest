@@ -14,8 +14,9 @@ jest.mock('expo-router', () => ({
 jest.mock('@/features/auth/SessionProvider', () => ({
   useSession: () => ({ session: { userId: 'user', accessToken: 'token' } }),
 }));
+let mockCanCancel = true;
 jest.mock('./useBookingDetail', () => ({
-  useBookingDetail: () => ({ data: { bookingCode: 'AB12', status: 'CONFIRMED', venueName: 'Arena',
+  useBookingDetail: () => ({ data: { bookingCode: 'AB12', status: 'CONFIRMED', canCancel: mockCanCancel, venueName: 'Arena',
     courtName: 'Sân 1', startAt: '2026-12-17T07:00:00Z', endAt: '2026-12-17T08:30:00Z',
     totalVnd: '180000', paymentStatus: 'PAID' } }),
 }));
@@ -51,4 +52,22 @@ it('opens confirmation for the selected booking, cancels it and returns to upcom
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/bookings'));
   expect(client.getQueryState(availabilityKey)?.isInvalidated).toBe(true);
   cancel.mockRestore();
+});
+
+it('hides cancellation in both screens when the API excludes a paid booking', async () => {
+  mockCanCancel = false;
+  const client = new QueryClient();
+  const wrap = (child: React.ReactElement) => <QueryClientProvider client={client}><SafeAreaProvider>
+    <PaperProvider settings={{ icon: () => null }}>{child}</PaperProvider>
+  </SafeAreaProvider></QueryClientProvider>;
+  try {
+    const view = await render(wrap(<BookingDetailScreen />));
+    expect(screen.queryByRole('button', { name: 'Hủy lịch' })).toBeNull();
+    expect(screen.getByText(/chưa hỗ trợ hủy trực tiếp/)).toBeTruthy();
+    await view.rerender(wrap(<BookingCancellationScreen />));
+    expect(screen.queryByRole('button', { name: 'Hủy lịch' })).toBeNull();
+    expect(screen.getByText('Lịch đặt này không thể hủy trực tiếp.')).toBeTruthy();
+  } finally {
+    mockCanCancel = true;
+  }
 });

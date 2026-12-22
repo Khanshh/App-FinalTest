@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ActivityIndicator, Icon, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Icon, Text, useTheme, type MD3Theme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useOwner } from '../OwnerProvider';
@@ -34,6 +34,8 @@ function formatShortDate(iso: string): string {
 export function OwnerApplicationStatusScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const c = theme.colors;
+  const styles = makeStyles(c);
   const insets = useSafeAreaInsets();
   const { latestApplication, loadingApplications, applicationsError, reloadApplications } = useOwner();
 
@@ -54,7 +56,7 @@ export function OwnerApplicationStatusScreen() {
             style={styles.backButton}
             accessibilityRole="button"
           >
-            <Icon source="arrow-left" size={20} color="#111827" />
+            <Icon source="arrow-left" size={20} color={c.onSurface} />
           </Pressable>
           <Text
             variant="titleMedium"
@@ -64,7 +66,7 @@ export function OwnerApplicationStatusScreen() {
           </Text>
         </View>
         <View style={styles.emptyWrap}>
-          <Icon source="file-document-outline" size={44} color="#9CA3AF" />
+          <Icon source="file-document-outline" size={44} color={c.onSurfaceVariant} />
           <Text style={[styles.emptyTitle, { color: theme.colors.onSurfaceVariant }]}>
             Bạn chưa gửi hồ sơ chủ sân
           </Text>
@@ -105,7 +107,7 @@ export function OwnerApplicationStatusScreen() {
           accessibilityRole="button"
           accessibilityLabel="Quay lại"
         >
-          <Icon source="arrow-left" size={20} color="#111827" />
+          <Icon source="arrow-left" size={20} color={c.onSurface} />
         </Pressable>
         <Text
           variant="titleMedium"
@@ -121,7 +123,7 @@ export function OwnerApplicationStatusScreen() {
               <Icon
                 source={statusIcon}
                 size={22}
-                color={isRejected ? '#C62828' : '#176B50'}
+                color={isRejected ? c.error : c.primary}
               />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
@@ -134,7 +136,7 @@ export function OwnerApplicationStatusScreen() {
 
         {isRejected && latestApplication.rejectionReason ? (
           <View style={styles.rejectionBox}>
-            <Icon source="information-outline" size={18} color="#C62828" />
+            <Icon source="information-outline" size={18} color={c.error} />
             <Text style={styles.rejectionText}>
               Lý do từ chối: {latestApplication.rejectionReason}
             </Text>
@@ -144,8 +146,8 @@ export function OwnerApplicationStatusScreen() {
         <View style={styles.timelineCard}>
           <View style={styles.timelineRow}>
             <View style={styles.timelineTrack}>
-              <View style={[styles.dotFilled, { backgroundColor: '#176B50' }]} />
-              <View style={[styles.lineSegment, { backgroundColor: '#176B50' }]} />
+              <View style={[styles.dotFilled, { backgroundColor: c.primary }]} />
+              <View style={[styles.lineSegment, { backgroundColor: c.primary }]} />
             </View>
             <View style={styles.timelineBody}>
               <Text style={styles.timelineTitle}>Đã gửi hồ sơ</Text>
@@ -159,15 +161,15 @@ export function OwnerApplicationStatusScreen() {
                 style={[
                   styles.dotRing,
                   {
-                    borderColor: '#176B50',
-                    backgroundColor: isPending ? '#FFFFFF' : '#176B50',
+                    borderColor: c.primary,
+                    backgroundColor: isPending ? c.surface : c.primary,
                   },
                 ]}
               />
               <View
                 style={[
                   styles.lineSegment,
-                  { backgroundColor: isApproved ? '#176B50' : '#E5E7EB' },
+                  { backgroundColor: isApproved ? c.primary : c.outlineVariant },
                 ]}
               />
             </View>
@@ -189,14 +191,14 @@ export function OwnerApplicationStatusScreen() {
                 style={[
                   styles.dotRing,
                   {
-                    borderColor: isApproved ? '#176B50' : '#D1D5DB',
-                    backgroundColor: isApproved ? '#176B50' : '#FFFFFF',
+                    borderColor: isApproved ? c.primary : c.outlineVariant,
+                    backgroundColor: isApproved ? c.primary : c.surface,
                   },
                 ]}
               />
             </View>
             <View style={styles.timelineBodyLast}>
-              <Text style={[styles.timelineTitle, !isApproved && { color: '#6B7280' }]}>
+              <Text style={[styles.timelineTitle, !isApproved && { color: c.onSurfaceVariant }]}>
                 {isApproved ? 'Đã kích hoạt quyền Chủ sân' : 'Kết quả duyệt'}
               </Text>
               <Text style={styles.timelineSub}>
@@ -242,7 +244,7 @@ export function OwnerApplicationStatusScreen() {
             style={styles.editButton}
             accessibilityRole="button"
           >
-            <Icon source="pencil-outline" size={16} color="#111827" />
+            <Icon source="pencil-outline" size={16} color={c.onSurface} />
             <Text style={styles.editButtonText}>Sửa hồ sơ</Text>
           </Pressable>
         ) : null}
@@ -251,9 +253,9 @@ export function OwnerApplicationStatusScreen() {
           <Icon
             source={isApproved ? 'check-decagram-outline' : 'bell-outline'}
             size={16}
-            color={isApproved ? '#176B50' : '#6B7280'}
+            color={isApproved ? c.primary : c.onSurfaceVariant}
           />
-          <Text style={[styles.noticeText, isApproved && { color: '#176B50', fontWeight: '600' }]}>
+          <Text style={[styles.noticeText, isApproved && { color: c.primary, fontWeight: '600' }]}>
             {isApproved
               ? 'Admin đã duyệt hồ sơ. Bạn đã có quyền Chủ sân.'
               : isRejected ? 'Bạn có thể sửa hồ sơ và gửi lại.' : 'Hồ sơ đang chờ Admin xét duyệt.'}
@@ -282,7 +284,7 @@ export function OwnerApplicationStatusScreen() {
               accessibilityRole="button"
             >
               <Text style={styles.primaryBtnText}>Vào Quản lý sân</Text>
-              <Icon source="storefront-outline" size={18} color="#FFFFFF" />
+              <Icon source="storefront-outline" size={18} color={c.onPrimary} />
             </Pressable>
             <Pressable
               onPress={() => router.replace('/account')}
@@ -299,7 +301,7 @@ export function OwnerApplicationStatusScreen() {
             accessibilityRole="button"
           >
             <Text style={styles.primaryBtnText}>Về tài khoản</Text>
-            <Icon source="account-outline" size={18} color="#FFFFFF" />
+            <Icon source="account-outline" size={18} color={c.onPrimary} />
           </Pressable>
         )}
       </View>
@@ -307,7 +309,7 @@ export function OwnerApplicationStatusScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: MD3Theme['colors']) => StyleSheet.create({
   root: { flex: 1 },
   header: {
     flexDirection: 'row',
@@ -320,7 +322,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: c.surfaceVariant,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -330,38 +332,38 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: c.surfaceVariant,
     borderRadius: 16,
     padding: 14,
   },
   statusCardApproved: {
-    backgroundColor: '#E9F5EF',
+    backgroundColor: c.primaryContainer,
   },
   statusIconCircle: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  statusTitle: { fontWeight: '700', fontSize: 15, color: '#111827' },
-  statusSubtitle: { fontSize: 12, color: '#6B7280' },
+  statusTitle: { fontWeight: '700', fontSize: 15, color: c.onSurface },
+  statusSubtitle: { fontSize: 12, color: c.onSurfaceVariant },
   rejectionBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FDECEC',
+    backgroundColor: c.errorContainer,
     borderRadius: 12,
     padding: 12,
   },
-  rejectionText: { flex: 1, fontSize: 13, color: '#8E1B1B' },
+  rejectionText: { flex: 1, fontSize: 13, color: c.error },
   timelineCard: {
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: c.outlineVariant,
     borderRadius: 16,
     padding: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.surface,
   },
   timelineRow: { flexDirection: 'row', gap: 12 },
   timelineTrack: { alignItems: 'center', width: 18 },
@@ -370,10 +372,10 @@ const styles = StyleSheet.create({
   lineSegment: { width: 2, flex: 1, minHeight: 28, marginVertical: 3 },
   timelineBody: { flex: 1, paddingBottom: 16, gap: 2 },
   timelineBodyLast: { flex: 1, gap: 2 },
-  timelineTitle: { fontWeight: '700', fontSize: 14, color: '#111827' },
-  timelineSub: { fontSize: 12, color: '#6B7280', lineHeight: 17 },
+  timelineTitle: { fontWeight: '700', fontSize: 14, color: c.onSurface },
+  timelineSub: { fontSize: 12, color: c.onSurfaceVariant, lineHeight: 17 },
   summaryCard: {
-    backgroundColor: '#F3F4F6',
+    backgroundColor: c.surfaceVariant,
     borderRadius: 16,
     padding: 16,
     gap: 12,
@@ -384,8 +386,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 16,
   },
-  summaryLabel: { fontSize: 13, color: '#6B7280' },
-  summaryValue: { fontSize: 13, fontWeight: '700', color: '#111827', textAlign: 'right' },
+  summaryLabel: { fontSize: 13, color: c.onSurfaceVariant },
+  summaryValue: { flexShrink: 1, fontSize: 13, fontWeight: '700', color: c.onSurface, textAlign: 'right' },
   summaryValueMultiline: { flex: 1 },
   editButton: {
     flexDirection: 'row',
@@ -393,28 +395,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: c.outlineVariant,
     borderRadius: 14,
     paddingVertical: 13,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.surface,
   },
-  editButtonText: { fontSize: 14, fontWeight: '600', color: '#111827' },
+  editButtonText: { fontSize: 14, fontWeight: '600', color: c.onSurface },
   noticeBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: c.outlineVariant,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.surface,
   },
   noticeBarApproved: {
-    backgroundColor: '#E9F5EF',
-    borderColor: '#C6E7D6',
+    backgroundColor: c.primaryContainer,
+    borderColor: c.outlineVariant,
   },
-  noticeText: { flex: 1, fontSize: 12, color: '#6B7280' },
+  noticeText: { flex: 1, fontSize: 12, color: c.onSurfaceVariant },
   footer: {
     paddingHorizontal: 20,
     paddingTop: 12,
@@ -425,22 +427,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#176B50',
+    backgroundColor: c.primary,
     borderRadius: 14,
     paddingVertical: 15,
     paddingHorizontal: 20,
   },
-  primaryBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
+  primaryBtnText: { color: c.onPrimary, fontWeight: '700', fontSize: 15 },
   secondaryBtn: {
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#D1D5DB',
+    borderColor: c.outlineVariant,
     borderRadius: 14,
     paddingVertical: 13,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.surface,
   },
-  secondaryBtnText: { color: '#111827', fontWeight: '600', fontSize: 14 },
+  secondaryBtnText: { color: c.onSurface, fontWeight: '600', fontSize: 14 },
   emptyWrap: {
     flex: 1,
     alignItems: 'center',

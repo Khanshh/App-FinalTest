@@ -7,6 +7,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.booking.owner_service import owner_booking_customer
 from app.chat.models import (
     Conversation,
     ConversationMember,
@@ -105,6 +106,7 @@ def create_venue_conversation(
     db: Session,
     user: User,
     venue_id: UUID | None,
+    booking_id: UUID | None = None,
 ) -> tuple[ConversationCreateResponse, bool]:
     if venue_id is None:
         raise ApiProblem(422, "VALIDATION_ERROR", "venueId is required for venue conversations.")
@@ -114,13 +116,18 @@ def create_venue_conversation(
             target = get_chat_target(db, venue_id, lock=True)
             if target is None:
                 raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy cơ sở.")
-            if target.owner_id == user.id:
+            customer_id = user.id
+            if booking_id is not None:
+                customer_id = owner_booking_customer(db, user.id, booking_id, venue_id)
+                if customer_id is None:
+                    raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy lượt đặt sân.")
+            if target.owner_id == customer_id:
                 raise ApiProblem(
                     403, "FORBIDDEN", "Chủ cơ sở không thể nhắn tin với chính cơ sở của mình."
                 )
             is_customer = db.scalar(
                 select(UserRole.user_id).where(
-                    UserRole.user_id == user.id,
+                    UserRole.user_id == customer_id,
                     UserRole.role_code == "CUSTOMER",
                 )
             )
@@ -131,7 +138,7 @@ def create_venue_conversation(
                 select(Conversation).where(
                     Conversation.kind == "VENUE",
                     Conversation.venue_id == venue_id,
-                    Conversation.customer_id == user.id,
+                    Conversation.customer_id == customer_id,
                 )
             )
             if existing is not None:
@@ -140,7 +147,7 @@ def create_venue_conversation(
             conversation = Conversation(
                 kind="VENUE",
                 venue_id=venue_id,
-                customer_id=user.id,
+                customer_id=customer_id,
                 created_by=user.id,
             )
             db.add(conversation)
@@ -149,7 +156,7 @@ def create_venue_conversation(
                 [
                     ConversationMember(
                         conversation_id=conversation.id,
-                        user_id=user.id,
+                        user_id=customer_id,
                         member_kind="CUSTOMER",
                     ),
                     ConversationMember(

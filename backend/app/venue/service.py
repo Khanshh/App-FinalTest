@@ -403,3 +403,15 @@ def get_public_venue_detail(db: Session, venue_id: UUID) -> PublicVenueDetailDto
             )
         )
     return PublicVenueDetailDto(**summary.model_dump(), courts=court_details)
+
+
+def is_public_venue(db: Session, venue_id: UUID) -> bool:
+    return (
+        db.scalar(
+            select(Venue.id)
+            .join(Court, Court.venue_id == Venue.id)
+            .where(Venue.id == venue_id, public_venue_conditions(), public_court_conditions())
+            .limit(1)
+        )
+        is not None
+    )

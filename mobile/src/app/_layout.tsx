@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -35,57 +35,59 @@ function Navigation() {
   const { preferences, t } = useAccount();
   const { session } = useSession();
   const activeTheme = getAppTheme(preferences.themeMode);
+  const navigationTheme = activeTheme.dark ? DarkTheme : DefaultTheme;
   return (
-    <ReducedMotion.Provider value={reduced}>
-      <StatusBar style={preferences.themeMode === 'dark' ? 'light' : 'dark'} />
-      <Stack
-        screenLayout={({ children }) => <MotionPage>{children}</MotionPage>}
-        screenOptions={{
-          animation: 'none',
-          headerStyle: { backgroundColor: activeTheme.colors.background },
-          headerTintColor: activeTheme.colors.primary,
-          headerTitleStyle: { color: activeTheme.colors.onBackground },
-          headerShadowVisible: false,
-          contentStyle: { backgroundColor: activeTheme.colors.background },
-        }}
-      >
-        <Stack.Screen name="(public)/index" options={{ headerShown: false }} />
-        <Stack.Screen name="home" options={{ headerShown: false }} />
-        <Stack.Screen name="notifications" options={{ headerShown: false }} />
-        <Stack.Screen name="account/index" options={{ headerShown: false }} />
-        <Stack.Screen name="account/owner" options={{ title: t('account.roleOwner') }} />
-        <Stack.Screen name="account/language" options={{ title: t('lang.title') }} />
-        <Stack.Screen name="account/profile" options={{ title: t('profile.title') }} />
-        <Stack.Screen name="account/create-promotion" options={{ title: t('promo.createTitle') }} />
-        <Stack.Screen name="account/my-promotions" options={{ title: t('account.myPromotions') }} />
-        <Stack.Screen name="account/promotion-detail" options={{ title: t('promo.detailTitle') }} />
-        <Stack.Screen name="account/owner-promotions" options={{ title: t('promo.listTitle') }} />
-        <Stack.Screen name="account/settings" options={{ title: t('settings.title') }} />
-        <Stack.Screen name="account/help" options={{ title: t('help.title') }} />
-        <Stack.Screen name="venues/index" options={{ headerShown: false }} />
-        <Stack.Protected guard={Boolean(session)}>
-          <Stack.Screen name="owner/apply" options={{ headerShown: false }} />
-          <Stack.Screen name="owner/application-status" options={{ headerShown: false }} />
-          <Stack.Screen name="owner/venues" options={{ headerShown: false }} />
-          <Stack.Screen name="owner/courts/new" options={{ headerShown: false }} />
-          <Stack.Screen name="owner/bookings/[id]" options={{ headerShown: false }} />
-          <Stack.Screen name="bookings/index" options={{ headerShown: false }} />
-          <Stack.Screen name="bookings/detail/[id]" options={{ headerShown: false }} />
-          <Stack.Screen name="bookings/cancel/[id]" options={{ headerShown: false }} />
-          <Stack.Screen name="bookings/[bookingId]" options={{ headerShown: false }} />
-          <Stack.Screen name="booking/[bookingId]" options={{ headerShown: false }} />
-        </Stack.Protected>
-        <Stack.Screen name="venues/[id]" options={{ headerShown: false }} />
-        <Stack.Screen name="venues/[id]/availability" options={{ headerShown: false }} />
-        <Stack.Screen name="booking/confirm" options={{ headerShown: false }} />
-        <Stack.Screen name="booking/select" options={{ headerShown: false }} />
-        <Stack.Protected guard={Boolean(session)}>
-          <Stack.Screen name="messages/index" options={{ headerShown: false }} />
-          <Stack.Screen name="messages/owner" options={{ headerShown: false }} />
-          <Stack.Screen name="messages/[conversationId]" options={{ headerShown: false }} />
-        </Stack.Protected>
-        <Stack.Screen name="+not-found" options={{ title: 'Không tìm thấy' }} />
-      </Stack>
-    </ReducedMotion.Provider>
+    <ThemeProvider value={{ ...navigationTheme, colors: {
+      ...navigationTheme.colors, background: activeTheme.colors.background, card: activeTheme.colors.surface,
+      primary: activeTheme.colors.primary, text: activeTheme.colors.onSurface, border: activeTheme.colors.outlineVariant,
+    } }}>
+      <ReducedMotion.Provider value={reduced}>
+        <StatusBar style={preferences.themeMode === 'dark' ? 'light' : 'dark'} />
+        <Stack
+          screenLayout={({ children }) => <MotionPage>{children}</MotionPage>}
+          screenOptions={{
+            animation: 'none',
+            headerStyle: { backgroundColor: activeTheme.colors.background },
+            headerTintColor: activeTheme.colors.primary,
+            headerTitleStyle: { color: activeTheme.colors.onBackground },
+            headerShadowVisible: false,
+            contentStyle: { backgroundColor: activeTheme.colors.background },
+          }}
+        >
+          <Stack.Screen name="(public)/index" options={{ headerShown: false }} />
+          <Stack.Screen name="home" options={{ headerShown: false }} />
+          <Stack.Screen name="notifications" options={{ headerShown: false }} />
+          <Stack.Screen name="account/index" options={{ headerShown: false }} />
+          <Stack.Screen name="account/owner" options={{ title: t('account.roleOwner') }} />
+          <Stack.Screen name="account/language" options={{ title: t('lang.title') }} />
+          <Stack.Screen name="account/profile" options={{ title: t('profile.title') }} />
+          <Stack.Screen name="account/settings" options={{ title: t('settings.title') }} />
+          <Stack.Screen name="account/help" options={{ title: t('help.title') }} />
+          <Stack.Screen name="venues/index" options={{ headerShown: false }} />
+          <Stack.Protected guard={Boolean(session)}>
+            <Stack.Screen name="owner/apply" options={{ headerShown: false }} />
+            <Stack.Screen name="owner/application-status" options={{ headerShown: false }} />
+            <Stack.Screen name="owner/venues" options={{ headerShown: false }} />
+            <Stack.Screen name="owner/courts/new" options={{ headerShown: false }} />
+            <Stack.Screen name="owner/bookings/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="bookings/index" options={{ headerShown: false }} />
+            <Stack.Screen name="bookings/detail/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="bookings/cancel/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="bookings/[bookingId]" options={{ headerShown: false }} />
+            <Stack.Screen name="booking/[bookingId]" options={{ headerShown: false }} />
+          </Stack.Protected>
+          <Stack.Screen name="venues/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="venues/[id]/availability" options={{ headerShown: false }} />
+          <Stack.Screen name="booking/confirm" options={{ headerShown: false }} />
+          <Stack.Screen name="booking/select" options={{ headerShown: false }} />
+          <Stack.Protected guard={Boolean(session)}>
+            <Stack.Screen name="messages/index" options={{ headerShown: false }} />
+            <Stack.Screen name="messages/owner" options={{ headerShown: false }} />
+            <Stack.Screen name="messages/[conversationId]" options={{ headerShown: false }} />
+          </Stack.Protected>
+          <Stack.Screen name="+not-found" options={{ title: 'Không tìm thấy' }} />
+        </Stack>
+      </ReducedMotion.Provider>
+    </ThemeProvider>
   );
 }

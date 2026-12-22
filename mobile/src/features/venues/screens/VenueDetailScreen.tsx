@@ -18,6 +18,7 @@ import { messageInboxKey, messagesApi } from '@/features/messages/api';
 import { fontFamily, fontSize, iconSize, radius, spacing, touchTarget, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { fetchVenueDetail, venueDetailKey } from '../api';
+import { VenueReviews } from '../VenueReviews';
 import { CourtPhoto } from '../CourtPhoto';
 import { formatVnd } from '../searchLogic';
 
@@ -35,7 +36,7 @@ const amenityIcons: Record<string, string> = {
 export function VenueDetailScreen() {
   const { id, date } = useLocalSearchParams<{ id: string; date?: string }>();
   const colors = useDesignColors();
-  const { compact } = usePageLayout();
+  const { compact, contentWidth } = usePageLayout();
   const detail = useQuery({
     queryKey: venueDetailKey(id),
     queryFn: ({ signal }) => fetchVenueDetail(id, signal),
@@ -163,10 +164,10 @@ export function VenueDetailScreen() {
 
       {photos.length === 1 && <CourtPhoto {...photos[0]} wide />}
       {photos.length > 1 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-          {photos.map(photo => <View key={photo.url} style={{ gap: 4 }}>
-            <CourtPhoto {...photo} size={168} />
-            <Text variant="labelMedium">{photo.name}</Text>
+        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} key={contentWidth}>
+          {photos.map((photo, index) => <View key={photo.url} style={{ width: contentWidth, gap: 4 }}>
+            <CourtPhoto {...photo} wide />
+            <Text variant="labelMedium">{photo.name} · {index + 1}/{photos.length}</Text>
           </View>)}
         </ScrollView>
       )}
@@ -260,6 +261,7 @@ export function VenueDetailScreen() {
           {venue.reviewCount > 0 ? `${venue.rating.toFixed(1)}/5 · ${venue.reviewCount} đánh giá` : 'Chưa có đánh giá'}
         </Text>
       </View>
+      {venue.reviewCount > 0 && <VenueReviews venueId={venue.id} />}
     </Screen>
   );
 }

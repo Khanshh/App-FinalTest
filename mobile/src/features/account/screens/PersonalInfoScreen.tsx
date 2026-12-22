@@ -13,7 +13,7 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { useSession } from '@/features/auth/SessionProvider';
-import { uploadImage } from '@/lib/media';
+import { preparePhoto, uploadImage } from '@/lib/media';
 import { Screen } from '@/components/Screen';
 import { fontFamily, spacing, useDesignColors } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
@@ -27,11 +27,17 @@ export function PersonalInfoScreen() {
 
   const { session } = useSession();
   const [uploading, setUploading] = useState(false);
-  const [fullName, setFullName] = useState(profile.fullName);
-  const [phone, setPhone] = useState(profile.phone);
-  const [dateOfBirth, setDateOfBirth] = useState(profile.dateOfBirth);
-  const [area, setArea] = useState(profile.area);
-  const [gender, setGender] = useState<Gender | null>(profile.gender);
+  // Read fields from the loaded profile until the user starts editing each one.
+  const [nameDraft, setFullName] = useState<string>();
+  const fullName = nameDraft ?? profile.fullName;
+  const [phoneDraft, setPhone] = useState<string>();
+  const phone = phoneDraft === undefined ? profile.phone : phoneDraft;
+  const [dateOfBirthDraft, setDateOfBirth] = useState<string>();
+  const dateOfBirth = dateOfBirthDraft === undefined ? profile.dateOfBirth : dateOfBirthDraft;
+  const [areaDraft, setArea] = useState<string>();
+  const area = areaDraft === undefined ? profile.area : areaDraft;
+  const [genderDraft, setGender] = useState<Gender | null>();
+  const gender = genderDraft === undefined ? profile.gender : genderDraft;
   const [dobPickerOpen, setDobPickerOpen] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -47,7 +53,8 @@ export function PersonalInfoScreen() {
           mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.85,
         });
         if (result.canceled) return;
-        avatarUrl = await uploadImage(session.accessToken, result.assets[0].uri, 'avatar');
+        const photo = await preparePhoto(result.assets[0], 768);
+        avatarUrl = await uploadImage(session.accessToken, photo.uri, 'avatar');
       }
       await saveProfile({ avatarUrl });
       setToast(t('profile.savedToast'));
@@ -128,6 +135,7 @@ export function PersonalInfoScreen() {
             activeUnderlineColor="transparent"
             style={[styles.softInput, { backgroundColor: colors.surface }]}
             label={t('profile.fullName')}
+            maxLength={100}
             value={fullName}
             onChangeText={setFullName}
           />
@@ -191,6 +199,7 @@ export function PersonalInfoScreen() {
             activeUnderlineColor="transparent"
             style={[styles.softInput, { backgroundColor: colors.surface }]}
             label={t('profile.area')}
+            maxLength={150}
             value={area}
             onChangeText={setArea}
           />

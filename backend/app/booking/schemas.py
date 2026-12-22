@@ -35,6 +35,7 @@ class BookingItem(BookingSchema):
 
 
 class BookingDetail(BookingSchema):
+    venue_id: UUID
     booking_code: str
     venue_name: str
     address: str | None

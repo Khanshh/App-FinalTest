@@ -15,6 +15,7 @@ import type { MediaUpload } from '@/features/messages/api';
 import { ApiError } from '@/lib/http';
 import { fontFamily, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
+import { timeLabel as time, dateLabel } from './time';
 import { bookingsApi } from './api';
 
 const labels = ['', 'Chưa hài lòng', 'Tạm được', 'Khá', 'Tốt', 'Tuyệt vời'];
@@ -57,7 +58,7 @@ export function ReviewScreen() {
       if (result.assets.length > room) throw new Error('Mỗi đánh giá được đính kèm tối đa 5 tệp.');
       for (const asset of result.assets) {
         const max = asset.type === 'video' ? 30 : 5;
-        if (asset.fileSize && asset.fileSize > max * 1024 ** 2) throw new Error('Tệp vượt giới hạn ' + max + ' MiB.');
+        if (asset.type === 'video' && asset.fileSize && asset.fileSize > max * 1024 ** 2) throw new Error('Tệp vượt giới hạn ' + max + ' MiB.');
         const uploaded = await bookingsApi.upload(token, asset);
         setMedia(previous => [...previous, uploaded]);
       }
@@ -67,6 +68,9 @@ export function ReviewScreen() {
     mutationFn: () => bookingsApi.submit(token, params.bookingId, { rating, comment, isAnonymous: anonymous, tagIds, mediaIds: media.map(m => m.id) }),
     onSuccess: data => {
       client.setQueryData(reviewKey, data);
+      for (const prefix of ['venue-detail', 'venue-reviews', 'home-venues', 'venue-search']) {
+        void client.invalidateQueries({ queryKey: [prefix] });
+      }
       void client.invalidateQueries({ queryKey: key });
       if (router.canGoBack()) router.back(); else router.replace('/bookings');
     },
@@ -81,7 +85,6 @@ export function ReviewScreen() {
   const score = saved?.rating ?? rating;
   const attachments = saved?.media ?? media;
   const locked = readOnly || send.isPending;
-  const time = (s: string) => new Date(s).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
   const header = <View style={styles.header}>
     <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" hitSlop={4}
       style={[styles.back, { backgroundColor: c.surface }]} onPress={() => router.canGoBack() ? router.back() : router.replace('/bookings')}>
@@ -107,7 +110,7 @@ export function ReviewScreen() {
     <View style={[styles.summary, { backgroundColor: c.surface }]}>
       <View style={[styles.thumb, { backgroundColor: c.accentSoft }]}><Icon source="storefront-outline" color={c.accent} size={17} /></View>
       <View style={styles.detail}><Text style={[styles.venue, { color: c.ink }]}>{params.venue}</Text>
-        <Text style={[styles.hint, { color: c.muted }]}>{params.court}{params.start && params.end ? ' · ' + time(params.start) + ' – ' + time(params.end) + ' · ' + new Date(params.start).toLocaleDateString('vi-VN') : ''}</Text></View>
+        <Text style={[styles.hint, { color: c.muted }]}>{params.court}{params.start && params.end ? ' · ' + time(params.start) + ' – ' + time(params.end) + ' · ' + dateLabel(params.start) : ''}</Text></View>
       {score > 0 && <View style={styles.miniStars}><Text style={[styles.score, { color: c.accent }]}>{score.toFixed(1)}</Text>
         {[1, 2, 3, 4, 5].map(i => <Icon key={i} source="star-outline" size={10} color={i <= score ? c.accent : c.faint} />)}</View>}
     </View>

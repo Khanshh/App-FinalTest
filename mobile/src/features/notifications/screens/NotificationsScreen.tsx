@@ -15,7 +15,7 @@ import { inboxKey, notificationsApi, unreadQuery, type InboxNotification } from 
 import { bookingTarget } from '../target';
 
 const icons: Record<string, string> = {
-  booking: 'calendar-check-outline', payment: 'check-circle-outline', promotion: 'ticket-percent-outline',
+  booking: 'calendar-check-outline', payment: 'check-circle-outline',
   favorite: 'bell-outline', review: 'star-outline', system: 'creation-outline',
 };
 
@@ -26,6 +26,7 @@ function errorText(error: Error) {
 
 function timeLabel(value: string, today: Date) {
   const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '—';
   if (date.toDateString() === today.toDateString()) {
     return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
   }

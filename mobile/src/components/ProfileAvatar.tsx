@@ -10,10 +10,10 @@ type Props = { url?: string | null; token?: string; name?: string; size?: number
 export function ProfileAvatar({ url, token, name, size = 56 }: Props) {
   const colors = useDesignColors();
   const source = privateImage(url, token);
-  const [failed, setFailed] = useState<string>();
-  if (source && failed !== source.uri) {
+  const [failed, setFailed] = useState<{ uri: string; token?: string }>();
+  if (source && (failed?.uri !== source.uri || failed.token !== token)) {
     return <Image key={source.uri} source={source} accessibilityLabel="Ảnh đại diện"
-      onError={() => setFailed(source.uri)} style={{ width: size, height: size, borderRadius: size / 2 }} />;
+      onError={() => setFailed({ uri: source.uri, token })} style={{ width: size, height: size, borderRadius: size / 2 }} />;
   }
   const parts = name?.trim().split(/\s+/).filter(Boolean) ?? [];
   const initials = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0]?.slice(0, 2);

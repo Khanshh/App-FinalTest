@@ -1,10 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, Icon, Snackbar, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Icon, Snackbar, Text, useTheme, type MD3Theme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { messagesApi, messageInboxKey } from '@/features/messages/api';
 import { useOwner } from '../OwnerProvider';
 import { useSession } from '@/features/auth/SessionProvider';
 
@@ -43,6 +44,8 @@ function formatTimelineTime(iso: string | null): string {
 export function OwnerBookingDetailScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const c = theme.colors;
+  const styles = makeStyles(c);
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { getBookingDetail } = useOwner();
@@ -67,15 +70,11 @@ export function OwnerBookingDetailScreen() {
     }
   }
 
-  async function handleSms() {
-    if (!detail?.customerPhone) return;
-    const smsUrl = `sms:${detail.customerPhone.replace(/\s+/g, '')}`;
-    try {
-      await Linking.openURL(smsUrl);
-    } catch {
-      setNotice(`Nhắn tin tới ${detail.customerName}`);
-    }
-  }
+  const client = useQueryClient();
+  const chat = useMutation({
+    mutationFn: () => messagesApi.openVenue(session!.accessToken, detail!.venueId, detail!.id),
+    onError: error => setNotice(error.message),
+  });
 
   const statusLabel =
     detail?.status === 'CONFIRMED'
@@ -95,7 +94,7 @@ export function OwnerBookingDetailScreen() {
           accessibilityRole="button"
           accessibilityLabel="Quay lại"
         >
-          <Icon source="arrow-left" size={20} color="#111827" />
+          <Icon source="arrow-left" size={20} color={c.onSurface} />
         </Pressable>
         <Text variant="titleMedium" style={styles.headerTitle}>
           Chi tiết lượt đặt
@@ -107,7 +106,7 @@ export function OwnerBookingDetailScreen() {
 
       {loading ? (
         <View style={styles.loadingWrap}>
-          <ActivityIndicator color="#176B50" />
+          <ActivityIndicator color={c.primary} />
         </View>
       ) : !detail ? (
         <View style={styles.loadingWrap}>
@@ -123,21 +122,27 @@ export function OwnerBookingDetailScreen() {
               <Text style={styles.customerName}>{detail.customerName}</Text>
               <Text style={styles.customerPhone}>{detail.customerPhone}</Text>
             </View>
-            <Pressable
+            {!!detail.customerPhone && <Pressable
               onPress={handleCall}
               style={styles.actionCircle}
               accessibilityRole="button"
               accessibilityLabel="Gọi điện cho khách"
             >
-              <Icon source="phone-outline" size={18} color="#176B50" />
-            </Pressable>
+              <Icon source="phone-outline" size={18} color={c.primary} />
+            </Pressable>}
             <Pressable
-              onPress={handleSms}
+              disabled={chat.isPending}
+              onPress={() => chat.mutate(undefined, {
+                onSuccess: ({ id: conversationId }) => {
+                  void client.invalidateQueries({ queryKey: messageInboxKey(session!.userId, 'owner') });
+                  router.push({ pathname: '/messages/[conversationId]', params: { conversationId } });
+                },
+              })}
               style={styles.actionCircle}
               accessibilityRole="button"
               accessibilityLabel="Nhắn tin cho khách"
             >
-              <Icon source="message-text-outline" size={18} color="#111827" />
+              <Icon source="message-text-outline" size={18} color={c.onSurface} />
             </Pressable>
           </View>
 
@@ -158,7 +163,7 @@ export function OwnerBookingDetailScreen() {
             </View>
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Khung giờ</Text>
-              <Text style={[styles.infoValue, { color: '#176B50' }]}>
+              <Text style={[styles.infoValue, { color: c.primary }]}>
                 {detail.startTime} - {detail.endTime}
               </Text>
             </View>
@@ -194,7 +199,7 @@ export function OwnerBookingDetailScreen() {
           </View>
 
           <View style={styles.paymentBanner}>
-            <Icon source="check-decagram-outline" size={18} color="#176B50" />
+            <Icon source="check-decagram-outline" size={18} color={c.primary} />
             <Text style={styles.paymentBannerText}>
               {detail.paymentStatus === 'PAID'
                 ? 'Đã thanh toán đủ — không cần thu tiền tại sân.'
@@ -216,7 +221,7 @@ export function OwnerBookingDetailScreen() {
                     : 'bell-ring-outline';
               return (
                 <View key={ev.key} style={styles.timelineRow}>
-                  <Icon source={iconName} size={16} color="#4B5563" />
+                  <Icon source={iconName} size={16} color={c.onSurfaceVariant} />
                   <Text style={styles.timelineLabel}>{ev.label}</Text>
                   <Text style={styles.timelineTime}>{formatTimelineTime(ev.timestamp)}</Text>
                 </View>
@@ -233,7 +238,7 @@ export function OwnerBookingDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: MD3Theme['colors']) => StyleSheet.create({
   root: { flex: 1 },
   header: {
     flexDirection: 'row',
@@ -246,25 +251,25 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: c.surfaceVariant,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { flex: 1, fontWeight: '700', color: '#111827', fontSize: 18 },
+  headerTitle: { flex: 1, fontWeight: '700', color: c.onSurface, fontSize: 18 },
   statusPill: {
-    backgroundColor: '#E9F5EF',
+    backgroundColor: c.primaryContainer,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
   },
-  statusPillText: { fontSize: 11, fontWeight: '700', color: '#176B50' },
+  statusPillText: { fontSize: 11, fontWeight: '700', color: c.primary },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: 20, paddingBottom: 32, gap: 14 },
   customerCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: c.surfaceVariant,
     borderRadius: 16,
     padding: 14,
   },
@@ -272,28 +277,28 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarInitials: { fontSize: 15, fontWeight: '700', color: '#176B50' },
-  customerName: { fontSize: 15, fontWeight: '700', color: '#111827' },
-  customerPhone: { fontSize: 12, color: '#6B7280' },
+  avatarInitials: { fontSize: 15, fontWeight: '700', color: c.primary },
+  customerName: { fontSize: 15, fontWeight: '700', color: c.onSurface },
+  customerPhone: { fontSize: 12, color: c.onSurfaceVariant },
   actionCircle: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   infoCard: {
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: c.outlineVariant,
     borderRadius: 16,
     padding: 16,
     gap: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.surface,
   },
   infoRow: {
     flexDirection: 'row',
@@ -301,23 +306,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  infoLabel: { fontSize: 13, color: '#6B7280' },
-  infoValue: { fontSize: 13, fontWeight: '700', color: '#111827', textAlign: 'right' },
-  divider: { height: 1, backgroundColor: '#F3F4F6', marginVertical: 2 },
-  noteLabel: { fontSize: 12, color: '#6B7280' },
-  noteBody: { fontSize: 13, color: '#111827', lineHeight: 19 },
+  infoLabel: { fontSize: 13, color: c.onSurfaceVariant },
+  infoValue: { flexShrink: 1, fontSize: 13, fontWeight: '700', color: c.onSurface, textAlign: 'right' },
+  divider: { height: 1, backgroundColor: c.surfaceVariant, marginVertical: 2 },
+  noteLabel: { fontSize: 12, color: c.onSurfaceVariant },
+  noteBody: { fontSize: 13, color: c.onSurface, lineHeight: 19 },
   paymentBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#E9F5EF',
+    backgroundColor: c.primaryContainer,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
-  paymentBannerText: { flex: 1, fontSize: 12, fontWeight: '600', color: '#176B50' },
+  paymentBannerText: { flex: 1, fontSize: 12, fontWeight: '600', color: c.primary },
   timelineCard: {
-    backgroundColor: '#F3F4F6',
+    backgroundColor: c.surfaceVariant,
     borderRadius: 16,
     padding: 16,
     gap: 12,
@@ -327,13 +332,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  timelineHeaderTitle: { fontSize: 14, fontWeight: '700', color: '#111827' },
-  timelineHeaderCode: { fontSize: 12, color: '#6B7280' },
+  timelineHeaderTitle: { fontSize: 14, fontWeight: '700', color: c.onSurface },
+  timelineHeaderCode: { fontSize: 12, color: c.onSurfaceVariant },
   timelineRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  timelineLabel: { flex: 1, fontSize: 13, color: '#374151' },
-  timelineTime: { fontSize: 12, color: '#6B7280' },
+  timelineLabel: { flex: 1, fontSize: 13, color: c.onSurface },
+  timelineTime: { fontSize: 12, color: c.onSurfaceVariant },
 });

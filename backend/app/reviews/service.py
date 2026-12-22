@@ -1,15 +1,22 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.booking.eligibility import lock_reviewable_booking
 from app.booking.models import Booking
 from app.core.problems import ApiProblem
+from app.identity.models import User
 from app.media.service import owned_media
 from app.reviews.models import Review, ReviewMedia, ReviewTag, ReviewTagLink
-from app.reviews.schemas import ReviewInput, ReviewResponse, TagResponse
+from app.reviews.schemas import (
+    ReviewInput,
+    ReviewResponse,
+    TagResponse,
+    VenueReview,
+    VenueReviewPage,
+)
 from app.venue.models import Court
 
 
@@ -108,3 +115,45 @@ def submit_review(
     result = read_review(db, customer_id, booking_id)
     db.commit()
     return result
+
+
+def venue_reviews(db: Session, venue_id: UUID, page: int, size: int) -> VenueReviewPage:
+    # Match the rating aggregate, including older bookings on since-retired courts.
+    source = (
+        select(Review, Court.name, case((Review.is_anonymous, None), else_=User.full_name))
+        .select_from(Review)
+        .join(Booking, Booking.id == Review.booking_id)
+        .join(Court, Court.id == Booking.court_id)
+        .join(User, User.id == Review.author_id)
+        .where(Court.venue_id == venue_id)
+    )
+    total = db.scalar(select(func.count()).select_from(source.subquery()))
+    rows = db.execute(
+        source.order_by(Review.created_at.desc(), Review.id.desc()).offset(page * size).limit(size)
+    ).all()
+    tags: dict[UUID, list[TagResponse]] = {review.id: [] for review, _, _ in rows}
+    if tags:
+        for review_id, tag in db.execute(
+            select(ReviewTagLink.review_id, ReviewTag)
+            .join(ReviewTag, ReviewTag.id == ReviewTagLink.tag_id)
+            .where(ReviewTagLink.review_id.in_(list(tags)))
+            .order_by(ReviewTag.sort_order, ReviewTag.id)
+        ):
+            tags[review_id].append(TagResponse.model_validate(tag))
+    return VenueReviewPage(
+        items=[
+            VenueReview(
+                id=review.id,
+                court_name=court,
+                author_name=name,
+                rating=review.rating,
+                comment=review.comment,
+                created_at=review.created_at,
+                tags=tags[review.id],
+            )
+            for review, court, name in rows
+        ],
+        page=page,
+        size=size,
+        total_elements=total or 0,
+    )

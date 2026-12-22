@@ -16,7 +16,7 @@ jest.mock('@/features/auth/SessionProvider', () => ({
   useSession: () => ({ session: { userId: 'me', accessToken: 'token' } }),
 }));
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
-jest.mock('@/lib/media', () => ({ uploadImage: jest.fn(), privateImage: () => undefined }));
+jest.mock('@/lib/media', () => ({ preparePhoto: async (asset: unknown) => asset, uploadImage: jest.fn(), privateImage: () => undefined }));
 
 it('saves only the uploaded avatar without requiring a phone number, and respects picker cancellation', async () => {
   const picker = jest.mocked(ImagePicker.launchImageLibraryAsync);

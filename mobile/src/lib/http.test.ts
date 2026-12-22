@@ -41,3 +41,10 @@ describe('shared HTTP client', () => {
     expect(isCancel(error)).toBe(true);
   });
 });
+
+it('turns an invalid booking field into a useful message and retains the original problem', () => {
+  const problem = { type: 'about:blank', title: 'Bad request', status: 422, code: 'VALIDATION_ERROR',
+    detail: 'Invalid', fieldErrors: [{ field: 'startsAt', code: 'datetime', message: 'Invalid' }] };
+  expect(normalizeApiError({ isAxiosError: true, response: { status: 422, data: problem } }))
+    .toMatchObject({ message: 'Ngày hoặc giờ không hợp lệ. Hãy chọn lại khung giờ.', problem });
+});

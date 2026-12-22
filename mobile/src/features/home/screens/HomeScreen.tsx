@@ -9,7 +9,8 @@ import { BottomNav } from '@/components/BottomNav';
 import { MotionPressable } from '@/components/Motion';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
-import { useCustomerPromotions } from '@/features/account/useCustomerPromotions';
+import { useAccount } from '@/features/account/AccountProvider';
+import { useOwner } from '@/features/owner/OwnerProvider';
 import { useSession } from '@/features/auth/SessionProvider';
 import { bookingsApi } from '@/features/bookings/api';
 import { dateLabel, timeLabel, vietnamDateKey } from '@/features/bookings/time';
@@ -37,7 +38,7 @@ function dateOptions(today: string, language: string, todayLabel: string) {
 }
 
 export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
-  const { column, gap, compact, effectiveContentWidth } = usePageLayout({ spacing: 16 });
+  const { column, gap, contentWidth, effectiveContentWidth } = usePageLayout({ spacing: 16 });
   const colors = useDesignColors();
   const styles = makeStyles(colors);
   const { session } = useSession();
@@ -60,23 +61,17 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
     queryFn: ({ signal }) => bookingsApi.list(session!.accessToken, 'upcoming', false, 0, signal),
   });
   const next = signedIn ? upcoming.data?.items[0] : undefined;
-  const offers = useCustomerPromotions();
-  const promo = signedIn ? offers.data?.find(item => item.status === 'ACTIVE' && item.remaining > 0
-    && item.startDate <= today && item.endDate >= today) : undefined;
   const venues = useQuery({
     queryKey: ['home-venues', 'distance_asc'],
-    queryFn: ({ signal }) => searchVenues({ ...DEFAULT_VENUE_FILTERS, sort: 'distance_asc' }, 3, signal),
+    queryFn: ({ signal }) => searchVenues({ ...DEFAULT_VENUE_FILTERS, sort: 'distance_asc' }, 8, signal),
   });
   const first = venues.data?.[0];
   const openSearch = () => router.push('/venues');
-  const showCalendar = () => first ? router.push({
-    pathname: '/venues/[id]/availability', params: { id: first.id, date: selected.key },
-  }) : openSearch();
   async function refresh() {
     setNow(new Date());
     setRefreshing(true);
     try {
-      await Promise.all([venues.refetch(), ...(signedIn ? [upcoming.refetch(), offers.refetch()] : [])]);
+      await Promise.all([venues.refetch(), ...(signedIn ? [upcoming.refetch()] : [])]);
     } finally {
       setRefreshing(false);
     }
@@ -108,7 +103,6 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
         <MotionPressable accessibilityRole="button" onPress={openSearch} style={styles.search}>
           <Icon source="magnify" size={20} color={colors.muted} />
           <Text style={styles.searchText}>{t('home.searchPlaceholder')}</Text>
-          <View style={styles.filter}><Icon source="tune-variant" size={17} color={colors.accent} /></View>
         </MotionPressable>
 
         <MotionPressable accessibilityRole="button" style={styles.hero} disabled={checking}
@@ -157,22 +151,38 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
           </MotionPressable>
         </View>
         {venues.isLoading && <ActivityIndicator accessibilityLabel={t('home.loadingVenues')} />}
-        {venues.data?.map(venue => (
-          <MotionPressable key={venue.id} accessibilityRole="button" style={styles.row}
-            onPress={() => router.push({ pathname: '/venues/[id]', params: { id: venue.id, ...dateParam } })}>
-            <CourtPhoto url={venue.coverUrl} name={venue.name} size={compact ? 62 : 74} />
-            <View style={styles.copy}>
-              <Text style={styles.venueName} numberOfLines={2}>{venue.name}</Text>
-              <Text style={styles.small} numberOfLines={2}>{venue.address}</Text>
-              <View style={styles.meta}>
-                {venue.reviewCount > 0 && <Text style={styles.rating}>★ {venue.rating.toFixed(1)}</Text>}
-                <Text style={styles.small}>{venue.distanceKm > 0 ? venue.distanceKm.toFixed(1) + ' km · ' : ''}{venue.activeCourtCount} {t('home.courtsUnit')}</Text>
-                <Text style={styles.price}>{formatVnd(venue.minPriceVnd)}{t('home.perHour')}</Text>
+        {!!venues.data?.length && <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}
+          accessibilityLabel={t('home.explore')} key={contentWidth}>
+          {venues.data.map((venue, index) => (
+            <View key={venue.id} style={{ width: contentWidth }}>
+              <View style={styles.banner}>
+                <MotionPressable accessibilityRole="button" style={{ gap: 10 }}
+                  onPress={() => router.push({ pathname: '/venues/[id]', params: { id: venue.id, ...dateParam } })}>
+                  <CourtPhoto url={venue.coverUrl} name={venue.name} wide />
+                  <View style={styles.counter}>
+                    <Text style={styles.actionText}>{index + 1} / {venues.data.length}</Text>
+                  </View>
+                  <View style={{ gap: 5, paddingHorizontal: 14 }}>
+                    <View style={styles.row}>
+                      <Text style={[styles.heading, styles.flex]} numberOfLines={2}>{venue.name}</Text>
+                      {venue.reviewCount > 0 && <Text style={styles.rating}>★ {venue.rating.toFixed(1)} ({venue.reviewCount})</Text>}
+                    </View>
+                    <Text style={styles.small} numberOfLines={2}>{venue.address}</Text>
+                    <Text style={styles.small}>{venue.distanceKm > 0 ? venue.distanceKm.toFixed(1) + ' km · ' : ''}{venue.activeCourtCount} {t('home.courtsUnit')}</Text>
+                  </View>
+                </MotionPressable>
+                <View style={[styles.meta, { paddingHorizontal: 14, justifyContent: 'space-between' }]}>
+                  <Text style={styles.price}>{formatVnd(venue.minPriceVnd)}{t('home.perHour')}</Text>
+                  <MotionPressable accessibilityRole="button" style={styles.action}
+                    onPress={() => router.push({ pathname: '/venues/[id]/availability', params: { id: venue.id, date: selected.key } })}>
+                    <Text style={styles.actionText}>{t('home.viewSchedule')}</Text>
+                    <Icon source="arrow-right" color="#FFFFFF" size={15} />
+                  </MotionPressable>
+                </View>
               </View>
             </View>
-            {!compact && <Icon source="chevron-right" size={18} color={colors.muted} />}
-          </MotionPressable>
-        ))}
+          ))}
+        </ScrollView>}
         {(venues.isError || venues.data?.length === 0) && (
           <MotionPressable accessibilityRole="button" onPress={() => void venues.refetch()} style={styles.empty}>
             <CourtPhoto name="" size={56} />
@@ -184,24 +194,59 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
           </MotionPressable>
         )}
 
-        <MotionPressable accessibilityRole="button" style={[styles.promo, compact && styles.stacked]}
-          onPress={promo ? () => router.push({ pathname: '/account/promotion-detail', params: { id: promo.id } })
-            : first ? showCalendar : onGuestLogin ?? (() => router.replace('/bookings'))}>
-          <View style={compact ? styles.stretch : styles.copy}>
-            <Text style={styles.promoTitle}>{promo?.title ?? (first ? t('home.selectTime') + ' · ' + selected.short : onGuestLogin ? t('home.join') : t('home.yourBookings'))}</Text>
-            <Text style={styles.promoSub}>{promo ? promo.venueName + ' · ' + promo.timeWindow
-              : first ? t('home.at') + ' ' + first.name
-                : onGuestLogin ? t('home.signInHint') : t('home.bookingsHint')}</Text>
-          </View>
-          <View style={styles.action}>
-            <Text style={styles.actionText}>{promo ? t('home.details') : !first && onGuestLogin ? t('home.login') : t('home.viewSchedule')}</Text>
-            <Icon source="arrow-right" color="#FFFFFF" size={15} />
-          </View>
-        </MotionPressable>
       </ScrollView>
       <BottomNav isGuest={Boolean(onGuestLogin)} />
     </SafeAreaView>
   );
+}
+
+export function OwnerHomeScreen() {
+  const { profile, t } = useAccount();
+  const { session } = useSession();
+  const { venues, overview, loadingVenues, venuesError, reloadVenues, setSelectedVenueId } = useOwner();
+  const colors = useDesignColors();
+  const styles = makeStyles(colors);
+  const { column, gap } = usePageLayout();
+  return <SafeAreaView style={styles.screen}>
+    <ScrollView contentContainerStyle={[column, styles.content, { gap }]}
+      refreshControl={<RefreshControl refreshing={loadingVenues} onRefresh={reloadVenues} tintColor={colors.accent} />}>
+      <View style={styles.row}>
+        <MotionPressable accessibilityRole="button" style={styles.user} onPress={() => router.push('/account/profile')}>
+          <ProfileAvatar name={profile.fullName} url={profile.avatarUrl} token={session?.accessToken} size={42} />
+          <View style={styles.copy}>
+            <Text style={styles.small}>{t('account.roleOwner')}</Text>
+            <Text style={styles.heading}>{profile.fullName || profile.email}</Text>
+          </View>
+        </MotionPressable>
+        <NotificationBell />
+      </View>
+      {overview && <View style={styles.hero}>
+        <Text style={styles.eyebrow}>{t('account.statOwnerRevenue').toUpperCase()}</Text>
+        <Text style={[styles.heroTitle, { fontSize: 26, color: lime }]}>{formatVnd(overview.totalRevenueVnd)}</Text>
+        <Text style={styles.heroSub}>{t('account.statOwnerBookings')} · {overview.totalBookingsCount}</Text>
+      </View>}
+      <MotionPressable accessibilityRole="button" onPress={() => router.push('/messages/owner')} style={styles.search}>
+        <Icon source="chat-outline" size={22} color={colors.accent} />
+        <Text style={[styles.heading, styles.flex]}>{t('messages.title')}</Text>
+        <Icon source="arrow-right" size={18} color={colors.accent} />
+      </MotionPressable>
+      <Text style={styles.heading}>{t('account.manageVenueTitle')}</Text>
+      {venuesError && <MotionPressable accessibilityRole="button" onPress={reloadVenues} style={styles.empty}>
+        <Text style={styles.price}>{t('account.venuesError')} · {t('home.retry')}</Text>
+      </MotionPressable>}
+      {!loadingVenues && !venuesError && !venues.length && <Text style={styles.small}>{t('account.noVenues')}</Text>}
+      {venues.map(venue => <MotionPressable key={venue.id} accessibilityRole="button" style={styles.empty}
+        onPress={() => { setSelectedVenueId(venue.id); router.push('/owner/venues'); }}>
+        <View style={styles.copy}>
+          <Text style={styles.heading}>{venue.name}</Text>
+          <Text style={styles.small}>{venue.address}</Text>
+          <Text style={styles.price}>{venue.activeCourtCount} / {venue.courtCount} {t('account.activeCourtsSuffix')}</Text>
+        </View>
+        <Icon source="calendar-month-outline" size={24} color={colors.accent} />
+      </MotionPressable>)}
+    </ScrollView>
+    <BottomNav owner />
+  </SafeAreaView>;
 }
 
 const makeStyles = (c: ReturnType<typeof useDesignColors>) => StyleSheet.create({
@@ -217,7 +262,6 @@ const makeStyles = (c: ReturnType<typeof useDesignColors>) => StyleSheet.create(
   search: { flexDirection: 'row', alignItems: 'center', minHeight: 50, borderRadius: 14,
     backgroundColor: c.surface, paddingHorizontal: 14, paddingVertical: 8, gap: 10 },
   searchText: { flex: 1, color: c.muted, fontSize: 13.5 },
-  filter: { width: 30, height: 30, borderRadius: 9, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' },
   hero: { borderRadius: 20, backgroundColor: '#0C1311', padding: 16, gap: 12, overflow: 'hidden' },
   backdrop: { width: '100%', height: '100%', opacity: 0.26 },
   eyebrow: { color: '#B5C5BD', fontSize: 10, letterSpacing: 1.5, fontFamily: fontFamily.semibold },
@@ -241,11 +285,8 @@ const makeStyles = (c: ReturnType<typeof useDesignColors>) => StyleSheet.create(
   rating: { fontSize: 11.5, fontFamily: fontFamily.semibold, color: c.ink },
   price: { fontSize: 12, fontFamily: fontFamily.semibold, color: c.accent },
   empty: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: c.surface },
-  promo: { flexDirection: 'row', gap: 12, padding: 17, alignItems: 'center', borderRadius: 20, minHeight: 96, backgroundColor: lime },
-  stacked: { flexDirection: 'column', alignItems: 'flex-start' },
-  stretch: { alignSelf: 'stretch', gap: 4 },
-  promoTitle: { fontSize: 14, fontFamily: fontFamily.semibold, color: '#0C1311' },
-  promoSub: { fontSize: 11.5, color: '#3E4A2E' },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#0C1311', borderRadius: 24, paddingVertical: 10, paddingHorizontal: 14 },
+  banner: { backgroundColor: c.surface, borderRadius: 18, paddingBottom: 14, gap: 12 },
+  counter: { position: 'absolute', right: 12, top: 12, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: 'rgba(0,0,0,0.68)' },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#0C1311', borderRadius: 24, minHeight: 44, paddingVertical: 10, paddingHorizontal: 14 },
   actionText: { fontFamily: fontFamily.semibold, fontSize: 11.5, color: '#FFFFFF' },
 });

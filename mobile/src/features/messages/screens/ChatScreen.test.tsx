@@ -15,6 +15,16 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: jest.fn(),
 }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
+jest.mock('expo-image-manipulator', () => ({
+  SaveFormat: { JPEG: 'jpeg' },
+  ImageManipulator: {
+    manipulate: () => ({
+      resize: jest.fn(),
+      renderAsync: async () => ({ saveAsync: async () => ({ uri: 'file:///converted.jpg' }) }),
+    }),
+  },
+}));
 jest.setTimeout(60_000);
 
 const own: ChatMessage = {
@@ -146,4 +156,30 @@ it('keeps text sending available from the composer', async () => {
   await waitFor(() => expect(send).toHaveBeenCalledWith('token-a', 'chat-a', {
     type: 'TEXT', text: 'Xin chào', clientMessageId: expect.any(String),
   }));
+});
+
+it('retries an image with its original message ID and opens the protected photo', async () => {
+  const picker = jest.requireMock('expo-image-picker');
+  const photo = { uri: 'file:///selected.heic', width: 4000, height: 3000 };
+  picker.launchImageLibraryAsync.mockResolvedValue({ canceled: false, assets: [photo] });
+  const id = '6cb573e7-f4a8-4361-a9fd-2f9933bbb475';
+  const url = '/api/v1/media/' + id;
+  const upload = jest.spyOn(messagesApi, 'uploadImage').mockResolvedValue({ id, url, mimeType: 'image/jpeg', sizeBytes: 124 });
+  jest.spyOn(messagesApi, 'history').mockResolvedValue(mockHistory([received]));
+  const send = jest.spyOn(messagesApi, 'send').mockRejectedValueOnce(new Error('Mất mạng')).mockResolvedValueOnce({
+    ...own, id: 'sent-photo', type: 'IMAGE', text: null, sequence: 3,
+    attachments: [{ mediaAssetId: id, position: 0, url }],
+  });
+  await openChat();
+  await screen.findByText(received.text!);
+  await fireEvent.press(screen.getByLabelText('Chọn ảnh để gửi'));
+  await fireEvent.press(await screen.findByLabelText('Gửi ảnh'));
+  await screen.findByText('Mất mạng');
+  await fireEvent.press(screen.getByText('Thử lại'));
+  await fireEvent.press(await screen.findByLabelText('Xem ảnh tin nhắn'));
+  expect(upload).toHaveBeenCalledTimes(1);
+  expect(upload).toHaveBeenCalledWith('token-a', { uri: 'file:///converted.jpg', type: 'image/jpeg', name: 'photo.jpg' });
+  expect(send.mock.calls[1][2]).toEqual(send.mock.calls[0][2]);
+  expect(send.mock.calls[1][2].mediaAssetIds).toEqual([id]);
+  await fireEvent.press(await screen.findByLabelText('Đóng ảnh'));
 });

@@ -9,6 +9,8 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { formatVnd } from '@/features/venues/searchLogic';
 import { fontFamily, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
+import { dateLabel, timeLabel as time, vietnamDateKey } from './time';
+import { ApiError } from '@/lib/http';
 import { bookingsApi } from './api';
 import { useBookingDetail } from './useBookingDetail';
 
@@ -17,7 +19,6 @@ const notes = [
   'Khung giờ được trả lại ngay cho người khác',
   'Không thể hoàn tác sau khi hủy',
 ];
-const time = (s: string) => new Date(s).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
 export function BookingCancellationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -32,11 +33,22 @@ export function BookingCancellationScreen() {
   const ink = { color: c.ink };
   const cancelMutation = useMutation({
     mutationFn: () => bookingsApi.cancel(session!.accessToken, id),
-    onSuccess: async () => {
+    onError: error => {
+      if (error instanceof ApiError && error.status === 409) {
+        setConfirmOpen(false);
+        void query.refetch();
+        void client.invalidateQueries({ queryKey: ['bookings', session?.userId] });
+      }
+    },
+    onSuccess: async result => {
+      client.setQueryData(['booking-detail', session?.userId, id], result);
       await Promise.all([
         client.invalidateQueries({ queryKey: ['bookings', session?.userId] }),
         client.invalidateQueries({ queryKey: ['booking-detail', session?.userId, id] }),
         client.invalidateQueries({ queryKey: ['court-availability'] }),
+        client.invalidateQueries({ queryKey: ['owner-venue-schedule'] }),
+        client.invalidateQueries({ queryKey: ['home-venues'] }),
+        client.invalidateQueries({ queryKey: ['venue-search'] }),
       ]);
       setConfirmOpen(false);
       router.replace('/bookings');
@@ -48,20 +60,20 @@ export function BookingCancellationScreen() {
   }
   const start = booking && new Date(booking.startAt);
   const rows = booking && start ? [
-    ['Ngày', (start.toDateString() === new Date().toDateString() ? 'Hôm nay, ' : '') +
-      start.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })],
+    ['Ngày', (vietnamDateKey(start) === vietnamDateKey(new Date()) ? 'Hôm nay, ' : '') +
+      dateLabel(booking.startAt)],
     ['Khung giờ', time(booking.startAt) + ' – ' + time(booking.endAt)],
     ['Sân', booking.courtName],
     ['Số tiền', booking.totalVnd ? formatVnd(booking.totalVnd) : 'Chưa cập nhật'],
   ] : [];
-  const disabled = !(booking?.canCancel ?? booking?.status === 'CONFIRMED') || cancelMutation.isPending;
+  const disabled = booking?.canCancel !== true || cancelMutation.isPending;
   const footer = booking && <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.line }}>
     <View style={[column, styles.footer]}>
-      <Pressable accessibilityRole="button" disabled={disabled}
+      {booking.canCancel && <Pressable accessibilityRole="button" disabled={disabled}
         onPress={() => { cancelMutation.reset(); setConfirmOpen(true); }}
         style={[styles.action, { backgroundColor: c.ink, opacity: disabled ? 0.5 : 1 }]}>
         <Text style={[styles.strong, { color: c.background }]}>Hủy lịch</Text>
-      </Pressable>
+      </Pressable>}
       <Pressable onPress={back} disabled={cancelMutation.isPending} accessibilityRole="button" style={styles.keep}>
         <Text style={[styles.body, muted]}>Giữ lịch</Text>
       </Pressable>
@@ -86,13 +98,16 @@ export function BookingCancellationScreen() {
           <Text style={[styles.value, ink]}>{value}</Text>
         </View>)}
       </View>
+      {!confirmOpen && cancelMutation.isError && <Text accessibilityRole="alert" style={ink}>{cancelMutation.error.message}</Text>}
+      {!booking.canCancel ? <Text style={ink}>{booking.status === 'CANCELLED'
+        ? 'Lịch đặt này đã được hủy.' : 'Lịch đặt này không thể hủy trực tiếp.'}</Text> :
       <View style={[styles.card, { backgroundColor: c.surface }]}>
         <Text style={[styles.heading, muted]}>KHI BẠN HỦY</Text>
         {notes.map(note => <View key={note} style={styles.row}>
           <Text style={[styles.small, muted]}> · </Text>
           <Text style={[styles.small, { flex: 1 }, ink]}>{note}</Text>
         </View>)}
-      </View>
+      </View>}
     </> : query.isError ? <FeedbackState kind="error" message="Chưa tải được lịch đặt." onRetry={() => void query.refetch()} />
       : <FeedbackState kind="loading" />}
     <Modal visible={confirmOpen} transparent animationType="fade"
@@ -115,7 +130,7 @@ export function BookingCancellationScreen() {
               style={[styles.dialogBtn, { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }]}>
               <Text style={[styles.strong, ink]}>Không</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" disabled={cancelMutation.isPending}
+            <Pressable accessibilityRole="button" disabled={disabled}
               onPress={() => cancelMutation.mutate()}
               style={[styles.dialogBtn, { backgroundColor: c.ink, opacity: cancelMutation.isPending ? 0.7 : 1 }]}>
               {cancelMutation.isPending ? <ActivityIndicator size={18} color={c.background} /> :

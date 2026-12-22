@@ -1,8 +1,10 @@
+import { usePageLayout } from '@/theme/usePageLayout';
+import { vietnamDateKey } from '@/features/bookings/time';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ActivityIndicator, Icon, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Icon, Text, useTheme, type MD3Theme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useSession } from '@/features/auth/SessionProvider';
@@ -13,17 +15,17 @@ import type { OwnerScheduleSlot } from '../types';
 const WEEKDAY_LABELS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
 function buildNextSevenDays(): { iso: string; weekday: string; day: string }[] {
-  const today = new Date();
+  const today = new Date(vietnamDateKey(new Date()));
   return Array.from({ length: 7 }, (_, offset) => {
     const d = new Date(today);
-    d.setDate(today.getDate() + offset);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
+    d.setUTCDate(today.getUTCDate() + offset);
+    const yyyy = d.getUTCFullYear();
+    const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(d.getUTCDate()).padStart(2, '0');
     return {
       iso: `${yyyy}-${mm}-${dd}`,
-      weekday: WEEKDAY_LABELS[d.getDay()],
-      day: String(d.getDate()),
+      weekday: WEEKDAY_LABELS[d.getUTCDay()],
+      day: String(d.getUTCDate()),
     };
   });
 }
@@ -40,6 +42,9 @@ function formatK(vndStr: string): string {
 export function OwnerVenueScheduleScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { compact, effectiveContentWidth, height } = usePageLayout();
+  const c = theme.colors;
+  const styles = makeStyles(c);
   const insets = useSafeAreaInsets();
   const { session } = useSession();
   const { venues, loadingVenues, venuesError, reloadVenues, selectedVenueId, setSelectedVenueId, getVenueSchedule } = useOwner();
@@ -104,7 +109,7 @@ export function OwnerVenueScheduleScreen() {
           accessibilityRole="button"
           accessibilityLabel="Quay lại"
         >
-          <Icon source="arrow-left" size={20} color="#111827" />
+          <Icon source="arrow-left" size={20} color={c.onSurface} />
         </Pressable>
 
         <Pressable
@@ -117,7 +122,7 @@ export function OwnerVenueScheduleScreen() {
             <Text style={styles.venueTitle} numberOfLines={1}>
               {currentVenue?.name ?? 'Cơ sở của tôi'}
             </Text>
-            <Icon source="chevron-down" size={18} color="#111827" />
+            <Icon source="chevron-down" size={18} color={c.onSurface} />
           </View>
           <Text style={styles.venueSubtitle} numberOfLines={1}>
             {currentVenue
@@ -201,22 +206,22 @@ export function OwnerVenueScheduleScreen() {
 
         <View style={styles.legendRow}>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#E5E7EB' }]} />
+            <View style={[styles.legendDot, { backgroundColor: c.outlineVariant }]} />
             <Text style={styles.legendText}>Còn trống</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#176B50' }]} />
+            <View style={[styles.legendDot, { backgroundColor: c.primary }]} />
             <Text style={styles.legendText}>Đã đặt</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#111827' }]} />
+            <View style={[styles.legendDot, { backgroundColor: c.onSurface }]} />
             <Text style={styles.legendText}>Đang chọn</Text>
           </View>
         </View>
 
         {loading && !schedule ? (
           <View style={styles.loadingWrap}>
-            <ActivityIndicator color="#176B50" />
+            <ActivityIndicator color={c.primary} />
           </View>
         ) : (
           <View style={styles.slotGrid}>
@@ -226,13 +231,15 @@ export function OwnerVenueScheduleScreen() {
               return (
                 <Pressable
                   key={slot.time}
+                  disabled={!isBooked || !slot.bookingId}
                   onPress={() => handleSlotPress(slot)}
                   style={[
                     styles.slotTile,
+                    { width: effectiveContentWidth < 200 ? '100%' : compact ? '47%' : '30.5%' },
                     isBooked && styles.slotTileBooked,
                     isSelected && styles.slotTileSelected,
                   ]}
-                  accessibilityRole="button"
+                  accessibilityRole={isBooked && slot.bookingId ? 'button' : 'text'}
                 >
                   <Text
                     style={[
@@ -270,7 +277,7 @@ export function OwnerVenueScheduleScreen() {
           accessibilityRole="button"
         >
           <Text style={styles.addCourtBtnText}>Thêm sân mới</Text>
-          <Icon source="plus" size={18} color="#FFFFFF" />
+          <Icon source="plus" size={18} color={c.onPrimary} />
         </Pressable>
       </View>
 
@@ -282,24 +289,26 @@ export function OwnerVenueScheduleScreen() {
       >
         <Pressable style={styles.modalBackdrop} onPress={() => setSwitcherOpen(false)}>
           <Pressable style={[styles.switcherCard, { marginTop: Math.max(insets.top, 24) + 56 }]}>
-            {venues.map((venue) => {
-              const active = venue.id === activeVenueId;
-              return (
-                <Pressable
-                  key={venue.id}
-                  onPress={() => handleSelectVenue(venue.id)}
-                  style={[styles.switcherRow, active && styles.switcherRowActive]}
-                >
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={styles.switcherVenueName}>{venue.name}</Text>
-                    <Text style={styles.switcherVenueSub}>
-                      {venue.courtCount} sân · {venue.district}
-                    </Text>
-                  </View>
-                  {active ? <Icon source="check" size={18} color="#176B50" /> : null}
-                </Pressable>
-              );
-            })}
+            <ScrollView style={{ maxHeight: Math.max(100, height - 200) }}>
+              {venues.map((venue) => {
+                const active = venue.id === activeVenueId;
+                return (
+                  <Pressable
+                    key={venue.id}
+                    onPress={() => handleSelectVenue(venue.id)}
+                    style={[styles.switcherRow, active && styles.switcherRowActive]}
+                  >
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={styles.switcherVenueName}>{venue.name}</Text>
+                      <Text style={styles.switcherVenueSub}>
+                        {venue.courtCount} sân · {venue.district}
+                      </Text>
+                    </View>
+                    {active ? <Icon source="check" size={18} color={c.primary} /> : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
             <View style={styles.switcherDivider} />
             <Pressable
               onPress={() => {
@@ -309,7 +318,7 @@ export function OwnerVenueScheduleScreen() {
               style={styles.switcherAddRow}
               accessibilityRole="button"
             >
-              <Icon source="plus" size={18} color="#176B50" />
+              <Icon source="plus" size={18} color={c.primary} />
               <Text style={styles.switcherAddText}>Đăng ký thêm cơ sở</Text>
             </Pressable>
           </Pressable>
@@ -319,7 +328,7 @@ export function OwnerVenueScheduleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: MD3Theme['colors']) => StyleSheet.create({
   root: { flex: 1 },
   header: {
     flexDirection: 'row',
@@ -332,53 +341,53 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: c.surfaceVariant,
     alignItems: 'center',
     justifyContent: 'center',
   },
   venueTrigger: { flex: 1 },
   venueTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  venueTitle: { fontSize: 17, fontWeight: '700', color: '#111827' },
-  venueSubtitle: { fontSize: 12, color: '#6B7280', marginTop: 1 },
+  venueTitle: { fontSize: 17, fontWeight: '700', color: c.onSurface },
+  venueSubtitle: { fontSize: 12, color: c.onSurfaceVariant, marginTop: 1 },
   content: { paddingHorizontal: 20, paddingBottom: 24, gap: 14 },
   dateStrip: { gap: 8, paddingVertical: 2 },
   datePill: {
     width: 48,
     paddingVertical: 10,
     borderRadius: 14,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: c.surfaceVariant,
     alignItems: 'center',
     gap: 2,
   },
-  datePillActive: { backgroundColor: '#111827' },
-  dateWeekday: { fontSize: 11, fontWeight: '500', color: '#6B7280' },
-  dateDay: { fontSize: 15, fontWeight: '700', color: '#111827' },
-  dateTextActive: { color: '#FFFFFF' },
+  datePillActive: { backgroundColor: c.onSurface },
+  dateWeekday: { fontSize: 11, fontWeight: '500', color: c.onSurfaceVariant },
+  dateDay: { fontSize: 15, fontWeight: '700', color: c.onSurface },
+  dateTextActive: { color: c.surface },
   kpiCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F3F4F6',
+    backgroundColor: c.surfaceVariant,
     borderRadius: 16,
     paddingVertical: 14,
   },
   kpiCol: { flex: 1, alignItems: 'center', gap: 2 },
-  kpiDivider: { width: 1, height: 28, backgroundColor: '#E5E7EB' },
-  kpiValue: { fontSize: 18, fontWeight: '700', color: '#111827' },
-  kpiLabel: { fontSize: 11, color: '#6B7280' },
+  kpiDivider: { width: 1, height: 28, backgroundColor: c.outlineVariant },
+  kpiValue: { fontSize: 18, fontWeight: '700', color: c.onSurface },
+  kpiLabel: { fontSize: 11, color: c.onSurfaceVariant },
   courtTabs: { gap: 8 },
   courtTab: {
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: c.surfaceVariant,
   },
-  courtTabActive: { backgroundColor: '#176B50' },
-  courtTabText: { fontSize: 13, fontWeight: '600', color: '#4B5563' },
-  courtTabTextActive: { color: '#FFFFFF' },
-  legendRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  courtTabActive: { backgroundColor: c.primary },
+  courtTabText: { fontSize: 13, fontWeight: '600', color: c.onSurfaceVariant },
+  courtTabTextActive: { color: c.onPrimary },
+  legendRow: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', gap: 16 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
-  legendText: { fontSize: 12, color: '#6B7280' },
+  legendText: { fontSize: 12, color: c.onSurfaceVariant },
   loadingWrap: { paddingVertical: 40, alignItems: 'center' },
   slotGrid: {
     flexDirection: 'row',
@@ -386,44 +395,43 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   slotTile: {
-    width: '31%',
     borderRadius: 14,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: c.surfaceVariant,
     paddingVertical: 14,
     paddingHorizontal: 8,
     alignItems: 'center',
     gap: 3,
   },
-  slotTileBooked: { backgroundColor: '#176B50' },
-  slotTileSelected: { backgroundColor: '#111827' },
-  slotTime: { fontSize: 14, fontWeight: '700', color: '#111827' },
-  slotTimeLight: { color: '#FFFFFF' },
-  slotMeta: { fontSize: 11, color: '#6B7280', fontWeight: '500' },
-  slotMetaLight: { color: '#D1FAE5' },
+  slotTileBooked: { backgroundColor: c.primary },
+  slotTileSelected: { backgroundColor: c.onSurface },
+  slotTime: { fontSize: 14, fontWeight: '700', color: c.onSurface },
+  slotTimeLight: { color: c.onPrimary },
+  slotMeta: { fontSize: 11, color: c.onSurfaceVariant, fontWeight: '500' },
+  slotMetaLight: { color: c.onPrimary },
   footer: {
     borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
+    borderTopColor: c.surfaceVariant,
     paddingHorizontal: 20,
     paddingTop: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.surface,
   },
   addCourtBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#176B50',
+    backgroundColor: c.primary,
     borderRadius: 14,
     paddingVertical: 15,
   },
-  addCourtBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
+  addCourtBtnText: { color: c.onPrimary, fontWeight: '700', fontSize: 15 },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(17, 24, 39, 0.25)',
     paddingHorizontal: 20,
   },
   switcherCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.surface,
     borderRadius: 18,
     padding: 8,
     shadowColor: '#000',
@@ -438,10 +446,10 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 12,
   },
-  switcherRowActive: { backgroundColor: '#F3F4F6' },
-  switcherVenueName: { fontSize: 15, fontWeight: '700', color: '#111827' },
-  switcherVenueSub: { fontSize: 12, color: '#6B7280' },
-  switcherDivider: { height: 1, backgroundColor: '#F3F4F6', marginVertical: 4 },
+  switcherRowActive: { backgroundColor: c.surfaceVariant },
+  switcherVenueName: { fontSize: 15, fontWeight: '700', color: c.onSurface },
+  switcherVenueSub: { fontSize: 12, color: c.onSurfaceVariant },
+  switcherDivider: { height: 1, backgroundColor: c.surfaceVariant, marginVertical: 4 },
   switcherAddRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -449,5 +457,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 12,
   },
-  switcherAddText: { fontSize: 14, fontWeight: '600', color: '#176B50' },
+  switcherAddText: { fontSize: 14, fontWeight: '600', color: c.primary },
 });

@@ -10,7 +10,6 @@ import {
   Divider,
   Icon,
   Portal,
-  Snackbar,
   Text,
   useTheme,
 } from 'react-native-paper';
@@ -69,7 +68,6 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
   const statDivider = { borderEndWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.outlineVariant };
   const ownerCtx = useOptionalOwner();
   const [logoutOpen, setLogoutOpen] = useState(false);
-  const [notice, setNotice] = useState('');
 
   const activeRole: AccountRoleView = forcedRole ?? roleView;
   const isOwnerView = profile.isOwner && activeRole === 'OWNER';
@@ -98,7 +96,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
   }
 
   return (
-    <Screen safeTop={!forcedRole} footer={!forcedRole ? <BottomNav isGuest={!session} /> : undefined}>
+    <Screen safeTop={!forcedRole} footer={!forcedRole ? <BottomNav owner={isOwnerView} isGuest={!session} /> : undefined}>
       <View style={styles.topHeader}>
         <Text variant="headlineSmall" style={[styles.heading, { color: theme.colors.onBackground }]}>
           {t('account.title')}
@@ -113,13 +111,6 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
               {isOwnerView ? t('account.switchToCustomer') : t('account.switchToOwner')}
             </Chip>
           ) : null}
-          <Pressable
-            onPress={() => router.push('/account/settings')}
-            accessibilityLabel={t('account.appSettings')}
-            style={styles.iconButton}
-          >
-            <Icon source="cog-outline" size={24} color={theme.colors.onBackground} />
-          </Pressable>
         </View>
       </View>
 
@@ -171,7 +162,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
         </View>
       ) : null}
 
-      <Card
+      {(!profile.isOwner || isOwnerView) && <Card
         mode="contained"
         style={[styles.highlightCard, { backgroundColor: theme.colors.primaryContainer }]}
         onPress={() => {
@@ -210,26 +201,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
           </View>
           <Icon source="chevron-right" size={20} color={theme.colors.onPrimaryContainer} />
         </Card.Content>
-      </Card>
-
-      <Card
-        mode="outlined"
-        style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
-      >
-        {isOwnerView ? (
-          <MenuRow
-            icon="tag-outline"
-            title={t('account.ownerPromotions')}
-            onPress={() => router.push('/account/owner-promotions')}
-          />
-        ) : (
-          <MenuRow
-            icon="ticket-percent-outline"
-            title={t('account.myPromotions')}
-            onPress={() => router.push('/account/my-promotions')}
-          />
-        )}
-      </Card>
+      </Card>}
 
       <Card
         mode="outlined"
@@ -256,16 +228,6 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
           title={t('account.helpSupport')}
           onPress={() => router.push('/account/help')}
         />
-        {!isOwnerView ? (
-          <>
-            <Divider />
-            <MenuRow
-              icon="file-document-outline"
-              title={t('account.termsPolicy')}
-              onPress={() => setNotice(t('account.termsPolicy'))}
-            />
-          </>
-        ) : null}
       </Card>
 
       <Button
@@ -292,9 +254,6 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
         </Dialog>
       </Portal>
 
-      <Snackbar visible={Boolean(notice)} onDismiss={() => setNotice('')} duration={2200}>
-        {notice}
-      </Snackbar>
     </Screen>
   );
 }
@@ -302,7 +261,6 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
 const styles = StyleSheet.create({
   topHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   topActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  iconButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   heading: { fontFamily: fontFamily.semibold, fontSize: 24, flexShrink: 1 },
   bold: { fontFamily: fontFamily.semibold },
   card: { borderRadius: 18, overflow: 'hidden' },

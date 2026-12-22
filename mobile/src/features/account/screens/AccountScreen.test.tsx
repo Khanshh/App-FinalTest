@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { PaperProvider } from 'react-native-paper';
 
 import { lightTheme } from '@/theme/theme';
@@ -38,12 +38,6 @@ jest.mock('../api', () => ({
     roles: ['CUSTOMER', 'OWNER'],
     isOwner: true,
   }),
-  fetchOwnerPromotions: jest.fn().mockResolvedValue({
-    items: [],
-    totalUsed: 0,
-    activeCount: 0,
-    totalDiscountVnd: '0',
-  }),
 }));
 
 jest.mock('@/features/auth/SessionProvider', () => ({
@@ -72,8 +66,7 @@ describe('AccountScreen', () => {
     expect(screen.getByText('Trợ giúp & hỗ trợ')).toBeTruthy();
     expect(await screen.findByText('17')).toBeTruthy();
     expect(screen.getByText('Đăng xuất')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Ưu đãi của tôi'));
-    expect(mockPush).toHaveBeenCalledWith('/account/my-promotions');
+    expect(screen.queryByText('Ưu đãi của tôi')).toBeNull();
   });
 
   it('renders owner overview when forcedRole is OWNER', async () => {
@@ -89,6 +82,6 @@ describe('AccountScreen', () => {
 
     expect(await screen.findByText('Chủ sân đã duyệt')).toBeTruthy();
     expect(screen.queryByText('Mã QR nhận tiền')).toBeNull();
-    expect(screen.getByText('Ưu đãi của sân')).toBeTruthy();
+    expect(screen.queryByText('Ưu đãi của sân')).toBeNull();
   });
 });

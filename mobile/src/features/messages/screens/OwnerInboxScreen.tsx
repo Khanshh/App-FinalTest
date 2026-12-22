@@ -91,10 +91,6 @@ export function OwnerInboxScreen() {
     if (inbox.hasNextPage && !inbox.isFetchingNextPage) void inbox.fetchNextPage();
   }
 
-  function openCustomerInbox() {
-    router.push('/messages');
-  }
-
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
       <FlatList
@@ -106,7 +102,11 @@ export function OwnerInboxScreen() {
         ListHeaderComponent={(
           <>
             <View style={styles.header}>
-              <Text accessibilityRole="header" style={styles.title}>Tin nhắn</Text>
+              <Text accessibilityRole="header" style={styles.title}>Tin nhắn chủ sân</Text>
+              <Pressable accessibilityRole="button" style={{ paddingVertical: 12 }}
+                onPress={() => router.replace('/messages')}>
+                <Text style={{ color: colors.accent }}>Hộp thư cá nhân</Text>
+              </Pressable>
             </View>
 
             <View style={styles.replyNotice}>
@@ -161,7 +161,7 @@ export function OwnerInboxScreen() {
         refreshing={inbox.isRefetching && !inbox.isFetchingNextPage}
         onRefresh={session ? () => void inbox.refetch() : undefined}
       />
-      <BottomNav outline isGuest={!session} onActivePress={() => void openCustomerInbox()} />
+      <BottomNav outline isGuest={!session} />
     </SafeAreaView>
   );
 }
@@ -203,7 +203,7 @@ function OwnerConversationRow({ item, onPress, styles }: {
 
 const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  header: { marginTop: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  header: { flexWrap: 'wrap', marginTop: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { color: colors.ink, letterSpacing: -0.6, fontSize: 24, fontWeight: '600' },
   replyNotice: { marginTop: 14, paddingHorizontal: 12, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.accentSoft, borderRadius: 14 },
   noticeTitle: { flex: 1, color: colors.accent, fontSize: 12, fontWeight: '600' },

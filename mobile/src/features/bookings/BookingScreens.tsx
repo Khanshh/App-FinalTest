@@ -49,8 +49,8 @@ function ConfirmBookingContent({ params }: { params: BookingConfirmParams }) {
   const { session, signOut } = useSession();
   const client = useQueryClient();
   const profile = useQuery({
-    queryKey: ['booking-profile', session?.userId],
-    queryFn: () => fetchAccountProfile(session!.accessToken),
+    queryKey: ['account-profile', session?.userId],
+    queryFn: ({ signal }) => fetchAccountProfile(session!.accessToken, signal),
     enabled: Boolean(session),
   });
   const queryKey = ['booking-quote', request.courtId, request.startsAt, request.endsAt];
@@ -157,7 +157,8 @@ function ConfirmBookingContent({ params }: { params: BookingConfirmParams }) {
       {quote && <>
         <BookingSummary quote={quote} players={pending ? String(pending.people) : playerCount} onPlayersChange={setPlayerCount}
           busy={create.isPending || Boolean(pending)} />
-        <Booker name={profile.data?.fullName || session?.email || 'Khách'} phone={profile.data?.phone} />
+        <Booker name={profile.data?.fullName || session?.email || 'Khách'} phone={profile.data?.phone}
+          avatarUrl={profile.data?.avatarUrl} token={session?.accessToken} />
         <CheckoutDetails onQr={() => { if (!disabled) void viewQr(); }} />
       </>}
     </BookingFrame>

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { router, useNavigation } from 'expo-router';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { IconButton } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FeedbackState } from '@/components/FeedbackState';
@@ -57,7 +56,7 @@ function errorText(error: Error) {
   return error.message;
 }
 
-export function CustomerInboxScreen() {
+export function CustomerInboxScreen({ isOwner = false }: { isOwner?: boolean }) {
   const { horizontalInset: gutter } = usePageLayout({ spacing: 14 });
   const colors = useDesignColors();
   const styles = makeStyles(colors);
@@ -135,10 +134,6 @@ export function CustomerInboxScreen() {
     });
   }
 
-  function openOwnerInbox() {
-    router.push('/messages/owner');
-  }
-
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
       <FlatList
@@ -151,16 +146,10 @@ export function CustomerInboxScreen() {
           <>
             <View style={styles.header}>
               <Text accessibilityRole="header" style={styles.title}>{t('messages.title')}</Text>
-              <IconButton
-                icon={({ size, color }) => <Icon source="square-pen" size={size} color={color} />}
-                size={17}
-                style={styles.composeButton}
-                containerColor={colors.surface}
-                iconColor={colors.ink}
-                accessibilityLabel={t('messages.supportTitle')}
-                disabled={support.isPending}
-                onPress={createSupport}
-              />
+              {isOwner && <Pressable accessibilityRole="button" style={styles.filterChip}
+                onPress={() => router.replace('/messages/owner')}>
+                <Text style={styles.filterText}>{t('account.switchToOwner')}</Text>
+              </Pressable>}
             </View>
 
             <View style={styles.search}>
@@ -233,7 +222,7 @@ export function CustomerInboxScreen() {
         onRefresh={session ? () => void inbox.refetch() : undefined}
       />
 
-      <BottomNav outline isGuest={!session} onActivePress={() => void openOwnerInbox()} />
+      <BottomNav outline isGuest={!session} />
     </SafeAreaView>
   );
 }
@@ -273,9 +262,8 @@ function ConversationRow({ item, onPress, tinted, styles }: {
 
 const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  header: { marginTop: 2, marginBottom: 14, minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  header: { flexWrap: 'wrap', marginTop: 2, marginBottom: 14, minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { flex: 1, letterSpacing: -0.6, color: colors.ink, fontSize: 24, fontWeight: '600' },
-  composeButton: { margin: 0, width: 38, height: 38 },
   search: {
     minHeight: 42, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center',
     gap: 9, backgroundColor: colors.surface, borderRadius: 12,

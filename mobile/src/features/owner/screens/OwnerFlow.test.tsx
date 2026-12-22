@@ -4,7 +4,8 @@ import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PreferencesProvider } from '@/features/account/PreferencesProvider';
-import { lightTheme } from '@/theme/theme';
+import { messagesApi } from '@/features/messages/api';
+import { darkTheme, lightTheme } from '@/theme/theme';
 import { fetchOwnerBookingDetail, submitOwnerApplication } from '../api';
 import { OwnerProvider } from '../OwnerProvider';
 import { AddCourtScreen } from './AddCourtScreen';
@@ -69,7 +70,7 @@ jest.mock('../api', () => {
   };
 });
 
-async function renderWithProviders(ui: React.ReactElement) {
+async function renderWithProviders(ui: React.ReactElement, theme = lightTheme) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } } });
   return render(
     <SafeAreaProvider
@@ -78,7 +79,7 @@ async function renderWithProviders(ui: React.ReactElement) {
         insets: { top: 20, left: 0, right: 0, bottom: 16 },
       }}
     >
-      <PaperProvider theme={lightTheme} settings={{ icon: () => null }}>
+      <PaperProvider theme={theme} settings={{ icon: () => null }}>
         <QueryClientProvider client={client}>
           <PreferencesProvider>
               <OwnerProvider>{ui}</OwnerProvider>
@@ -161,4 +162,16 @@ it('shows a paid booking without a manual receipt action', async () => {
   expect(await screen.findByText('Đã xác nhận')).toBeTruthy();
   expect(screen.getByText(/Đã thanh toán đủ/)).toBeTruthy();
   expect(screen.queryByText('Xác nhận đã nhận tiền')).toBeNull();
+  expect(screen.queryByLabelText('Gọi điện cho khách')).toBeNull();
+  const chat = jest.spyOn(messagesApi, 'openVenue').mockResolvedValue({ id: 'chat', kind: 'VENUE' });
+  await fireEvent.press(screen.getByLabelText('Nhắn tin cho khách'));
+  await waitFor(() => expect(chat).toHaveBeenCalledWith('test-token', 'v', 'booking-1'));
+  expect(mockPush).toHaveBeenCalledWith({ pathname: '/messages/[conversationId]', params: { conversationId: 'chat' } });
+  chat.mockRestore();
+});
+
+it('uses dark theme foreground and background colors in the owner schedule', async () => {
+  await renderWithProviders(<OwnerVenueScheduleScreen />, darkTheme);
+  expect(await screen.findByText('Tân Bình Arena')).toHaveStyle({ color: darkTheme.colors.onSurface });
+  expect(screen.getByText('Thêm sân mới')).toHaveStyle({ color: darkTheme.colors.onPrimary });
 });

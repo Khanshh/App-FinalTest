@@ -28,11 +28,11 @@ export function mainTabForPath(pathname: string): MainTab | undefined {
   return TABS.find(tab => tab.key === section)?.key;
 }
 
-export function BottomNav({ isGuest = false, compact = false, outline = false, onActivePress }: {
+export function BottomNav({ owner = false, isGuest = false, compact = false, outline = false }: {
+  owner?: boolean;
   isGuest?: boolean;
   compact?: boolean;
   outline?: boolean;
-  onActivePress?: () => void;
 }) {
   const active = mainTabForPath(usePathname());
   const theme = useTheme();
@@ -41,7 +41,6 @@ export function BottomNav({ isGuest = false, compact = false, outline = false, o
 
   function handlePress(tab: (typeof TABS)[number]) {
     if (tab.key === active) {
-      onActivePress?.();
       return;
     }
     if (tab.key === 'home' && isGuest) {
@@ -52,7 +51,7 @@ export function BottomNav({ isGuest = false, compact = false, outline = false, o
       router.replace({ pathname: '/', params: { screen: 'login' } });
       return;
     }
-    router.replace(tab.route);
+    router.replace(owner && tab.key === 'messages' ? '/messages/owner' : tab.route);
   }
 
   return (
@@ -75,7 +74,6 @@ export function BottomNav({ isGuest = false, compact = false, outline = false, o
               style={[styles.item, compact && { minHeight: 39 }]}
               accessibilityRole="button"
               accessibilityLabel={label}
-              accessibilityHint={isActive && onActivePress ? 'Chuyển hộp thư khách hàng hoặc chủ sân' : undefined}
               accessibilityState={{ selected: isActive }}
               onPress={() => handlePress(tab)}
             >

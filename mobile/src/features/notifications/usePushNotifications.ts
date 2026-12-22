@@ -47,7 +47,7 @@ export function usePushNotifications(session: LoginSession | null, enabled: bool
       async function open(response: NotificationResponse) {
         const { recipientId, notificationId } = response.notification.request.content.data ?? {};
         notifications.clearLastNotificationResponse();
-        if (!active || recipientId !== userId || typeof notificationId !== 'string'
+        if (!active || !enabled || recipientId !== userId || typeof notificationId !== 'string'
           || !uuid.test(notificationId) || notificationId === handled) return;
         handled = notificationId;
         // Resolve the target from the signed-in user's inbox. Never navigate to a URL from FCM.

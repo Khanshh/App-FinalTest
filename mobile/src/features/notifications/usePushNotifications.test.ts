@@ -111,3 +111,21 @@ test('a cold-start tap resolves the booking once and ignores a different account
     pathname: '/booking/[bookingId]', params: { bookingId: 'booking' },
   });
 });
+
+test('a stale Android tap after opt-out does not navigate or mark notifications read', async () => {
+  jest.mocked(Notifications.getLastNotificationResponse).mockReturnValue(response('alice'));
+  const view = await renderHook(() => usePushNotifications(session, false));
+  await waitFor(() => expect(view.result.current).toBe('off'));
+  expect(notificationsApi.read).not.toHaveBeenCalled();
+  expect(router.push).not.toHaveBeenCalled();
+});
+
+test('a disabled Android notification channel unregisters the device', async () => {
+  jest.mocked(Notifications.setNotificationChannelAsync).mockResolvedValueOnce({
+    importance: 0, // Android IMPORTANCE_NONE
+  } as Notifications.NotificationChannel);
+  const view = await renderHook(() => usePushNotifications(session, true));
+  await waitFor(() => expect(view.result.current).toBe('blocked'));
+  expect(notificationsApi.unregister).toHaveBeenCalledWith('access');
+  expect(notificationsApi.register).not.toHaveBeenCalled();
+});

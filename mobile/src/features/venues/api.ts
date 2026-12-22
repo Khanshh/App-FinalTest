@@ -5,7 +5,6 @@ import type { VenueDetail, VenueSearchFilters, VenueSummary } from './types';
 
 export const venueDetailKey = (venueId: string) => ['venue-detail', venueId];
 
-
 export async function searchVenues(
   filters: VenueSearchFilters,
   size?: number,
@@ -13,7 +12,6 @@ export async function searchVenues(
 ): Promise<VenueSummary[]> {
   const { min, max } = priceRangeToBounds(filters.priceRange);
   const { data } = await http.get<Page<VenueSummary>>('/venues', {
-    timeout: 2500,
     signal,
     params: {
       q: filters.query.trim() || undefined,
@@ -34,8 +32,24 @@ export async function searchVenues(
 
 export async function fetchVenueDetail(venueId: string, signal?: AbortSignal): Promise<VenueDetail> {
   const { data } = await http.get<VenueDetail>(`/venues/${encodeURIComponent(venueId)}`, {
-    timeout: 2500,
     signal,
+  });
+  return data;
+}
+
+export type VenueReview = {
+  id: string;
+  courtName: string;
+  authorName: string | null;
+  rating: number;
+  createdAt: string;
+  comment: string | null;
+  tags: { id: string; label: string }[];
+};
+
+export async function fetchVenueReviews(venueId: string, page: number, signal: AbortSignal) {
+  const { data } = await http.get<Page<VenueReview>>('/venues/' + encodeURIComponent(venueId) + '/reviews', {
+    params: { page, size: 5 }, signal,
   });
   return data;
 }

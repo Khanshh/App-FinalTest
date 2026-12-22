@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Button, Dialog, Icon, Portal, Snackbar, Switch, Text, useTheme } from 'react-native-paper';
+import { Button, Dialog, Icon, Portal, Snackbar, Switch, Text, useTheme, type MD3Theme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { pickImagesFromLibrary, takePhotoWithCamera } from '../mediaPicker';
@@ -37,6 +37,8 @@ export function AddCourtScreen() {
   const router = useRouter();
   const { session } = useSession();
   const theme = useTheme();
+  const c = theme.colors;
+  const styles = makeStyles(c);
   const insets = useSafeAreaInsets();
   const { venueId } = useLocalSearchParams<{ venueId?: string }>();
   const { venues, selectedVenueId, addCourt } = useOwner();
@@ -139,7 +141,7 @@ export function AddCourtScreen() {
           accessibilityRole="button"
           accessibilityLabel="Quay lại"
         >
-          <Icon source="arrow-left" size={20} color="#111827" />
+          <Icon source="arrow-left" size={20} color={c.onSurface} />
         </Pressable>
         <Text variant="titleMedium" style={styles.headerTitle}>
           Thêm sân mới
@@ -163,7 +165,7 @@ export function AddCourtScreen() {
               value={courtName}
               onChangeText={setCourtName}
               placeholder="Nhập tên sân"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={c.onSurfaceVariant}
               style={styles.textInput}
             />
           </View>
@@ -198,7 +200,7 @@ export function AddCourtScreen() {
               onChangeText={(text) => setHourlyPrice(formatVndInput(text))}
               keyboardType="numeric"
               placeholder="120.000"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={c.onSurfaceVariant}
               style={[styles.textInput, { flex: 1 }]}
             />
             <Text style={styles.unitSuffix}>đ / giờ</Text>
@@ -212,7 +214,7 @@ export function AddCourtScreen() {
               value={operatingHours}
               onChangeText={setOperatingHours}
               placeholder="06:00 - 22:00"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={c.onSurfaceVariant}
               style={styles.textInput}
             />
           </View>
@@ -223,7 +225,7 @@ export function AddCourtScreen() {
             <Text style={styles.toggleTitle}>Đang hoạt động</Text>
             <Text style={styles.toggleSubtitle}>Cho phép khách đặt sân này ngay</Text>
           </View>
-          <Switch value={isActive} onValueChange={setIsActive} color="#176B50" />
+          <Switch value={isActive} onValueChange={setIsActive} color={c.primary} />
         </View>
 
         <View style={styles.fieldGroup}>
@@ -241,7 +243,7 @@ export function AddCourtScreen() {
                   onPress={() => setImageUrls((prev) => prev.filter((_, i) => i !== idx))}
                   style={styles.removeImageBtn}
                 >
-                  <Icon source="close" size={12} color="#FFFFFF" />
+                  <Icon source="close" size={12} color={c.onPrimary} />
                 </Pressable>
               </View>
             ))}
@@ -251,7 +253,7 @@ export function AddCourtScreen() {
                 style={styles.addImageTile}
                 accessibilityRole="button"
               >
-                <Icon source="image-plus-outline" size={22} color="#6B7280" />
+                <Icon source="image-plus-outline" size={22} color={c.onSurfaceVariant} />
                 <Text style={styles.addImageText}>Thêm</Text>
               </Pressable>
             ) : null}
@@ -259,7 +261,7 @@ export function AddCourtScreen() {
         </View>
 
         <View style={styles.infoBanner}>
-          <Icon source="information-outline" size={18} color="#176B50" />
+          <Icon source="information-outline" size={18} color={c.primary} />
           <Text style={styles.infoBannerText}>
             Sân mới sẽ áp dụng ngay sau khi lưu và hiển thị công khai theo khung giờ.
           </Text>
@@ -278,7 +280,7 @@ export function AddCourtScreen() {
           accessibilityRole="button"
         >
           <Text style={styles.saveBtnText}>Lưu sân</Text>
-          <Icon source="check" size={18} color="#FFFFFF" />
+          <Icon source="check" size={18} color={c.onPrimary} />
         </Pressable>
       </View>
 
@@ -295,8 +297,8 @@ export function AddCourtScreen() {
               style={styles.pickerRow}
               accessibilityRole="button"
             >
-              <View style={[styles.pickerIconBox, { backgroundColor: '#E9F5EF' }]}>
-                <Icon source="image-multiple-outline" size={20} color="#176B50" />
+              <View style={[styles.pickerIconBox, { backgroundColor: c.primaryContainer }]}>
+                <Icon source="image-multiple-outline" size={20} color={c.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.pickerRowTitle}>Chọn ảnh từ thư viện</Text>
@@ -309,8 +311,8 @@ export function AddCourtScreen() {
               style={styles.pickerRow}
               accessibilityRole="button"
             >
-              <View style={[styles.pickerIconBox, { backgroundColor: '#EEF2FF' }]}>
-                <Icon source="camera-outline" size={20} color="#3730A3" />
+              <View style={[styles.pickerIconBox, { backgroundColor: c.primaryContainer }]}>
+                <Icon source="camera-outline" size={20} color={c.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.pickerRowTitle}>Chụp ảnh bằng camera</Text>
@@ -331,7 +333,7 @@ export function AddCourtScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: MD3Theme['colors']) => StyleSheet.create({
   root: { flex: 1 },
   header: {
     flexDirection: 'row',
@@ -344,24 +346,24 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: c.surfaceVariant,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { flex: 1, fontWeight: '700', color: '#111827', fontSize: 18 },
+  headerTitle: { flex: 1, fontWeight: '700', color: c.onSurface, fontSize: 18 },
   venueBadge: {
-    backgroundColor: '#F3F4F6',
+    backgroundColor: c.surfaceVariant,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 5,
     maxWidth: 130,
   },
-  venueBadgeText: { fontSize: 11, fontWeight: '600', color: '#4B5563' },
+  venueBadgeText: { fontSize: 11, fontWeight: '600', color: c.onSurfaceVariant },
   content: { paddingHorizontal: 20, paddingBottom: 24, gap: 16 },
   fieldGroup: { gap: 6 },
-  fieldLabel: { fontSize: 13, fontWeight: '600', color: '#4B5563' },
+  fieldLabel: { fontSize: 13, fontWeight: '600', color: c.onSurfaceVariant },
   inputBox: {
-    backgroundColor: '#F3F4F6',
+    backgroundColor: c.surfaceVariant,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -369,45 +371,45 @@ const styles = StyleSheet.create({
   inputBoxRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F3F4F6',
+    backgroundColor: c.surfaceVariant,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
     gap: 8,
   },
-  textInput: { fontSize: 15, fontWeight: '500', color: '#111827', padding: 0 },
-  unitSuffix: { fontSize: 13, color: '#6B7280', fontWeight: '500' },
+  textInput: { fontSize: 15, fontWeight: '500', color: c.onSurface, padding: 0 },
+  unitSuffix: { fontSize: 13, color: c.onSurfaceVariant, fontWeight: '500' },
   categoryRow: { flexDirection: 'row', gap: 8 },
   categoryChip: {
     flex: 1,
     paddingVertical: 10,
     borderRadius: 12,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: c.surfaceVariant,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  categoryChipActive: { backgroundColor: '#111827' },
-  categoryText: { fontSize: 12, fontWeight: '600', color: '#4B5563' },
-  categoryTextActive: { color: '#FFFFFF' },
+  categoryChipActive: { backgroundColor: c.onSurface },
+  categoryText: { fontSize: 12, fontWeight: '600', color: c.onSurfaceVariant },
+  categoryTextActive: { color: c.onPrimary },
   toggleCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: c.outlineVariant,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.surface,
   },
-  toggleTitle: { fontSize: 14, fontWeight: '700', color: '#111827' },
-  toggleSubtitle: { fontSize: 12, color: '#6B7280' },
+  toggleTitle: { fontSize: 14, fontWeight: '700', color: c.onSurface },
+  toggleSubtitle: { fontSize: 12, color: c.onSurfaceVariant },
   imageHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  imageLimitText: { fontSize: 11, color: '#9CA3AF' },
+  imageLimitText: { fontSize: 11, color: c.onSurfaceVariant },
   imageGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   addImageTile: {
     width: 72,
@@ -415,18 +417,18 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: '#D1D5DB',
+    borderColor: c.outlineVariant,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: c.surfaceVariant,
   },
-  addImageText: { fontSize: 11, color: '#6B7280', fontWeight: '500' },
+  addImageText: { fontSize: 11, color: c.onSurfaceVariant, fontWeight: '500' },
   imageThumb: {
     width: 72,
     height: 72,
     borderRadius: 14,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: c.surfaceVariant,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -446,39 +448,39 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
-    backgroundColor: '#E9F5EF',
+    backgroundColor: c.primaryContainer,
     borderRadius: 14,
     padding: 12,
   },
-  infoBannerText: { flex: 1, fontSize: 12, lineHeight: 17, color: '#176B50' },
+  infoBannerText: { flex: 1, fontSize: 12, lineHeight: 17, color: c.primary },
   footer: {
     borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
+    borderTopColor: c.surfaceVariant,
     paddingHorizontal: 20,
     paddingTop: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.surface,
   },
   saveBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#176B50',
+    backgroundColor: c.primary,
     borderRadius: 14,
     paddingVertical: 15,
   },
-  saveBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
-  pickerDialog: { borderRadius: 20, backgroundColor: '#FFFFFF' },
-  pickerTitle: { fontSize: 18, fontWeight: '700', color: '#111827' },
+  saveBtnText: { color: c.onPrimary, fontWeight: '700', fontSize: 15 },
+  pickerDialog: { borderRadius: 20, backgroundColor: c.surface },
+  pickerTitle: { fontSize: 18, fontWeight: '700', color: c.onSurface },
   pickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     padding: 12,
     borderRadius: 14,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: c.surfaceVariant,
     borderWidth: 1,
-    borderColor: '#F3F4F6',
+    borderColor: c.surfaceVariant,
   },
   pickerIconBox: {
     width: 40,
@@ -487,6 +489,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pickerRowTitle: { fontSize: 14, fontWeight: '700', color: '#111827' },
-  pickerRowSub: { fontSize: 11, color: '#6B7280', marginTop: 1 },
+  pickerRowTitle: { fontSize: 14, fontWeight: '700', color: c.onSurface },
+  pickerRowSub: { fontSize: 11, color: c.onSurfaceVariant, marginTop: 1 },
 });

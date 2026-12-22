@@ -26,7 +26,7 @@ from app.booking.schemas import (
     OwnerVenueSummaryDto,
 )
 from app.booking.statistics import owner_totals
-from app.identity.models import User
+from app.identity.models import User, UserRole
 from app.identity.sessions import utc_now
 from app.media.images import image_id, require_images
 from app.venue.models import Court, Venue
@@ -375,4 +375,24 @@ def get_owner_booking_detail(db: Session, user: User, booking_id: UUID) -> Owner
         totalPriceVnd=str(booking.total_vnd) if booking.total_vnd is not None else None,
         customerNote=None,
         timeline=timeline,
+    )
+
+
+def owner_booking_customer(
+    db: Session, owner_id: UUID, booking_id: UUID, venue_id: UUID
+) -> UUID | None:
+    """Resolve a chat recipient only from a booking visible to this venue's owner."""
+    return db.scalar(
+        select(Booking.customer_id)
+        .join(Court, Court.id == Booking.court_id)
+        .join(Venue, Venue.id == Court.venue_id)
+        .join(UserRole, UserRole.user_id == Venue.owner_id)
+        .where(
+            Booking.id == booking_id,
+            Booking.status == "CONFIRMED",
+            Venue.id == venue_id,
+            Venue.owner_id == owner_id,
+            UserRole.role_code == "OWNER",
+        )
+        .with_for_update(read=True, of=[Booking, UserRole])
     )

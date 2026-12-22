@@ -5,7 +5,7 @@ import { Linking } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { fetchVenueDetail } from '../api';
+import { fetchVenueDetail, fetchVenueReviews } from '../api';
 import { DEMO_VENUES } from '../__fixtures__/venues';
 import { VenueDetailScreen } from './VenueDetailScreen';
 
@@ -14,7 +14,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'test-venue' }),
 }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: () => ({ session: null }) }));
-jest.mock('../api', () => ({ ...jest.requireActual('../api'), fetchVenueDetail: jest.fn() }));
+jest.mock('../api', () => ({ ...jest.requireActual('../api'), fetchVenueDetail: jest.fn(), fetchVenueReviews: jest.fn() }));
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -47,4 +47,20 @@ it('opens directions to the public address and lets guests choose a court time',
     pathname: '/venues/[id]/availability',
     params: { id: venue.id },
   });
+});
+
+it('loads venue review details on demand and shows anonymous comments and tags', async () => {
+  jest.mocked(fetchVenueReviews).mockResolvedValue({
+    page: 0, size: 5, totalElements: 1,
+    items: [{ id: 'r', authorName: null, courtName: 'Sân 3', rating: 5, comment: 'Mặt sân sạch',
+      tags: [{ id: 't', label: 'Đèn sáng tốt' }], createdAt: '2026-12-21T20:00:00Z' }],
+  });
+  await renderDetail({ ...DEMO_VENUES[0], id: 'test-venue', reviewCount: 1 });
+  const expand = await screen.findByText('Xem chi tiết đánh giá');
+  expect(fetchVenueReviews).not.toHaveBeenCalled();
+  await fireEvent.press(expand);
+  expect(await screen.findByText('Người chơi ẩn danh')).toBeTruthy();
+  expect(screen.getByText('Mặt sân sạch')).toBeTruthy();
+  expect(screen.getByText('Đèn sáng tốt')).toBeTruthy();
+  expect(fetchVenueReviews).toHaveBeenCalledWith('test-venue', 0, expect.anything());
 });

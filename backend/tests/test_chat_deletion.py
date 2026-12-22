@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -5,11 +6,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from app.booking.models import Booking
 from app.core.database import get_db
 from app.identity.models import User, UserRole
 from app.identity.otp import hash_password
 from app.main import create_app
 from app.media.models import MediaAsset
+from app.venue.models import Court
 from app.venue.service import create_venue
 
 CONVERSATIONS = "/api/v1/conversations"
@@ -47,6 +50,23 @@ def test_chat_deletion_preserves_other_member_and_recalls_only_sender_message(
                 seed.flush()
                 seed.add(UserRole(user_id=customer, role_code="CUSTOMER"))
                 venue_id = create_venue(seed, owner_id=owner, name="Chat test venue").id
+                seed.add_all(UserRole(user_id=uid, role_code="OWNER") for uid in (owner, outsider))
+                court = Court(venue_id=venue_id, name="Chat court", hourly_price_vnd=100000)
+                seed.add(court)
+                seed.flush()
+                booking_id = uuid4()
+                now = datetime.now(UTC)
+                seed.add(
+                    Booking(
+                        id=booking_id,
+                        customer_id=customer,
+                        court_id=court.id,
+                        status="CONFIRMED",
+                        booking_code=booking_id.hex,
+                        start_at=now,
+                        end_at=now + timedelta(hours=1),
+                    )
+                )
                 seed.add(
                     MediaAsset(
                         id=asset_id,
@@ -75,6 +95,17 @@ def test_chat_deletion_preserves_other_member_and_recalls_only_sender_message(
             with TestClient(app) as client:
                 customer_headers = actor(customer)
                 owner_headers = actor(owner)
+                request = {"kind": "VENUE", "venueId": str(venue_id), "bookingId": str(booking_id)}
+                assert (
+                    client.post(CONVERSATIONS, headers=actor(outsider), json=request).status_code
+                    == 404
+                )
+                assert (
+                    client.post(CONVERSATIONS, headers=customer_headers, json=request).status_code
+                    == 404
+                )
+                owner_chat = client.post(CONVERSATIONS, headers=owner_headers, json=request)
+                assert owner_chat.status_code == 201
                 opened = client.post(
                     CONVERSATIONS,
                     headers=customer_headers,
@@ -83,7 +114,7 @@ def test_chat_deletion_preserves_other_member_and_recalls_only_sender_message(
                         "venueId": str(venue_id),
                     },
                 )
-                assert opened.status_code == 201
+                assert opened.status_code == 200 and opened.json() == owner_chat.json()
                 chat = f"{CONVERSATIONS}/{opened.json()['id']}"
                 history = f"{chat}/messages"
                 asset = f"/api/v1/media/{asset_id}"

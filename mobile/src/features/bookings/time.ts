@@ -8,16 +8,19 @@ const timeFormatter = new Intl.DateTimeFormat('vi-VN', {
 });
 
 export function dateLabel(value: string): string {
-  return dateFormatter.format(new Date(value));
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? dateFormatter.format(date) : '—';
 }
 
 export function timeLabel(value: string): string {
-  return timeFormatter.format(new Date(value));
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? timeFormatter.format(date) : '—';
 }
 
 export function vietnamDateKey(date: Date): string {
-  const parts = Object.fromEntries(dateFormatter.formatToParts(date).map(({ type, value }) => [type, value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
+  // Vietnam uses UTC+07 year-round. Keep API keys independent of device locale and calendar.
+  if (!Number.isFinite(date.getTime())) return '';
+  return new Date(date.getTime() + 7 * 3600000).toISOString().slice(0, 10);
 }
 
 function minutesFromTime(value: string): number {
@@ -36,7 +39,7 @@ export function bookingRangeInUtc(
   const endMinutes = minutesFromTime(end);
   const openingMinutes = minutesFromTime(opening);
   const closingMinutes = minutesFromTime(closing);
-  if (!Number.isFinite(midnight) || ![startMinutes, endMinutes].every(Number.isFinite)) {
+  if (vietnamDateKey(new Date(midnight)) !== date || !Number.isFinite(midnight) || ![startMinutes, endMinutes].every(Number.isFinite)) {
     throw new Error('Nhập giờ bắt đầu và kết thúc theo dạng HH:mm.');
   }
   if (endMinutes <= startMinutes) throw new Error('Giờ kết thúc phải sau giờ bắt đầu.');

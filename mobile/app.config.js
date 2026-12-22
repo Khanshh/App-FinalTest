@@ -11,7 +11,7 @@ const config = {
   scheme: 'sancau',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
-  platforms: ['android'],
+  platforms: ['android', 'ios'],
   extra: { androidPush: firebase },
   android: {
     ...(firebase ? { googleServicesFile: './google-services.json' } : {}),

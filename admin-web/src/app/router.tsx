@@ -14,6 +14,7 @@ import { OwnerDetailPage } from '../features/owners/OwnerDetailPage';
 import { OwnersPage } from '../features/owners/OwnersPage';
 import { UserDetailPage } from '../features/users/UserDetailPage';
 import { UsersPage } from '../features/users/UsersPage';
+import { SupportPage } from '../features/support/SupportPage';
 import { ProtectedRoute } from './ProtectedRoute';
 
 export function AppRouter() {
@@ -28,6 +29,7 @@ export function AppRouter() {
           <Route element={<AdminLayout />}>
             <Route index element={<DashboardPage />} />
             <Route path="revenue" element={<RevenuePage />} />
+            <Route path="support" element={<SupportPage />} />
             <Route path="applications" element={<ApplicationsPage />} />
             <Route path="applications/:id" element={<ApplicationDetailPage />} />
             <Route path="applications/:id/documents" element={<ApplicationDocumentsPage />} />

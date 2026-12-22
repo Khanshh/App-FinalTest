@@ -1,5 +1,5 @@
 import type { ImagePickerAsset } from 'expo-image-picker';
-import type { MediaUpload } from '@/features/messages/api';
+import { preparePhoto, uploadMedia, type MediaUpload } from '@/lib/media';
 import type { Page } from '@/lib/apiTypes';
 import { http } from '@/lib/http';
 
@@ -15,7 +15,7 @@ export type AvailabilitySlot = { startAt: string; endAt: string; available: bool
 type CourtAvailability = { courtId: string; date: string; slots: AvailabilitySlot[] };
 export type Review = { rating: number; comment: string | null; tags: Tag[]; media: MediaUpload[]; isAnonymous: boolean };
 type BookingDetail = Pick<Booking, 'venueName' | 'courtName' | 'startAt' | 'endAt' | 'status'> & {
-  bookingCode: string; address: string | null; contactPhone: string | null; canCancel?: boolean;
+  venueId?: string; bookingCode: string; address: string | null; contactPhone: string | null; canCancel?: boolean;
   totalVnd?: string | null; paymentStatus?: 'PENDING' | 'PAID' | 'EXPIRED' | null;
   canResumePayment?: boolean;
 };
@@ -52,10 +52,10 @@ export const bookingsApi = {
     return (await http.post<Review>(path(id), body, { headers: headers(token) })).data;
   },
   async upload(token: string, asset: ImagePickerAsset) {
-    const data = new FormData();
-    const type = asset.mimeType || (asset.type === 'video' ? 'video/mp4' : 'image/jpeg');
-    data.append('file', asset.file ?? { uri: asset.uri, name: asset.fileName || 'review.' + type.split('/')[1], type } as unknown as Blob);
-    return (await http.post<MediaUpload>('/media', data, { headers: headers(token), timeout: 120000 })).data;
+    if (asset.type !== 'video') return uploadMedia(token, await preparePhoto(asset));
+    return uploadMedia(token, asset.file ?? {
+      uri: asset.uri, name: asset.fileName || 'review.mp4', type: asset.mimeType || 'video/mp4',
+    });
   },
 };
 

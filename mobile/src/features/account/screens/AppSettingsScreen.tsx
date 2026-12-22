@@ -1,14 +1,11 @@
-import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import {
   Button,
   Card,
-  Dialog,
   Divider,
   Icon,
-  Portal,
   SegmentedButtons,
   Switch,
   Text,
@@ -24,7 +21,7 @@ import { LANGUAGE_OPTIONS } from '../i18n';
 export function AppSettingsScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const { signOut } = useSession();
+  const { session } = useSession();
   const {
     preferences,
     setThemeMode,
@@ -36,7 +33,6 @@ export function AppSettingsScreen() {
     t,
   } = useAccount();
 
-  const [logoutOpen, setLogoutOpen] = useState(false);
 
   const currentLangLabel =
     LANGUAGE_OPTIONS.find((item) => item.code === preferences.language)?.nativeName ?? 'Tiếng Việt';
@@ -59,7 +55,8 @@ export function AppSettingsScreen() {
         mode="outlined"
         style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
       >
-        <Pressable style={styles.row} onPress={() => router.push('/account/profile')}>
+        <Pressable style={styles.row} onPress={() => session ? router.push('/account/profile')
+          : router.push({ pathname: '/', params: { screen: 'login' } })}>
           <View style={styles.rowLeft}>
             <Icon source="account-outline" size={20} color={theme.colors.onSurfaceVariant} />
             <Text variant="bodyLarge">{t('profile.title')}</Text>
@@ -190,35 +187,6 @@ export function AppSettingsScreen() {
         </View>
       </Card>
 
-      <Button
-        mode="outlined"
-        textColor={theme.colors.error}
-        style={[styles.logoutBtn, { borderColor: theme.colors.outlineVariant }]}
-        onPress={() => setLogoutOpen(true)}
-      >
-        {t('account.logout')}
-      </Button>
-
-      <Portal>
-        <Dialog visible={logoutOpen} onDismiss={() => setLogoutOpen(false)}>
-          <Dialog.Title>{t('account.logoutTitle')}</Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodyMedium">{t('account.logoutMessage')}</Text>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setLogoutOpen(false)}>{t('common.cancel')}</Button>
-            <Button
-              textColor={theme.colors.error}
-              onPress={() => {
-                setLogoutOpen(false);
-                void signOut();
-              }}
-            >
-              {t('account.logout')}
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
     </Screen>
   );
 }
@@ -238,5 +206,4 @@ const styles = StyleSheet.create({
   rowLeft: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0, gap: spacing.md },
   rowRight: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: spacing.xs },
   permissionActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  logoutBtn: { borderRadius: 14, marginTop: spacing.xs },
 });
