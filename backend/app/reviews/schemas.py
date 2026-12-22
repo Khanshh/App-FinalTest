@@ -42,9 +42,15 @@ class ReviewResponse(ReviewSchema):
     media: list[MediaResponse]
 
 
+class ReviewAttachment(ReviewSchema):
+    position: int
+    mime_type: str
+
+
 class VenueReview(ReviewSchema):
     id: UUID
     court_name: str
+    attachments: list[ReviewAttachment]
     author_name: str | None
     rating: int
     comment: str | None

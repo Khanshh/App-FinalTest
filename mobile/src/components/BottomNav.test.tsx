@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react-native';
-import { usePathname } from 'expo-router';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router, usePathname } from 'expo-router';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -27,4 +27,16 @@ it.each([
     <BottomNav outline />
   </PaperProvider></SafeAreaProvider>);
   expect(screen.getAllByRole('button', { selected: true })).toEqual([screen.getByRole('button', { name: label })]);
+});
+
+it('replaces the customer inbox only once on two quick taps', async () => {
+  jest.mocked(usePathname).mockReturnValue('/home');
+  await render(<SafeAreaProvider><PaperProvider settings={{ icon: () => null }}>
+    <BottomNav />
+  </PaperProvider></SafeAreaProvider>);
+  const inbox = screen.getByLabelText('Tin nhắn');
+  await fireEvent.press(inbox);
+  await fireEvent.press(inbox);
+  expect(router.replace).toHaveBeenCalledTimes(1);
+  expect(router.replace).toHaveBeenCalledWith('/messages');
 });

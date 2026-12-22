@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActivityIndicator, Icon } from 'react-native-paper';
 import { FeedbackState } from '@/components/FeedbackState';
 import { Screen } from '@/components/Screen';
@@ -26,7 +26,7 @@ export function BookingCancellationScreen() {
   const client = useQueryClient();
   const query = useBookingDetail(id);
   const booking = query.data;
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const submitting = useRef(false);
   const c = useDesignColors();
   const { column } = usePageLayout();
   const muted = { color: c.muted };
@@ -34,23 +34,21 @@ export function BookingCancellationScreen() {
   const cancelMutation = useMutation({
     mutationFn: () => bookingsApi.cancel(session!.accessToken, id),
     onError: error => {
+      submitting.current = false;
       if (error instanceof ApiError && error.status === 409) {
-        setConfirmOpen(false);
         void query.refetch();
         void client.invalidateQueries({ queryKey: ['bookings', session?.userId] });
       }
     },
-    onSuccess: async result => {
+    onSuccess: result => {
       client.setQueryData(['booking-detail', session?.userId, id], result);
-      await Promise.all([
+      void Promise.all([
         client.invalidateQueries({ queryKey: ['bookings', session?.userId] }),
-        client.invalidateQueries({ queryKey: ['booking-detail', session?.userId, id] }),
         client.invalidateQueries({ queryKey: ['court-availability'] }),
         client.invalidateQueries({ queryKey: ['owner-venue-schedule'] }),
         client.invalidateQueries({ queryKey: ['home-venues'] }),
         client.invalidateQueries({ queryKey: ['venue-search'] }),
       ]);
-      setConfirmOpen(false);
       router.replace('/bookings');
     },
   });
@@ -66,13 +64,20 @@ export function BookingCancellationScreen() {
     ['Sân', booking.courtName],
     ['Số tiền', booking.totalVnd ? formatVnd(booking.totalVnd) : 'Chưa cập nhật'],
   ] : [];
-  const disabled = booking?.canCancel !== true || cancelMutation.isPending;
+  const disabled = !id || !session || booking?.canCancel !== true || cancelMutation.isPending;
+  function confirmCancellation() {
+    if (disabled || submitting.current) return;
+    submitting.current = true;
+    cancelMutation.mutate();
+  }
   const footer = booking && <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.line }}>
     <View style={[column, styles.footer]}>
+      {cancelMutation.isError && <Text accessibilityRole="alert" style={ink}>{cancelMutation.error.message}</Text>}
       {booking.canCancel && <Pressable accessibilityRole="button" disabled={disabled}
-        onPress={() => { cancelMutation.reset(); setConfirmOpen(true); }}
+        onPress={confirmCancellation} accessibilityLabel="Xác nhận hủy lịch"
         style={[styles.action, { backgroundColor: c.ink, opacity: disabled ? 0.5 : 1 }]}>
-        <Text style={[styles.strong, { color: c.background }]}>Hủy lịch</Text>
+        {cancelMutation.isPending ? <ActivityIndicator color={c.background} /> :
+          <Text style={[styles.strong, { color: c.background }]}>Xác nhận hủy lịch</Text>}
       </Pressable>}
       <Pressable onPress={back} disabled={cancelMutation.isPending} accessibilityRole="button" style={styles.keep}>
         <Text style={[styles.body, muted]}>Giữ lịch</Text>
@@ -80,13 +85,13 @@ export function BookingCancellationScreen() {
     </View>
   </View>;
   return <Screen safeTop spacing={12} footer={footer}>
-    <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Quay lại" hitSlop={6}
+    <Pressable onPress={back} disabled={cancelMutation.isPending} accessibilityRole="button" accessibilityLabel="Quay lại" hitSlop={6}
       style={[styles.back, { backgroundColor: c.surface }]}>
       <Icon source="arrow-left" size={17} color={c.ink} />
     </Pressable>
     <View style={{ gap: 2 }}>
-      <Text accessibilityRole="header" style={[styles.title, ink]}>Xác nhận hủy lịch</Text>
-      <Text style={[styles.body, muted]}>Kiểm tra lại trước khi hủy.</Text>
+      <Text accessibilityRole="header" style={[styles.title, ink]}>Hủy lịch đặt sân</Text>
+      <Text style={[styles.body, muted]}>Kiểm tra thông tin trước khi xác nhận.</Text>
     </View>
     {booking ? <>
       <View style={[styles.card, { backgroundColor: c.surface }]}>
@@ -98,7 +103,6 @@ export function BookingCancellationScreen() {
           <Text style={[styles.value, ink]}>{value}</Text>
         </View>)}
       </View>
-      {!confirmOpen && cancelMutation.isError && <Text accessibilityRole="alert" style={ink}>{cancelMutation.error.message}</Text>}
       {!booking.canCancel ? <Text style={ink}>{booking.status === 'CANCELLED'
         ? 'Lịch đặt này đã được hủy.' : 'Lịch đặt này không thể hủy trực tiếp.'}</Text> :
       <View style={[styles.card, { backgroundColor: c.surface }]}>
@@ -110,36 +114,6 @@ export function BookingCancellationScreen() {
       </View>}
     </> : query.isError ? <FeedbackState kind="error" message="Chưa tải được lịch đặt." onRetry={() => void query.refetch()} />
       : <FeedbackState kind="loading" />}
-    <Modal visible={confirmOpen} transparent animationType="fade"
-      onRequestClose={() => { if (!cancelMutation.isPending) setConfirmOpen(false); }}>
-      <View style={styles.backdrop}>
-        <View style={[styles.dialog, { backgroundColor: c.background, borderColor: c.line }]}>
-          <View style={[styles.badge, { backgroundColor: c.accentSoft }]}>
-            <Icon source="calendar-remove-outline" size={30} color={c.accent} />
-          </View>
-          <Text accessibilityRole="header" style={[styles.dialogTitle, ink]}>Xác nhận hủy lịch?</Text>
-          <Text style={[styles.dialogCopy, muted]}>
-            Bạn có chắc muốn hủy lịch tại {booking?.venueName} · {booking?.courtName} không? Khung giờ sẽ được trả lại ngay và không thể hoàn tác.
-          </Text>
-          {cancelMutation.isError && <Text accessibilityRole="alert" style={[styles.small, { color: c.ink, textAlign: 'center' }]}>
-            {cancelMutation.error.message}
-          </Text>}
-          <View style={styles.dialogActions}>
-            <Pressable accessibilityRole="button" disabled={cancelMutation.isPending}
-              onPress={() => setConfirmOpen(false)}
-              style={[styles.dialogBtn, { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }]}>
-              <Text style={[styles.strong, ink]}>Không</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" disabled={disabled}
-              onPress={() => cancelMutation.mutate()}
-              style={[styles.dialogBtn, { backgroundColor: c.ink, opacity: cancelMutation.isPending ? 0.7 : 1 }]}>
-              {cancelMutation.isPending ? <ActivityIndicator size={18} color={c.background} /> :
-                <Text style={[styles.strong, { color: c.background }]}>Có</Text>}
-            </Pressable>
-          </View>
-        </View>
-      </View>
-    </Modal>
   </Screen>;
 }
 
@@ -156,11 +130,4 @@ const styles = StyleSheet.create({
   footer: { gap: 6, paddingVertical: 12 },
   action: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   keep: { minHeight: 40, alignItems: 'center', justifyContent: 'center' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(12, 19, 17, 0.55)', justifyContent: 'center', padding: 24 },
-  dialog: { borderRadius: 24, borderWidth: 1, padding: 24, alignItems: 'center', gap: 12 },
-  badge: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-  dialogTitle: { fontFamily: fontFamily.semibold, fontSize: 18, textAlign: 'center', letterSpacing: -0.3 },
-  dialogCopy: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 20, textAlign: 'center' },
-  dialogActions: { flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 6 },
-  dialogBtn: { flex: 1, minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });

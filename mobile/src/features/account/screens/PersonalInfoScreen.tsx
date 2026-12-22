@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
   Button,
   Card,
@@ -110,7 +110,9 @@ export function PersonalInfoScreen() {
             <Text style={[styles.avatarName, { color: colors.ink }]}>
               {fullName || t('profile.avatarTitle')}
             </Text>
-            <Text style={[styles.avatarSub, { color: colors.muted }]}>{profile.email}</Text>
+            <ScrollView horizontal key={profile.email} showsHorizontalScrollIndicator={false}>
+              <Text selectable numberOfLines={1} style={[styles.avatarSub, { color: colors.muted }]}>{profile.email}</Text>
+            </ScrollView>
             <View style={styles.inlineRow}>
               <Button compact icon="camera-outline" loading={uploading} disabled={saving || uploading}
                 onPress={() => void changePhoto()}>{t('profile.changePhoto')}</Button>
@@ -161,15 +163,15 @@ export function PersonalInfoScreen() {
           </View>
 
           <View style={styles.inlineRow}>
-            <TextInput
-              mode="flat"
-              underlineColor="transparent"
-              activeUnderlineColor="transparent"
-              label={t('profile.email')}
-              value={profile.email}
-              editable={false}
-              style={[styles.flexOne, styles.softInput, { backgroundColor: colors.surface }]}
-            />
+            <View style={[styles.flexOne, styles.softInput, { padding: 12, backgroundColor: colors.surface }]}>
+              <Text style={[styles.dateLabel, { color: colors.muted }]}>{t('profile.email')}</Text>
+              <ScrollView horizontal key={profile.email} accessibilityLabel={t('profile.email')}
+                showsHorizontalScrollIndicator>
+                <Text selectable numberOfLines={1} style={{ color: colors.ink, writingDirection: 'ltr' }}>
+                  {profile.email}
+                </Text>
+              </ScrollView>
+            </View>
             <View style={[styles.pillBadge, { backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1 }]}>
               <Text style={[styles.pillBadgeText, { color: colors.muted }]}>{t('profile.fixed')}</Text>
             </View>
@@ -260,13 +262,13 @@ export function PersonalInfoScreen() {
         {t('profile.saveButton')}
       </Button>
 
-      <CalendarDatePicker
-        visible={dobPickerOpen}
+      {dobPickerOpen && <CalendarDatePicker
+        visible
         title={t('date.selectDob')}
         value={dobIso}
         onDismiss={() => setDobPickerOpen(false)}
         onSelect={(iso) => setDateOfBirth(formatViDate(iso))}
-      />
+      />}
 
       <Snackbar visible={Boolean(toast)} onDismiss={() => setToast('')} duration={2400}>
         {toast}

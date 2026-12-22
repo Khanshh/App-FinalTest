@@ -231,6 +231,20 @@ def test_my_bookings_tabs_counts_and_ownership(test_database_url, tmp_path, monk
                 anonymous = next(item for item in items if item["rating"] == 5)
                 assert anonymous["authorName"] is None and anonymous["tags"] == [tags[0]]
                 assert anonymous["courtName"] == "Court 2"
+                assert anonymous["attachments"] == [
+                    {"position": i, "mimeType": f["mimeType"]} for i, f in enumerate(files, 1)
+                ]
+                attachment = f"{public}/{anonymous['id']}/attachments"
+                assert client.get(f"{attachment}/1").content == mp4.getvalue()
+                assert client.get(f"{attachment}/2").content == png.getvalue()
+                assert client.get(f"{public}/{review}/attachments/1").status_code == 404
+                assert client.get(f"{attachment}/6").status_code == 422
+                assert client.get(files[0]["url"]).status_code == 401
+                site.address = None
+                db.flush()
+                assert client.get(f"{attachment}/1").status_code == 404
+                site.address = "Test"
+                db.flush()
                 assert next(item for item in items if item["rating"] == 4)["authorName"] == "An"
                 assert all("bookingId" not in item and "media" not in item for item in items)
                 client.headers["Authorization"] = f"Bearer {token}"

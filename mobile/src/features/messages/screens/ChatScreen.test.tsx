@@ -12,6 +12,7 @@ import { ChatScreen } from './ChatScreen';
 
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), canGoBack: () => true },
+  useIsFocused: () => true,
   useLocalSearchParams: jest.fn(),
 }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
@@ -182,4 +183,18 @@ it('retries an image with its original message ID and opens the protected photo'
   expect(send.mock.calls[1][2]).toEqual(send.mock.calls[0][2]);
   expect(send.mock.calls[1][2].mediaAssetIds).toEqual([id]);
   await fireEvent.press(await screen.findByLabelText('Đóng ảnh'));
+});
+
+it('keeps the selected JPEG without resizing or recompressing valid originals', async () => {
+  const photo = { uri: 'file:///full.jpg', width: 4000, height: 3000, mimeType: 'image/jpeg', fileSize: 4200000 };
+  jest.requireMock('expo-image-picker').launchImageLibraryAsync.mockResolvedValue({ canceled: false, assets: [photo] });
+  jest.spyOn(messagesApi, 'history').mockResolvedValue(mockHistory([received]));
+  const upload = jest.spyOn(messagesApi, 'uploadImage').mockResolvedValue({
+    id: 'asset', url: 'image', mimeType: 'image/jpeg', sizeBytes: photo.fileSize,
+  });
+  await openChat();
+  await fireEvent.press(await screen.findByLabelText('Chọn ảnh để gửi'));
+  await waitFor(() => expect(upload).toHaveBeenCalledWith('token-a', {
+    uri: photo.uri, type: 'image/jpeg', name: 'photo.jpeg',
+  }));
 });

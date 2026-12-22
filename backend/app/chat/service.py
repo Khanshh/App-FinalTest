@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import String, and_, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -34,6 +34,11 @@ from app.core.problems import ApiProblem
 from app.identity.models import User, UserRole
 from app.media.images import unscoped_media
 from app.media.models import MediaAsset
+from app.notifications.service import (
+    create_notification,
+    read_conversation_notifications,
+    withdraw_event,
+)
 from app.venue.service import get_chat_target, get_chat_targets
 
 DELETED_MESSAGE_PREVIEW = "Tin nhắn đã được thu hồi"
@@ -392,6 +397,25 @@ def send_message(
                     db.flush()
                 db.refresh(message)
                 conversation.last_message_at = message.created_at
+                recipients = db.scalars(
+                    select(ConversationMember.user_id).where(
+                        ConversationMember.conversation_id == conversation_id,
+                        ConversationMember.user_id != user.id,
+                    )
+                )
+                for recipient_id in recipients:
+                    create_notification(
+                        db,
+                        recipient_id,
+                        notification_type="message",
+                        title="Tin nhắn mới",
+                        body="Bạn vừa nhận được một ảnh."
+                        if body.type == "IMAGE"
+                        else "Bạn có tin nhắn mới trong SHUTTLE.",
+                        target_kind="conversation",
+                        target_id=conversation_id,
+                        source_event_key=f"message:{message.id}",
+                    )
                 result_message = message
                 created = True
 
@@ -405,6 +429,14 @@ def send_message(
     except SQLAlchemyError:
         db.rollback()
         raise ApiProblem(503, "CHAT_UNAVAILABLE", "Tạm thời chưa thể gửi tin nhắn.") from None
+
+
+def _read_alerts(db: Session, user_id: UUID, conversation_id: UUID, through: int) -> None:
+    # A newer message may already have arrived while the read request was in flight.
+    keys = select("message:" + Message.id.cast(String)).where(
+        Message.conversation_id == conversation_id, Message.sequence <= through
+    )
+    read_conversation_notifications(db, user_id, conversation_id, keys)
 
 
 def delete_conversation(
@@ -430,6 +462,7 @@ def delete_conversation(
                 raise ApiProblem(422, "VALIDATION_ERROR", "Mốc xóa vượt quá tin nhắn mới nhất.")
             member.cleared_through_seq = max(member.cleared_through_seq or 0, through_sequence)
             member.last_read_seq = max(member.last_read_seq, through_sequence)
+            _read_alerts(db, user.id, conversation_id, through_sequence)
     except SQLAlchemyError:
         raise ApiProblem(503, "CHAT_UNAVAILABLE", "Tạm thời chưa thể xóa đoạn chat.") from None
 
@@ -452,6 +485,7 @@ def delete_message(db: Session, user: User, conversation_id: UUID, message_id: U
                 raise ApiProblem(403, "FORBIDDEN", "Chỉ người gửi được thu hồi tin nhắn.")
             if message.deleted_at is None:
                 message.deleted_at = datetime.now(UTC)
+                withdraw_event(db, f"message:{message.id}")
     except SQLAlchemyError:
         raise ApiProblem(503, "CHAT_UNAVAILABLE", "Tạm thời chưa thể thu hồi tin nhắn.") from None
 
@@ -502,6 +536,7 @@ def mark_conversation_read(
 
             member.last_read_seq = max(member.last_read_seq, requested_sequence)
             current_cursor = member.last_read_seq
+            _read_alerts(db, user.id, conversation_id, current_cursor)
             unread_count = (
                 db.scalar(
                     select(func.count())

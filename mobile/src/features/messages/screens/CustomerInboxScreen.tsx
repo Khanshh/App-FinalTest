@@ -1,3 +1,4 @@
+import { inboxTabs } from '../inboxTabs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { router, useNavigation } from 'expo-router';
@@ -164,7 +165,7 @@ export function CustomerInboxScreen({ isOwner = false }: { isOwner?: boolean }) 
               />
             </View>
 
-            <View style={styles.filters}>
+            <View style={styles.segments}>
               {filters.map(option => {
                 const selected = filter === option.key;
                 const baseLabel = t(option.labelKey);
@@ -175,7 +176,7 @@ export function CustomerInboxScreen({ isOwner = false }: { isOwner?: boolean }) 
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     onPress={() => { deletion.closeRow(); setFilter(option.key); }}
-                    style={[styles.filterChip, selected && styles.filterChipSelected]}
+                    style={[styles.segment, selected && styles.segmentSelected]}
                   >
                     <Text style={[styles.filterText, selected && styles.filterTextSelected]}>{label}</Text>
                   </Pressable>
@@ -187,7 +188,7 @@ export function CustomerInboxScreen({ isOwner = false }: { isOwner?: boolean }) 
                 accessibilityState={{ busy: support.isPending, disabled: support.isPending }}
                 disabled={support.isPending}
                 onPress={createSupport}
-                style={styles.filterChip}
+                style={styles.segment}
               >
                 {support.isPending && <ActivityIndicator size={12} color={colors.accent} />}
                 <Text style={styles.filterText}>{t('messages.support')}</Text>
@@ -269,14 +270,11 @@ const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.cr
     gap: 9, backgroundColor: colors.surface, borderRadius: 12,
   },
   searchInput: { flex: 1, minWidth: 0, minHeight: 42, padding: 0, color: colors.ink, fontFamily: fontFamily.regular, fontSize: 12.5 },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 14 },
+  ...inboxTabs(colors),
   filterChip: {
     minHeight: 36, paddingHorizontal: 12, borderRadius: 9, backgroundColor: colors.surface,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
   },
-  filterChipSelected: { backgroundColor: colors.ink },
-  filterText: { textAlign: 'center', color: colors.muted, fontSize: 11.5, fontWeight: '600' },
-  filterTextSelected: { color: colors.background },
   list: { flex: 1 },
   listContent: { flexGrow: 1, paddingBottom: spacing.md },
   row: { minHeight: 64, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12 },

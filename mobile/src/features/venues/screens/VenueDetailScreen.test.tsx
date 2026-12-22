@@ -53,7 +53,7 @@ it('loads venue review details on demand and shows anonymous comments and tags',
   jest.mocked(fetchVenueReviews).mockResolvedValue({
     page: 0, size: 5, totalElements: 1,
     items: [{ id: 'r', authorName: null, courtName: 'Sân 3', rating: 5, comment: 'Mặt sân sạch',
-      tags: [{ id: 't', label: 'Đèn sáng tốt' }], createdAt: '2026-12-21T20:00:00Z' }],
+      attachments: [{ position: 1, mimeType: 'image/png' }], tags: [{ id: 't', label: 'Đèn sáng tốt' }], createdAt: '2026-12-21T20:00:00Z' }],
   });
   await renderDetail({ ...DEMO_VENUES[0], id: 'test-venue', reviewCount: 1 });
   const expand = await screen.findByText('Xem chi tiết đánh giá');
@@ -62,5 +62,10 @@ it('loads venue review details on demand and shows anonymous comments and tags',
   expect(await screen.findByText('Người chơi ẩn danh')).toBeTruthy();
   expect(screen.getByText('Mặt sân sạch')).toBeTruthy();
   expect(screen.getByText('Đèn sáng tốt')).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText('Xem ảnh đánh giá 1'));
+  expect(screen.getByLabelText('Ảnh toàn màn hình').props.source.uri).toMatch(
+    /venues\/test-venue\/reviews\/r\/attachments\/1$/,
+  );
+  await fireEvent.press(screen.getByLabelText('Đóng ảnh'));
   expect(fetchVenueReviews).toHaveBeenCalledWith('test-venue', 0, expect.anything());
 });

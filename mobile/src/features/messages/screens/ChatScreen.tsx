@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Alert, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { IconButton } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PhotoViewer } from '@/components/PhotoViewer';
 import { FeedbackState } from '@/components/FeedbackState';
 import { MotionPressable } from '@/components/Motion';
 import { useSession } from '@/features/auth/SessionProvider';
+import { inboxKey } from '@/features/notifications/api';
 import { ApiError } from '@/lib/http';
 import { preparePhoto, privateImage } from '@/lib/media';
 import type { Page } from '@/lib/apiTypes';
@@ -61,16 +63,12 @@ function MessageImage({ url, token, width }: { url: string; token?: string; widt
       <Image source={source} onError={() => setFailed(true)} resizeMode="contain"
         style={{ width, aspectRatio: 22 / 17, borderRadius: 10, backgroundColor: colors.surface }} />
     </Pressable>
-    {expanded && <Modal transparent onRequestClose={() => setExpanded(false)}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Đóng ảnh" onPress={() => setExpanded(false)}
-        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.94)' }}>
-        <Image source={source} resizeMode="contain" style={{ flex: 1 }} />
-      </Pressable>
-    </Modal>}
+    {expanded && <PhotoViewer source={source} onClose={() => setExpanded(false)} />}
   </>;
 }
 
 export function ChatScreen() {
+  const focused = useIsFocused();
   const [availableHeight, setAvailableHeight] = useState(0);
   const compact = availableHeight > 0 && availableHeight < 440;
   const { contentWidth, horizontalInset: gutter } = usePageLayout({ spacing: 12 });
@@ -88,7 +86,7 @@ export function ChatScreen() {
 
   const history = useInfiniteQuery({
     queryKey: historyKey,
-    enabled: Boolean(id && session?.accessToken),
+    enabled: Boolean(focused && id && session?.accessToken),
     initialPageParam: undefined as number | undefined,
     queryFn: ({ pageParam, signal }) => messagesApi.history(session!.accessToken, id!, {
       beforeSequence: pageParam,
@@ -191,14 +189,24 @@ export function ChatScreen() {
   const markRead = useMutation({
     mutationFn: (sequence: number) => messagesApi.markRead(session!.accessToken, id!, sequence),
     onSuccess: async () => {
-      await invalidateInboxes(session!.userId);
+      await Promise.all([
+        invalidateInboxes(session!.userId),
+        client.invalidateQueries({ queryKey: inboxKey(session!.userId) }),
+      ]);
     },
     retry: 2,
   });
 
   const upload = useMutation({
     mutationFn: async (asset: ImagePicker.ImagePickerAsset) => {
-      const image = await preparePhoto(asset);
+      // Preserve original bytes when the picker returns a format and size the API accepts.
+      const mime = asset.mimeType ?? '';
+      const original = ['image/jpeg', 'image/png', 'image/webp'].includes(mime)
+        && asset.fileSize && asset.fileSize <= 5 * 1024 ** 2 && asset.width * asset.height <= 25_000_000
+        && /^(file|content|ph):\/\//.test(asset.uri);
+      const image = original
+        ? { uri: asset.uri, type: mime, name: 'photo.' + mime.slice(6) }
+        : await preparePhoto(asset);
       const media = await messagesApi.uploadImage(session!.accessToken, image);
       return { uri: image.uri, mediaAssetId: media.id };
     },
@@ -206,10 +214,10 @@ export function ChatScreen() {
   });
 
   useEffect(() => {
-    if (!latestHistorySequence || latestHistorySequence <= readThrough.current || !session?.accessToken || !id) return;
+    if (!focused || !latestHistorySequence || latestHistorySequence <= readThrough.current || !session?.accessToken || !id) return;
     readThrough.current = latestHistorySequence;
     markRead.mutate(latestHistorySequence);
-  }, [latestHistorySequence, id, markRead, session?.accessToken]);
+  }, [focused, latestHistorySequence, id, markRead, session?.accessToken]);
 
   useEffect(() => {
     if (latestVisibleSequence === undefined) return;
@@ -227,7 +235,7 @@ export function ChatScreen() {
 
   async function chooseImage() {
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
       if (!result.canceled && result.assets[0] && session?.accessToken && !upload.isPending) {
         send.reset();
         upload.mutate(result.assets[0]);

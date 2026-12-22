@@ -12,10 +12,10 @@ import { ApiError } from '@/lib/http';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { fontFamily, spacing, useDesignColors } from '@/theme/theme';
 import { inboxKey, notificationsApi, unreadQuery, type InboxNotification } from '../api';
-import { bookingTarget } from '../target';
+import { notificationTarget } from '../target';
 
 const icons: Record<string, string> = {
-  booking: 'calendar-check-outline', payment: 'check-circle-outline',
+  message: 'message-text-outline', booking: 'calendar-check-outline', payment: 'check-circle-outline',
   favorite: 'bell-outline', review: 'star-outline', system: 'creation-outline',
 };
 
@@ -133,7 +133,7 @@ export function NotificationsScreen() {
             renderSectionHeader={({ section }) => <Text style={styles.group}>{section.title}</Text>}
             renderItem={({ item }) => {
               const unread = item.readAt === null;
-              const target = bookingTarget(item);
+              const target = notificationTarget(item);
               const time = timeLabel(item.createdAt, today);
               return (
                 <View style={[styles.row, { padding: gap }, unread && styles.unreadRow]}>

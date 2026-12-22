@@ -129,3 +129,16 @@ test('a disabled Android notification channel unregisters the device', async () 
   expect(notificationsApi.unregister).toHaveBeenCalledWith('access');
   expect(notificationsApi.register).not.toHaveBeenCalled();
 });
+
+test('opens a new message from a cold start and configures the Android channel', async () => {
+  jest.mocked(Notifications.getLastNotificationResponse).mockReturnValue(response('alice'));
+  jest.mocked(notificationsApi.read).mockResolvedValue({
+    targetKind: 'conversation', targetId: 'thread',
+  } as InboxNotification);
+  await renderHook(() => usePushNotifications(session, true));
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith({
+    pathname: '/messages/[conversationId]', params: { conversationId: 'thread' },
+  }));
+  expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledWith('shuttle',
+    expect.objectContaining({ importance: 4, sound: 'default', enableVibrate: true }));
+});

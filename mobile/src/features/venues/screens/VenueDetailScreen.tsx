@@ -261,7 +261,7 @@ export function VenueDetailScreen() {
           {venue.reviewCount > 0 ? `${venue.rating.toFixed(1)}/5 · ${venue.reviewCount} đánh giá` : 'Chưa có đánh giá'}
         </Text>
       </View>
-      {venue.reviewCount > 0 && <VenueReviews venueId={venue.id} />}
+      <VenueReviews key={venue.id} venueId={venue.id} />
     </Screen>
   );
 }

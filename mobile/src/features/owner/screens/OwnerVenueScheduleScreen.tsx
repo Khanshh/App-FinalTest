@@ -8,6 +8,7 @@ import { ActivityIndicator, Icon, Text, useTheme, type MD3Theme } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useSession } from '@/features/auth/SessionProvider';
+import { VenueReviews } from '@/features/venues/VenueReviews';
 import { CourtImages } from '../CourtImages';
 import { useOwner } from '../OwnerProvider';
 import type { OwnerScheduleSlot } from '../types';
@@ -203,6 +204,8 @@ export function OwnerVenueScheduleScreen() {
         {currentCourt && activeVenueId && (
           <CourtImages key={currentCourt.id} court={currentCourt} venueId={activeVenueId} />
         )}
+
+        {!!currentVenue?.activeCourtCount && <VenueReviews key={activeVenueId} venueId={activeVenueId} />}
 
         <View style={styles.legendRow}>
           <View style={styles.legendItem}>

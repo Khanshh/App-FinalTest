@@ -3,6 +3,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query
+from fastapi.responses import FileResponse
 
 from app.core.problems import ApiProblem
 from app.identity.dependencies import CurrentUser, Database
@@ -46,3 +47,15 @@ def list_venue_reviews(
     if not is_public_venue(db, venue_id):
         raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy cơ sở.")
     return service.venue_reviews(db, venue_id, page, size)
+
+
+@router.get("/venues/{venueId}/reviews/{reviewId}/attachments/{position}")
+def get_review_attachment(
+    venue_id: Annotated[UUID, Path(alias="venueId")],
+    review_id: Annotated[UUID, Path(alias="reviewId")],
+    position: Annotated[int, Path(ge=1, le=5)],
+    db: Database,
+) -> FileResponse:
+    if not is_public_venue(db, venue_id):
+        raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy cơ sở.")
+    return service.review_attachment(db, venue_id, review_id, position)

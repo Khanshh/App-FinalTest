@@ -1,6 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
+from fastapi.responses import FileResponse
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
@@ -8,9 +9,11 @@ from app.booking.eligibility import lock_reviewable_booking
 from app.booking.models import Booking
 from app.core.problems import ApiProblem
 from app.identity.models import User
-from app.media.service import owned_media
+from app.media.service import owned_media, review_assets
+from app.media.storage import asset_path
 from app.reviews.models import Review, ReviewMedia, ReviewTag, ReviewTagLink
 from app.reviews.schemas import (
+    ReviewAttachment,
     ReviewInput,
     ReviewResponse,
     TagResponse,
@@ -117,6 +120,42 @@ def submit_review(
     return result
 
 
+def _review_attachments():
+    assets = review_assets()
+    return (
+        select(
+            ReviewMedia.review_id,
+            ReviewMedia.sort_order,
+            assets.c.mime_type,
+            assets.c.storage_key,
+        )
+        .select_from(ReviewMedia)
+        .join(Review, Review.id == ReviewMedia.review_id)
+        .join(assets, assets.c.id == ReviewMedia.media_id)
+        .where(assets.c.uploaded_by == Review.author_id)
+    )
+
+
+def review_attachment(db: Session, venue_id: UUID, review_id: UUID, position: int) -> FileResponse:
+    row = db.execute(
+        _review_attachments()
+        .join(Booking, Booking.id == Review.booking_id)
+        .join(Court, Court.id == Booking.court_id)
+        .where(
+            Court.venue_id == venue_id,
+            ReviewMedia.review_id == review_id,
+            ReviewMedia.sort_order == position,
+        )
+    ).one_or_none()
+    if row is None or not (path := asset_path(row.storage_key)).is_file():
+        raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy tệp đánh giá.")
+    return FileResponse(
+        path,
+        media_type=row.mime_type,
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
+
 def venue_reviews(db: Session, venue_id: UUID, page: int, size: int) -> VenueReviewPage:
     # Match the rating aggregate, including older bookings on since-retired courts.
     source = (
@@ -132,7 +171,16 @@ def venue_reviews(db: Session, venue_id: UUID, page: int, size: int) -> VenueRev
         source.order_by(Review.created_at.desc(), Review.id.desc()).offset(page * size).limit(size)
     ).all()
     tags: dict[UUID, list[TagResponse]] = {review.id: [] for review, _, _ in rows}
+    attachments: dict[UUID, list[ReviewAttachment]] = {key: [] for key in tags}
     if tags:
+        for file in db.execute(
+            _review_attachments()
+            .where(ReviewMedia.review_id.in_(list(tags)))
+            .order_by(ReviewMedia.sort_order)
+        ):
+            attachments[file.review_id].append(
+                ReviewAttachment(position=file.sort_order, mime_type=file.mime_type)
+            )
         for review_id, tag in db.execute(
             select(ReviewTagLink.review_id, ReviewTag)
             .join(ReviewTag, ReviewTag.id == ReviewTagLink.tag_id)
@@ -150,6 +198,7 @@ def venue_reviews(db: Session, venue_id: UUID, page: int, size: int) -> VenueRev
                 comment=review.comment,
                 created_at=review.created_at,
                 tags=tags[review.id],
+                attachments=attachments[review.id],
             )
             for review, court, name in rows
         ],

@@ -5,12 +5,9 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from app.account.schemas import (
-    OwnerPromotionDto,
-    OwnerPromotionListDto,
     ProfileDto,
     SupportTicketDto,
 )
-from app.account.service import ResourceNotFoundError
 from app.core.database import get_db
 from app.identity.models import User
 from app.main import app
@@ -107,115 +104,6 @@ def test_retired_payment_endpoints_are_not_available():
         app.dependency_overrides.clear()
 
 
-def test_owner_promotion_rejects_percent_over_100():
-    client = _client_with_fake_db()
-    try:
-        res = client.post(
-            "/api/v1/owner/promotions",
-            headers={"Authorization": "Bearer test-token"},
-            json={
-                "title": "Sale quá lố",
-                "discountType": "PERCENT",
-                "discountValue": "120",
-                "minOrderVnd": "100000",
-                "venueName": "Tân Bình Arena",
-                "courtScope": "Tất cả 6 sân",
-                "timeWindow": "06:00 - 10:00",
-                "totalQuantity": 50,
-                "perCustomerLimit": 1,
-                "startDate": "2026-05-12",
-                "endDate": "2026-05-31",
-            },
-        )
-        assert res.status_code == 422
-        assert res.json()["code"] == "VALIDATION_ERROR"
-    finally:
-        app.dependency_overrides.clear()
-
-
-def test_owner_promotion_create_and_list():
-    client = _client_with_fake_db()
-    user = _fake_user()
-    promo = OwnerPromotionDto(
-        id=uuid4(),
-        title="Giảm 20% khung giờ sáng",
-        description="Áp dụng khung giờ sáng",
-        discountType="PERCENT",
-        discountValue="20",
-        minOrderVnd="150000",
-        venueName="Tân Bình Arena",
-        courtScope="Tất cả 6 sân",
-        timeWindow="06:00 - 10:00",
-        totalQuantity=100,
-        usedCount=0,
-        perCustomerLimit=1,
-        startDate="2026-05-12",
-        endDate="2026-05-31",
-        status="ACTIVE",
-        updatedAt=datetime.now(UTC),
-    )
-    try:
-        with (
-            patch("app.api.routes.account.current_user", return_value=user),
-            patch("app.api.routes.account.create_owner_promotion", return_value=promo),
-            patch(
-                "app.api.routes.account.list_owner_promotions",
-                return_value=OwnerPromotionListDto(
-                    items=[promo], totalUsed=0, activeCount=1, totalDiscountVnd="0"
-                ),
-            ),
-        ):
-            created = client.post(
-                "/api/v1/owner/promotions",
-                headers={"Authorization": "Bearer test-token"},
-                json={
-                    "title": "Giảm 20% khung giờ sáng",
-                    "description": "Áp dụng khung giờ sáng",
-                    "discountType": "PERCENT",
-                    "discountValue": "20",
-                    "minOrderVnd": "150000",
-                    "venueName": "Tân Bình Arena",
-                    "courtScope": "Tất cả 6 sân",
-                    "timeWindow": "06:00 - 10:00",
-                    "totalQuantity": 100,
-                    "perCustomerLimit": 1,
-                    "startDate": "2026-05-12",
-                    "endDate": "2026-05-31",
-                },
-            )
-            listed = client.get(
-                "/api/v1/owner/promotions?status=ACTIVE",
-                headers={"Authorization": "Bearer test-token"},
-            )
-        assert created.status_code == 201
-        assert created.json()["discountValue"] == "20"
-        assert listed.status_code == 200
-        assert listed.json()["activeCount"] == 1
-    finally:
-        app.dependency_overrides.clear()
-
-
-def test_owner_promotion_patch_not_owned_returns_404():
-    client = _client_with_fake_db()
-    user = _fake_user()
-    try:
-        with (
-            patch("app.api.routes.account.current_user", return_value=user),
-            patch(
-                "app.api.routes.account.update_owner_promotion", side_effect=ResourceNotFoundError
-            ),
-        ):
-            res = client.patch(
-                f"/api/v1/owner/promotions/{uuid4()}",
-                headers={"Authorization": "Bearer test-token"},
-                json={"title": "Đổi tên"},
-            )
-        assert res.status_code == 404
-        assert res.json()["code"] == "RESOURCE_NOT_FOUND"
-    finally:
-        app.dependency_overrides.clear()
-
-
 def test_support_ticket_allows_guest_and_returns_201():
     client = _client_with_fake_db()
     ticket = SupportTicketDto(
@@ -242,3 +130,11 @@ def test_support_ticket_allows_guest_and_returns_201():
         assert res.json()["status"] == "RECEIVED"
     finally:
         app.dependency_overrides.clear()
+
+
+def test_retired_promotion_endpoints_are_not_available():
+    with TestClient(app) as client:
+        for path in ("/api/v1/promotions", "/api/v1/owner/promotions"):
+            assert client.get(path).status_code == 404
+        assert client.post("/api/v1/owner/promotions", json={}).status_code == 404
+        assert client.patch(f"/api/v1/owner/promotions/{uuid4()}", json={}).status_code == 404

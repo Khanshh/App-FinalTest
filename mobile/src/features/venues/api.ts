@@ -41,6 +41,7 @@ export type VenueReview = {
   id: string;
   courtName: string;
   authorName: string | null;
+  attachments?: { position: number; mimeType: string }[];
   rating: number;
   createdAt: string;
   comment: string | null;

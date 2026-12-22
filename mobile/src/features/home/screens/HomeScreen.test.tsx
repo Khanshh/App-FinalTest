@@ -57,18 +57,17 @@ it('keeps a usable home without bookings, offers, or venues', async () => {
   await render(<HomeRoute />, { wrapper: TestProviders });
   expect(await screen.findByText('Chưa có dữ liệu sân')).toBeTruthy();
   expect(await screen.findByText('Bạn chưa có lịch sắp tới')).toBeTruthy();
-  expect(screen.getAllByLabelText(/Chọn ngày /)).toHaveLength(5);
+  expect(screen.queryAllByLabelText(/Chọn ngày /)).toHaveLength(0);
   await fireEvent.press(screen.getByText('Bạn chưa có lịch sắp tới'));
   expect(router.push).toHaveBeenCalledWith('/venues');
 });
 
-it('carries the selected Vietnam date to the venue and quick calendar', async () => {
+it('opens venue details and defaults quick schedules to today in Vietnam', async () => {
   await render(<HomeScreen onGuestLogin={jest.fn()} />, { wrapper: TestProviders });
   const venue = await screen.findByText('CLB Hải Lâm');
-  const date = vietnamDateKey(new Date(Date.now() + 86400000));
-  await fireEvent.press(screen.getAllByLabelText(/Chọn ngày /)[1]);
+  const date = vietnamDateKey(new Date());
   await fireEvent.press(venue);
-  expect(router.push).toHaveBeenCalledWith({ pathname: '/venues/[id]', params: { id: 'venue-1', date } });
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/venues/[id]', params: { id: 'venue-1' } });
   await fireEvent.press(screen.getByText('Xem lịch'));
   expect(router.push).toHaveBeenCalledWith({ pathname: '/venues/[id]/availability', params: { id: 'venue-1', date } });
 });
@@ -82,13 +81,11 @@ it('uses the saved English preference for guest navigation and the quick calenda
     );
     expect(await screen.findByText('Where will you play today?')).toBeTruthy();
     expect(screen.getByLabelText('Explore')).toBeTruthy();
-    const days = screen.getAllByLabelText(/Select date /);
-    expect(days).toHaveLength(5);
-    await fireEvent.press(days[1]);
+    expect(screen.queryAllByLabelText(/Select date /)).toHaveLength(0);
     await fireEvent.press(await screen.findByText('View schedule'));
     expect(router.push).toHaveBeenCalledWith({
       pathname: '/venues/[id]/availability',
-      params: { id: 'venue-1', date: vietnamDateKey(new Date(Date.now() + 86400000)) },
+      params: { id: 'venue-1', date: vietnamDateKey(new Date()) },
     });
   } finally {
     read.mockRestore();
@@ -138,17 +135,16 @@ it('opens the upcoming booking returned for the active account', async () => {
   });
 });
 
-it('the second venue banner opens its own schedule on the chosen date', async () => {
+it('the second venue banner opens its own schedule for today', async () => {
   const venue = { activeCourtCount: 1, minPriceVnd: '60000' };
   (searchVenues as jest.Mock).mockResolvedValueOnce([
     { ...venue, id: 'one', name: 'Sân A' }, { ...venue, id: 'two', name: 'Sân B' },
   ]);
   await render(<HomeScreen onGuestLogin={jest.fn()} />, { wrapper: TestProviders });
   await screen.findByText('Sân B');
-  await fireEvent.press(screen.getAllByLabelText(/Chọn ngày /)[1]);
   await fireEvent.press(screen.getAllByText('Xem lịch')[1]);
   expect(router.push).toHaveBeenLastCalledWith({ pathname: '/venues/[id]/availability',
-    params: { id: 'two', date: vietnamDateKey(new Date(Date.now() + 86400000)) } });
+    params: { id: 'two', date: vietnamDateKey(new Date()) } });
 });
 
 it('shows only the current owner’s venues and opens the selected schedule', async () => {

@@ -147,7 +147,12 @@ def test_fcm_payload_and_invalid_token(monkeypatch):
     assert firebase.send(message) == "sent"
     payload = http.post.call_args.kwargs["json"]["message"]
     assert payload["notification"] == {"title": "Paid", "body": "OK"}
+    assert payload["apns"]["payload"]["aps"]["sound"] == "default"
+    assert payload["apns"]["headers"]["apns-push-type"] == "alert"
+    assert payload["android"]["priority"] == "HIGH"
     assert payload["android"]["notification"]["channel_id"] == "shuttle"
+    assert payload["android"]["notification"]["sound"] == "default"
+    assert payload["android"]["notification"]["default_vibrate_timings"] is True
     assert payload["data"] == {
         "notificationId": str(message.notification_id),
         "recipientId": str(message.recipient_id),

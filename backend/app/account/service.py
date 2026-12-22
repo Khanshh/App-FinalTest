@@ -3,15 +3,10 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.account.models import OwnerPromotion, SupportTicket, UserProfile
+from app.account.models import SupportTicket, UserProfile
 from app.account.schemas import (
     AccountOverviewDto,
     AccountStatsDto,
-    CustomerPromotionDto,
-    OwnerPromotionCreateRequest,
-    OwnerPromotionDto,
-    OwnerPromotionListDto,
-    OwnerPromotionUpdateRequest,
     ProfileDto,
     ProfileUpdateRequest,
     SupportTicketCreateRequest,
@@ -64,27 +59,6 @@ def _to_profile_dto(user: User, profile: UserProfile | None, roles: list[str]) -
     )
 
 
-def _to_promotion_dto(promo: OwnerPromotion) -> OwnerPromotionDto:
-    return OwnerPromotionDto(
-        id=promo.id,
-        title=promo.title,
-        description=promo.description,
-        discountType=promo.discount_type,  # type: ignore[arg-type]
-        discountValue=str(promo.discount_value),
-        minOrderVnd=str(promo.min_order_vnd),
-        venueName=promo.venue_name,
-        courtScope=promo.court_scope,
-        timeWindow=promo.time_window,
-        totalQuantity=promo.total_quantity,
-        usedCount=promo.used_count,
-        perCustomerLimit=promo.per_customer_limit,
-        startDate=promo.start_date,
-        endDate=promo.end_date,
-        status=promo.status,  # type: ignore[arg-type]
-        updatedAt=promo.updated_at,
-    )
-
-
 def _to_ticket_dto(ticket: SupportTicket) -> SupportTicketDto:
     return SupportTicketDto(
         id=ticket.id,
@@ -105,15 +79,6 @@ def get_profile(db: Session, user: User) -> ProfileDto:
 
 def get_account_overview(db: Session, user: User) -> AccountOverviewDto:
     profile = get_profile(db, user)
-    active_promotions = 0
-    if profile.isOwner:
-        promos = db.scalars(
-            select(OwnerPromotion).where(
-                OwnerPromotion.owner_id == user.id, OwnerPromotion.status == "ACTIVE"
-            )
-        ).all()
-        active_promotions = len(promos)
-
     customer = customer_stats(db, [user.id], utc_now()).get(user.id, CustomerStats())
     bookings, revenue = owner_totals(db, user.id) if profile.isOwner else (0, 0)
     stats = AccountStatsDto(
@@ -127,7 +92,6 @@ def get_account_overview(db: Session, user: User) -> AccountOverviewDto:
     return AccountOverviewDto(
         profile=profile,
         stats=stats,
-        activePromotionsCount=active_promotions,
     )
 
 
@@ -166,150 +130,6 @@ def update_profile(db: Session, user: User, body: ProfileUpdateRequest) -> Profi
         db.flush()
         roles = get_user_roles(db, user.id)
         dto = _to_profile_dto(db_user, profile, roles)
-        db.commit()
-        return dto
-    except Exception:
-        db.rollback()
-        raise
-
-
-def list_customer_promotions(db: Session) -> list[CustomerPromotionDto]:
-    rows = db.scalars(
-        select(OwnerPromotion)
-        .where(OwnerPromotion.status.in_(("ACTIVE", "UPCOMING", "ENDED")))
-        .order_by(OwnerPromotion.updated_at.desc(), OwnerPromotion.id)
-    )
-    return [
-        CustomerPromotionDto(
-            **_to_promotion_dto(row).model_dump(
-                exclude={"usedCount", "totalQuantity", "updatedAt"}
-            ),
-            remaining=max(0, row.total_quantity - row.used_count),
-        )
-        for row in rows
-    ]
-
-
-def list_owner_promotions(
-    db: Session, user: User, status: str | None = None
-) -> OwnerPromotionListDto:
-    require_owner(db, user)
-    query = select(OwnerPromotion).where(OwnerPromotion.owner_id == user.id)
-    if status is not None:
-        query = query.where(OwnerPromotion.status == status)
-    rows = db.scalars(query.order_by(OwnerPromotion.updated_at.desc(), OwnerPromotion.id)).all()
-
-    all_rows = db.scalars(select(OwnerPromotion).where(OwnerPromotion.owner_id == user.id)).all()
-    total_used = sum(item.used_count for item in all_rows)
-    active_count = sum(1 for item in all_rows if item.status == "ACTIVE")
-    total_discount = sum(
-        item.used_count * (item.discount_value if item.discount_type == "FIXED" else 0)
-        for item in all_rows
-    )
-    return OwnerPromotionListDto(
-        items=[_to_promotion_dto(row) for row in rows],
-        totalUsed=total_used,
-        activeCount=active_count,
-        totalDiscountVnd=str(total_discount),
-    )
-
-
-def create_owner_promotion(
-    db: Session, user: User, body: OwnerPromotionCreateRequest
-) -> OwnerPromotionDto:
-    require_owner(db, user)
-    now = utc_now()
-    try:
-        promo = OwnerPromotion(
-            owner_id=user.id,
-            title=body.title,
-            description=body.description,
-            discount_type=body.discountType,
-            discount_value=int(body.discountValue),
-            min_order_vnd=int(body.minOrderVnd),
-            venue_name=body.venueName,
-            court_scope=body.courtScope,
-            time_window=body.timeWindow,
-            total_quantity=body.totalQuantity,
-            used_count=0,
-            per_customer_limit=body.perCustomerLimit,
-            start_date=body.startDate,
-            end_date=body.endDate,
-            status=body.status,
-            created_at=now,
-            updated_at=now,
-        )
-        db.add(promo)
-        db.flush()
-        dto = _to_promotion_dto(promo)
-        db.commit()
-        return dto
-    except Exception:
-        db.rollback()
-        raise
-
-
-def update_owner_promotion(
-    db: Session, user: User, promotion_id: UUID, body: OwnerPromotionUpdateRequest
-) -> OwnerPromotionDto:
-    require_owner(db, user)
-    fields = body.model_fields_set
-    if not fields:
-        raise ValidationRuleError("Cần cung cấp ít nhất một trường để cập nhật ưu đãi.")
-
-    now = utc_now()
-    try:
-        promo = db.get(OwnerPromotion, promotion_id)
-        if promo is None or promo.owner_id != user.id:
-            raise ResourceNotFoundError
-
-        next_type = (
-            body.discountType
-            if "discountType" in fields and body.discountType
-            else promo.discount_type
-        )
-        next_value = (
-            int(body.discountValue)
-            if "discountValue" in fields and body.discountValue is not None
-            else promo.discount_value
-        )
-        if next_value <= 0:
-            raise ValidationRuleError("Mức giảm giá phải lớn hơn 0.")
-        if next_type == "PERCENT" and next_value > 100:
-            raise ValidationRuleError("Mức giảm theo phần trăm không vượt quá 100%.")
-
-        next_start = (
-            body.startDate if "startDate" in fields and body.startDate else promo.start_date
-        )
-        next_end = body.endDate if "endDate" in fields and body.endDate else promo.end_date
-        if next_end < next_start:
-            raise ValidationRuleError("Ngày kết thúc không được trước ngày bắt đầu.")
-
-        if "title" in fields and body.title is not None:
-            promo.title = body.title.strip()
-        if "description" in fields:
-            promo.description = body.description
-        promo.discount_type = next_type
-        promo.discount_value = next_value
-        if "minOrderVnd" in fields and body.minOrderVnd is not None:
-            promo.min_order_vnd = int(body.minOrderVnd)
-        if "venueName" in fields and body.venueName is not None:
-            promo.venue_name = body.venueName.strip()
-        if "courtScope" in fields and body.courtScope is not None:
-            promo.court_scope = body.courtScope.strip()
-        if "timeWindow" in fields and body.timeWindow is not None:
-            promo.time_window = body.timeWindow.strip()
-        if "totalQuantity" in fields and body.totalQuantity is not None:
-            promo.total_quantity = body.totalQuantity
-        if "perCustomerLimit" in fields and body.perCustomerLimit is not None:
-            promo.per_customer_limit = body.perCustomerLimit
-        promo.start_date = next_start
-        promo.end_date = next_end
-        if "status" in fields and body.status is not None:
-            promo.status = body.status
-        promo.updated_at = now
-        db.flush()
-        dto = _to_promotion_dto(promo)
         db.commit()
         return dto
     except Exception:

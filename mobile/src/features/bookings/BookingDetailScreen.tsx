@@ -18,7 +18,7 @@ const paymentStatuses = { PENDING: 'Chờ thanh toán', PAID: 'Đã thanh toán'
 export function BookingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const c = useDesignColors();
-  const { column } = usePageLayout();
+  const { column, compact } = usePageLayout();
   const query = useBookingDetail(id);
   const booking = query.data;
   const { session } = useSession();
@@ -43,13 +43,13 @@ export function BookingDetailScreen() {
   ] : [];
   const allowed = booking?.canCancel === true;
   const footer = booking && Boolean(allowed || booking.canResumePayment || phone) && <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.line }}>
-    <View style={[column, styles.footer]}>
+    <View style={[column, styles.footer, compact && { flexDirection: 'column' }]}>
       {booking.canResumePayment ? (
         <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/booking/[bookingId]', params: { bookingId: id } })}
           style={[styles.button, { borderWidth: 1, borderColor: c.line }]}>
           <Icon source="qrcode" size={15} color={c.ink} /><Text style={[styles.value, { color: c.ink }]}>Thanh toán ngay</Text>
         </Pressable>
-      ) : allowed && <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/bookings/cancel/[id]', params: { id } })}
+      ) : allowed && <Pressable accessibilityRole="button" accessibilityLabel="Hủy lịch" onPress={() => router.push({ pathname: '/bookings/cancel/[id]', params: { id } })}
         style={[styles.button, { borderWidth: 1, borderColor: c.line }]}>
         <Icon source="close" size={15} color={c.ink} /><Text style={[styles.value, { color: c.ink }]}>Hủy lịch</Text>
       </Pressable>}
@@ -120,5 +120,5 @@ const styles = StyleSheet.create({
   small: { fontFamily: fontFamily.regular, fontSize: 11.5 },
   policy: { padding: 13, gap: 7, borderRadius: 14 },
   footer: { flexDirection: 'row', gap: 10, paddingVertical: 12 },
-  button: { flex: 1, minHeight: 50, padding: 8, gap: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+  button: { flexGrow: 1, flexBasis: 0, minHeight: 50, padding: 8, gap: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
 });

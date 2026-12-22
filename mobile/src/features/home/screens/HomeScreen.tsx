@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Icon, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -24,37 +24,20 @@ import { usePageLayout } from '@/theme/usePageLayout';
 
 type Props = { fullName?: string; avatarUrl?: string | null; onGuestLogin?: () => void };
 
-function dateOptions(today: string, language: string, todayLabel: string) {
-  const weekdays = language === 'en'
-    ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-    : ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-  return Array.from({ length: 5 }, (_, offset) => {
-    const day = new Date(today);
-    day.setUTCDate(day.getUTCDate() + offset);
-    const key = day.toISOString().slice(0, 10);
-    const label = offset === 0 ? todayLabel : weekdays[day.getUTCDay()];
-    return { key, label, short: key.slice(8) + '/' + key.slice(5, 7) };
-  });
-}
-
 export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
-  const { column, gap, contentWidth, effectiveContentWidth } = usePageLayout({ spacing: 16 });
+  const { column, gap, contentWidth } = usePageLayout({ spacing: 16 });
   const colors = useDesignColors();
   const styles = makeStyles(colors);
   const { session } = useSession();
-  const { t, language } = useOptionalTranslation();
+  const { t } = useOptionalTranslation();
   const signedIn = Boolean(session?.accessToken && !onGuestLogin);
   const [now, setNow] = useState(() => new Date());
-  const [selection, setSelection] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   useEffect(() => {
     const interval = setInterval(() => setNow(new Date()), 60000);
     return () => clearInterval(interval);
   }, []);
   const today = vietnamDateKey(now);
-  const days = dateOptions(today, language, t('bookings.today'));
-  const selected = days.find(day => day.key === selection) ?? days[0];
-  const dateParam = selected.key === today ? {} : { date: selected.key };
   const upcoming = useQuery({
     queryKey: ['bookings', session?.userId, 'home'],
     enabled: signedIn,
@@ -76,7 +59,6 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
       setRefreshing(false);
     }
   }
-  const wideDates = effectiveContentWidth < 290;
   const bookingError = signedIn && upcoming.isError && !next;
   const checking = signedIn && upcoming.isLoading;
   const bookingDate = next && (vietnamDateKey(new Date(next.startAt)) === today ? t('bookings.today') : dateLabel(next.startAt));
@@ -108,9 +90,6 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
         <MotionPressable accessibilityRole="button" style={styles.hero} disabled={checking}
           onPress={next ? () => router.push({ pathname: '/bookings/detail/[id]', params: { id: next.id } })
             : bookingError ? () => void upcoming.refetch() : openSearch}>
-          {!next && <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <Image source={require('../../../../assets/welcome-pen.jpg')} style={styles.backdrop} />
-          </View>}
           <View style={styles.row}>
             <Text style={styles.eyebrow}>{next ? t('home.soon') : t('home.schedule')}</Text>
             {next ? <View style={styles.pill}>
@@ -131,19 +110,6 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
           </View>
         </MotionPressable>
 
-        <ScrollView horizontal scrollEnabled={wideDates} showsHorizontalScrollIndicator={false}
-          contentContainerStyle={[styles.dates, !wideDates && styles.flex]}>
-          {days.map(day => {
-            const active = selected.key === day.key;
-            return <MotionPressable key={day.key} accessibilityRole="button" accessibilityState={{ selected: active }}
-              accessibilityLabel={t('home.selectDate') + ' ' + day.short} onPress={() => setSelection(day.key)}
-              style={[styles.date, wideDates && styles.scrollDate, active && styles.selected]}>
-              <Text style={[styles.weekday, active && styles.selectedDay]}>{day.label}</Text>
-              <Text style={[styles.number, active && styles.selectedNumber]}>{day.short}</Text>
-            </MotionPressable>;
-          })}
-        </ScrollView>
-
         <View style={styles.row}>
           <Text style={[styles.heading, styles.flex]}>{(first?.distanceKm ?? 0) > 0 ? t('home.nearby') : t('home.explore')}</Text>
           <MotionPressable accessibilityRole="button" onPress={openSearch} style={styles.all} hitSlop={8}>
@@ -157,7 +123,7 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
             <View key={venue.id} style={{ width: contentWidth }}>
               <View style={styles.banner}>
                 <MotionPressable accessibilityRole="button" style={{ gap: 10 }}
-                  onPress={() => router.push({ pathname: '/venues/[id]', params: { id: venue.id, ...dateParam } })}>
+                  onPress={() => router.push({ pathname: '/venues/[id]', params: { id: venue.id } })}>
                   <CourtPhoto url={venue.coverUrl} name={venue.name} wide />
                   <View style={styles.counter}>
                     <Text style={styles.actionText}>{index + 1} / {venues.data.length}</Text>
@@ -174,7 +140,7 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
                 <View style={[styles.meta, { paddingHorizontal: 14, justifyContent: 'space-between' }]}>
                   <Text style={styles.price}>{formatVnd(venue.minPriceVnd)}{t('home.perHour')}</Text>
                   <MotionPressable accessibilityRole="button" style={styles.action}
-                    onPress={() => router.push({ pathname: '/venues/[id]/availability', params: { id: venue.id, date: selected.key } })}>
+                    onPress={() => router.push({ pathname: '/venues/[id]/availability', params: { id: venue.id, date: today } })}>
                     <Text style={styles.actionText}>{t('home.viewSchedule')}</Text>
                     <Icon source="arrow-right" color="#FFFFFF" size={15} />
                   </MotionPressable>
@@ -263,7 +229,6 @@ const makeStyles = (c: ReturnType<typeof useDesignColors>) => StyleSheet.create(
     backgroundColor: c.surface, paddingHorizontal: 14, paddingVertical: 8, gap: 10 },
   searchText: { flex: 1, color: c.muted, fontSize: 13.5 },
   hero: { borderRadius: 20, backgroundColor: '#0C1311', padding: 16, gap: 12, overflow: 'hidden' },
-  backdrop: { width: '100%', height: '100%', opacity: 0.26 },
   eyebrow: { color: '#B5C5BD', fontSize: 10, letterSpacing: 1.5, fontFamily: fontFamily.semibold },
   pill: { backgroundColor: '#1C2A24', gap: 5, alignItems: 'center', flexDirection: 'row', borderRadius: 20, paddingVertical: 4, paddingHorizontal: 9 },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: lime },
@@ -271,14 +236,6 @@ const makeStyles = (c: ReturnType<typeof useDesignColors>) => StyleSheet.create(
   heroTitle: { fontFamily: fontFamily.semibold, fontSize: 15, color: '#FFFFFF' },
   heroSub: { color: '#CBDBD2', fontSize: 12 },
   arrow: { width: 34, height: 34, borderRadius: 18, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  dates: { flexDirection: 'row', gap: 8 },
-  date: { flex: 1, borderRadius: 12, paddingVertical: 10, gap: 3, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
-  scrollDate: { flex: 0, minWidth: 66, paddingHorizontal: 8 },
-  selected: { backgroundColor: c.ink },
-  weekday: { fontSize: 10.5, fontFamily: fontFamily.medium, color: c.muted },
-  selectedDay: { color: c.background },
-  number: { fontFamily: fontFamily.semibold, fontSize: 12.5, color: c.ink },
-  selectedNumber: { color: c.background },
   all: { flexDirection: 'row', gap: 2, alignItems: 'center', minHeight: 28 },
   venueName: { fontFamily: fontFamily.semibold, fontSize: 13.5, color: c.ink },
   meta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 4, alignItems: 'center' },

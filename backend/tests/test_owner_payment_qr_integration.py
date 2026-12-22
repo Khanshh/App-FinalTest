@@ -9,7 +9,6 @@ from pydantic import SecretStr
 from sqlalchemy import create_engine, delete, select, update
 from sqlalchemy.orm import Session
 
-from app.account.models import OwnerPromotion
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.identity.models import AuthSession, User, UserRole
@@ -61,44 +60,10 @@ def platform_api(test_database_url):
     finally:
         ids = [user_id for user_id, _ in identities]
         with Session(engine) as db, db.begin():
-            db.execute(delete(OwnerPromotion).where(OwnerPromotion.owner_id.in_(ids)))
             db.execute(delete(AuthSession).where(AuthSession.user_id.in_(ids)))
             db.execute(delete(UserRole).where(UserRole.user_id.in_(ids)))
             db.execute(delete(User).where(User.id.in_(ids)))
         engine.dispose()
-
-
-def test_customer_catalog_hides_drafts_and_owner_statistics(platform_api):
-    client, _, ((_, owner), _, (_, customer), _) = platform_api
-    url = "/api/v1/promotions"
-    assert client.get(url).status_code == 401
-    assert client.get("/api/v1/owner/promotions", headers=customer).status_code == 403
-    ids = {}
-    for status in ("DRAFT", "ACTIVE", "UPCOMING", "ENDED"):
-        res = client.post(
-            "/api/v1/owner/promotions",
-            headers=owner,
-            json={
-                "title": status,
-                "discountType": "PERCENT",
-                "discountValue": "10",
-                "venueName": "Test",
-                "courtScope": "1",
-                "timeWindow": "10:00-11:00",
-                "totalQuantity": 10,
-                "status": status,
-                "startDate": "2026-01-01",
-                "endDate": "2026-12-31",
-            },
-        )
-        assert res.status_code == 201, res.text
-        ids[status] = res.json()["id"]
-    catalog = {item["id"]: item for item in client.get(url, headers=customer).json()}
-    assert ids["DRAFT"] not in catalog
-    for status in ("ACTIVE", "UPCOMING", "ENDED"):
-        item = catalog[ids[status]]
-        assert item["remaining"] == 10
-        assert not {"updatedAt", "ownerId", "usedCount", "totalQuantity"} & item.keys()
 
 
 @pytest.fixture

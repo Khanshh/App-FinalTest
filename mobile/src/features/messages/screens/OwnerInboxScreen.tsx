@@ -1,3 +1,4 @@
+import { inboxTabs } from '../inboxTabs';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
@@ -207,11 +208,7 @@ const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.cr
   title: { color: colors.ink, letterSpacing: -0.6, fontSize: 24, fontWeight: '600' },
   replyNotice: { marginTop: 14, paddingHorizontal: 12, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.accentSoft, borderRadius: 14 },
   noticeTitle: { flex: 1, color: colors.accent, fontSize: 12, fontWeight: '600' },
-  segments: { marginTop: 14, marginBottom: 14, flexDirection: 'row', gap: 4, padding: 4, backgroundColor: colors.surface, borderRadius: 14 },
-  segment: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderRadius: 10 },
-  segmentSelected: { backgroundColor: colors.background },
-  filterText: { textAlign: 'center', color: colors.muted, fontSize: 11.5, fontWeight: '500' },
-  filterTextSelected: { color: colors.ink, fontWeight: '600' },
+  ...inboxTabs(colors),
   list: { flex: 1 },
   listContent: { flexGrow: 1, paddingBottom: spacing.md },
   row: { minHeight: 64, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12 },

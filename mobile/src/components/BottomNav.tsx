@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { router, usePathname } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { Icon, Text, useTheme } from 'react-native-paper';
@@ -35,6 +36,7 @@ export function BottomNav({ owner = false, isGuest = false, compact = false, out
   outline?: boolean;
 }) {
   const active = mainTabForPath(usePathname());
+  const openingInbox = useRef(false);
   const theme = useTheme();
   const { column } = usePageLayout({ inset: 12 });
   const { t } = useOptionalTranslation();
@@ -42,6 +44,12 @@ export function BottomNav({ owner = false, isGuest = false, compact = false, out
   function handlePress(tab: (typeof TABS)[number]) {
     if (tab.key === active) {
       return;
+    }
+    // A second tap can arrive before Expo Router commits the first replace.
+    if (tab.key === 'messages') {
+      if (openingInbox.current) return;
+      openingInbox.current = true;
+      setTimeout(() => { openingInbox.current = false; }, 650);
     }
     if (tab.key === 'home' && isGuest) {
       router.replace({ pathname: '/', params: { screen: 'guest' } });
