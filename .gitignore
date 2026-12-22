@@ -53,6 +53,8 @@ local.properties
 nhan/
 
 # Local AI skills and Pendev reference files
+/.agent/skills/design-taste-frontend/
+/.agent/skills/impeccable/
 /.agents/skills/
 /pendev/
 
