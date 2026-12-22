@@ -95,6 +95,11 @@ export function UsersPage() {
         <Spin />
       ) : (
         <div className="users-grid">
+          {users.length > 0 && (
+            <div className="directory-head" aria-hidden="true">
+              <span>Người dùng</span><span>Lịch đặt</span><span>Vai trò</span>
+            </div>
+          )}
           {users.length === 0 ? (
             <div className="users-empty">Không tìm thấy người dùng phù hợp.</div>
           ) : (
@@ -108,12 +113,8 @@ export function UsersPage() {
                 <span className="users-avatar" aria-hidden="true">
                   {getInitial(user.name)}
                 </span>
-                <span className="users-info">
-                  <span className="users-name">{user.name}</span>
-                  <span className="users-meta">
-                    {user.roles.includes('ADMIN') ? 'Admin' : user.isOwner ? 'Chủ sân' : 'Khách'} · {user.bookingCount} lượt đặt
-                  </span>
-                </span>
+                <span className="users-name">{user.name}</span>
+                <span className="users-meta">{user.bookingCount} lượt đặt</span>
                 <span
                   className={
                     user.isOwner

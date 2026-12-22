@@ -162,7 +162,7 @@ export function ApplicationDetailPage() {
             )}
             <div className="app-detail-photos">
               {Array.from({ length: photoSlots }).map((_, idx) => (
-                <div key={idx} className="app-detail-photo-box" aria-label={`Ảnh cơ sở ${idx + 1}`}>
+                <div key={idx} className="app-detail-photo-box" role="img" aria-label={`Ảnh cơ sở ${idx + 1}`}>
                   <ImagePlaceholderIcon />
                 </div>
               ))}
@@ -178,7 +178,7 @@ export function ApplicationDetailPage() {
             </div>
             <div className="app-detail-doc-thumbs">
               {application.documents.map(doc => (
-                <div key={doc.id} className="app-detail-doc-box" aria-label={doc.title}>
+                <div key={doc.id} className="app-detail-doc-box" role="img" aria-label={doc.title}>
                   <ImagePlaceholderIcon />
                 </div>
               ))}

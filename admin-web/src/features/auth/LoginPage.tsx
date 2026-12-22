@@ -1,6 +1,6 @@
 import { Alert, Button, Form, Input, Space, Typography } from 'antd';
 
-import court from './assets/onboarding-court.png';
+import { Flight, Wordmark } from '../../components/Brand';
 import { useSession } from './SessionProvider';
 import './login.css';
 
@@ -20,10 +20,8 @@ export function LoginPage() {
   return (
     <main className="login-page">
       <aside className="login-hero" aria-label="SHUTTLE">
-        <div className="login-brand">
-          <span aria-hidden="true" className="login-icon">{'\u{F0851}'}</span> SHUTTLE
-        </div>
-        <img className="login-art" src={court} alt="" />
+        <Wordmark />
+        <Flight />
       </aside>
       <section className="login-sheet" aria-labelledby="login-title">
         <div className="login-panel">
@@ -60,6 +58,7 @@ export function LoginPage() {
               </Form.Item>
               <Button block type="primary" htmlType="submit" size="large" loading={busy}>
                 {submitLabel}
+                <svg className="login-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
               </Button>
             </Form>
           )}

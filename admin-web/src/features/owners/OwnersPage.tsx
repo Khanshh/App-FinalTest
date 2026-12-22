@@ -95,6 +95,11 @@ export function OwnersPage() {
         <Spin />
       ) : (
         <div className="owners-grid">
+          {owners.length > 0 && (
+            <div className="directory-head" aria-hidden="true">
+              <span>Chủ sân</span><span>Cơ sở</span><span>Liên hệ</span>
+            </div>
+          )}
           {owners.length === 0 ? (
             <div className="owners-empty">Không tìm thấy chủ sân phù hợp.</div>
           ) : (
@@ -108,12 +113,9 @@ export function OwnersPage() {
                 <span className="owners-avatar" aria-hidden="true">
                   {getInitial(owner.name)}
                 </span>
-                <span className="owners-info">
-                  <span className="owners-name">{owner.name}</span>
-                  <span className="owners-meta">
-                    {owner.facilityCount} cơ sở · {owner.phone ?? owner.email}
-                  </span>
-                </span>
+                <span className="owners-name">{owner.name}</span>
+                <span className="owners-meta">{owner.facilityCount} cơ sở</span>
+                <span className="owners-contact">{owner.phone ?? owner.email}</span>
                 <ChevronRightIcon />
               </button>
             ))

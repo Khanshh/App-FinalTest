@@ -19,7 +19,7 @@ function DailyChart({ daily }: Pick<RevenuePageData, 'daily'>) {
     <section className="revenue-panel" aria-labelledby="daily-title">
       <h2 id="daily-title">Thu theo ngày</h2>
       <p>Chỉ hiển thị ngày có giao dịch thành công</p>
-      <div className="revenue-scroll">
+      <div className="revenue-scroll" tabIndex={0} role="region" aria-labelledby="daily-title">
         <ol className="revenue-chart">
           {daily.map(({ day, amountVnd }) => (
             <li key={day}>
@@ -107,10 +107,10 @@ export function RevenuePage() {
         <section className="revenue-panel" aria-labelledby="receipts-title">
           <h2 id="receipts-title">Giao dịch thành công</h2>
           {data.totalElements === 0 ? <p role="status">Chưa có giao dịch trong khoảng đã chọn.</p> : <>
-            <div className="revenue-scroll">
+            <div className="revenue-scroll" tabIndex={0} role="region" aria-labelledby="receipts-title">
               <table aria-labelledby="receipts-title">
                 <thead><tr>
-                  <th>Thời điểm thu</th><th>Mã đơn</th><th>Cơ sở / Sân</th><th>Mã thanh toán</th><th>Số tiền</th>
+                  <th scope="col">Thời điểm thu</th><th scope="col">Mã đơn</th><th scope="col">Cơ sở / Sân</th><th scope="col">Mã thanh toán</th><th scope="col">Số tiền</th>
                 </tr></thead>
                 <tbody>
                   {data.items.map(item => <tr key={item.reference}>

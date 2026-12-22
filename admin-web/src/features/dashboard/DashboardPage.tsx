@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { useSession } from '../auth/SessionProvider';
 import { getAdminSummary } from './api';
+import { Flight } from '../../components/Brand';
 import './dashboard.css';
 
 function ShieldCheckIcon() {
@@ -126,6 +127,7 @@ export function DashboardPage() {
       <div className="account-grid">
         <div className="account-col">
           <div className="account-profile-card">
+            <Flight />
             <div className="account-avatar" aria-hidden="true">AD</div>
             <div className="account-profile-info">
               <div className="account-profile-name">Quản trị viên</div>

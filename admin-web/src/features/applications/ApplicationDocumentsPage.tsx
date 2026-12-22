@@ -255,8 +255,8 @@ export function ApplicationDocumentsPage() {
                       <span
                         className={
                           doc.viewedByAdmin
-                            ? 'applications-badge applications-badge-pending'
-                            : 'applications-badge applications-badge-rejected'
+                            ? 'applications-badge applications-badge-approved'
+                            : 'applications-badge applications-badge-pending'
                         }
                       >
                         {doc.viewedByAdmin ? 'Đã xem' : 'Chưa xem'}

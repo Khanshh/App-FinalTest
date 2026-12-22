@@ -124,6 +124,9 @@ export function ApplicationRejectPage() {
           <div className="app-reject-textarea-wrap">
             <textarea
               id="reject-reason"
+              aria-required="true"
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? 'reject-error' : undefined}
               className="app-reject-textarea"
               maxLength={200}
               rows={4}
@@ -137,7 +140,7 @@ export function ApplicationRejectPage() {
             <div className="app-reject-counter">{reason.length}/200</div>
           </div>
           {error && (
-            <p className="app-reject-error" role="alert">
+            <p id="reject-error" className="app-reject-error" role="alert">
               {error}
             </p>
           )}
@@ -152,6 +155,7 @@ export function ApplicationRejectPage() {
                 <button
                   key={item}
                   type="button"
+                  aria-pressed={active}
                   className={active ? 'app-reject-chip app-reject-chip-active' : 'app-reject-chip'}
                   onClick={() => {
                     setReason(item);
