@@ -20,7 +20,7 @@ import { BottomNav } from '@/components/BottomNav';
 import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
 import { useOptionalOwner } from '@/features/owner/OwnerProvider';
-import { fontFamily, spacing } from '@/theme/theme';
+import { pageHeading, fontFamily, apricot, spacing } from '@/theme/theme';
 import { fetchBookingStats } from '../api';
 import { useAccount } from '../AccountProvider';
 import type { AccountRoleView } from '../types';
@@ -44,7 +44,7 @@ function MenuRow({ icon, title, subtitle, onPress }: MenuRowProps) {
       accessibilityRole="button"
     >
       <View style={styles.menuLeft}>
-        <Icon source={icon} size={20} color={theme.colors.onSurfaceVariant} />
+        <Icon source={icon} size={22} color={theme.colors.primary} />
         <View style={styles.menuTextGroup}>
           <Text variant="bodyLarge" style={{ color: theme.colors.onSurface }}>
             {title}
@@ -124,8 +124,8 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
       </View>
 
       <Card
-        mode="outlined"
-        style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
+        mode="contained"
+        style={styles.profileCard}
         onPress={() => session
           ? router.push('/account/profile')
           : router.push({ pathname: '/', params: { screen: 'login' } })}
@@ -133,26 +133,26 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
         <Card.Content style={styles.profileRow}>
           <ProfileAvatar name={profile.fullName} url={profile.avatarUrl} token={session?.accessToken} />
           <View style={styles.profileInfo}>
-            <Text variant="titleMedium" style={[styles.bold, { color: theme.colors.onSurface }]}>
+            <Text variant="titleLarge" style={[styles.bold, styles.profileName]}>
               {profile.fullName || profile.email || t('common.guest')}
             </Text>
-            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+            {(profile.phone || session?.email || profile.email) ? <Text variant="bodySmall" style={{ color: '#DBEBE5' }}>
               {profile.phone || session?.email || profile.email}
-            </Text>
-            <View style={styles.badgeRow}>
+            </Text> : null}
+            {session && <View style={styles.badgeRow}>
               <View
-                style={[styles.roleBadge, { backgroundColor: theme.colors.primaryContainer }]}
+                style={[styles.roleBadge, { backgroundColor: apricot }]}
               >
-                <Text variant="labelSmall" style={{ color: theme.colors.onPrimaryContainer }}>
-                  {!session ? t('common.guest') : isOwnerView ? t('account.roleOwner') : t('account.roleCustomer')}
+                <Text variant="labelSmall" style={{ color: '#09221B' }}>
+                  {isOwnerView ? t('account.roleOwner') : t('account.roleCustomer')}
                 </Text>
               </View>
-              <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                {session && t('common.loggedIn')}
+              <Text variant="labelSmall" style={{ color: '#DBEBE5' }}>
+                {t('common.loggedIn')}
               </Text>
-            </View>
+            </View>}
           </View>
-          <Icon source="chevron-right" size={22} color={theme.colors.onSurfaceVariant} />
+          <Icon source="chevron-right" size={22} color="#DBEBE5" />
         </Card.Content>
       </Card>
 
@@ -236,14 +236,14 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
         style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
       >
         {isOwnerView ? (
-          <>
+          <View>
             <MenuRow
               icon="bell-outline"
               title={t('account.notifications')}
               onPress={() => router.push('/notifications')}
             />
             <Divider />
-          </>
+          </View>
         ) : null}
         <MenuRow
           icon="cog-outline"
@@ -257,20 +257,21 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
           onPress={() => router.push('/account/help')}
         />
         {!isOwnerView ? (
-          <>
+          <View>
             <Divider />
             <MenuRow
               icon="file-document-outline"
               title={t('account.termsPolicy')}
               onPress={() => setNotice(t('account.termsPolicy'))}
             />
-          </>
+          </View>
         ) : null}
       </Card>
 
       <Button
-        mode="outlined"
-        textColor={theme.colors.error}
+        mode={session ? 'outlined' : 'contained'}
+        contentStyle={{ minHeight: 52 }}
+        textColor={session ? theme.colors.error : theme.colors.onPrimary}
         style={[styles.logoutBtn, { borderColor: theme.colors.outlineVariant }]}
         onPress={() => session ? setLogoutOpen(true) : router.push({ pathname: '/', params: { screen: 'login' } })}
       >
@@ -302,15 +303,17 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
 const styles = StyleSheet.create({
   topHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   topActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  iconButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  heading: { fontFamily: fontFamily.semibold, fontSize: 24, flexShrink: 1 },
+  iconButton: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  heading: { ...pageHeading, flexShrink: 1 },
   bold: { fontFamily: fontFamily.semibold },
-  card: { borderRadius: 18, overflow: 'hidden' },
-  profileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  card: { borderRadius: 9, overflow: 'hidden' },
+  profileName: { fontSize: 21, lineHeight: 29, color: '#FFFFFF' },
+  profileCard: { backgroundColor: '#0A3328', borderRadius: 9, borderWidth: 0 },
+  profileRow: { paddingVertical: 20, flexDirection: 'row', alignItems: 'center', gap: 12 },
   profileInfo: { flex: 1, minWidth: 0, gap: 3 },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, marginTop: 4 },
-  roleBadge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999 },
-  statsRow: { flexDirection: 'row', borderRadius: 18, paddingVertical: 14 },
+  roleBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
+  statsRow: { flexDirection: 'row', borderRadius: 9, paddingVertical: 14 },
   statBox: {
     flex: 1,
     minWidth: 0,
@@ -318,7 +321,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
   },
-  highlightCard: { borderRadius: 18 },
+  highlightCard: { borderRadius: 9 },
   highlightRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   menuRow: {
     flexDirection: 'row',
@@ -329,5 +332,5 @@ const styles = StyleSheet.create({
   },
   menuLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1, minWidth: 0 },
   menuTextGroup: { flex: 1, minWidth: 0, gap: 2 },
-  logoutBtn: { borderRadius: 14, marginTop: spacing.xs },
+  logoutBtn: { borderRadius: 9, marginTop: spacing.xs },
 });

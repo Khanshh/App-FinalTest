@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button } from 'react-native-paper';
+import { MotionButton as Button } from '@/components/Motion';
 
 import { radius, spacing, touchTarget, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
@@ -42,11 +42,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingVertical: spacing.sm,
+    paddingVertical: 12,
   },
   stacked: { flexDirection: 'column', alignItems: 'stretch' },
   summary: { flex: 1, minWidth: 0, gap: spacing.xs },
   stackedSummary: { alignSelf: 'stretch', gap: spacing.xs },
   button: { borderRadius: radius.control },
-  buttonContent: { minHeight: touchTarget, paddingHorizontal: spacing.sm },
+  buttonContent: { minHeight: touchTarget + 4, paddingHorizontal: spacing.sm },
 });

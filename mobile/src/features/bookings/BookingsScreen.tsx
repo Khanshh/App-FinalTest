@@ -1,14 +1,15 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text as NativeText, View } from 'react-native';
+import { FlatList, StyleSheet, Text as NativeText, View } from 'react-native';
+import { MotionPressable as Pressable } from '@/components/Motion';
 import { Button, Icon, Text, useTheme } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomNav } from '@/components/BottomNav';
 import { FeedbackState } from '@/components/FeedbackState';
 import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useSession } from '@/features/auth/SessionProvider';
-import { fontFamily, useDesignColors } from '@/theme/theme';
+import { pageHeading, fontFamily, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { bookingsApi, type Booking, type Tab } from './api';
 import { timeLabel, vietnamDateKey } from './time';
@@ -79,6 +80,7 @@ function PastCard({ item }: { item: Booking }) {
   const shortDate = vietnamDateKey(date).slice(5).split('-').reverse().join('/');
   const length = Math.round((Date.parse(item.endAt) - date.getTime()) / 60000);
   const duration = length < 60 ? length + ' phút' : Math.floor(length / 60) + 'g' + (length % 60 || '');
+  const { compact } = usePageLayout();
   const { review, canReview } = item;
   function openReview() {
     router.push({ pathname: '/bookings/[bookingId]', params: { bookingId: item.id,
@@ -99,15 +101,15 @@ function PastCard({ item }: { item: Booking }) {
       </View>
     </Pressable>
     <View style={{ height: 1, backgroundColor: c.line }} />
-    <View style={styles.foot}>
-      <View style={styles.details}>{review ? <>
+    <View style={[styles.foot, compact && styles.stacked]}>
+      <View style={compact ? undefined : styles.details}>{review ? <>
         <View accessible accessibilityLabel={review.rating + ' trên 5 sao'} style={styles.stars}>
           {[1, 2, 3, 4, 5].map(star => <Icon key={star} source="star-outline" size={12} color={star <= review.rating ? c.accent : c.line} />)}
         </View>
         {!!review.comment && <NativeText numberOfLines={1} style={[styles.small, { maxWidth: 210, color: c.muted }]}>{review.comment}</NativeText>}
       </> : <NativeText style={[styles.small, { color: c.faint }]}>{canReview ? t('bookings.notReviewed') : t(statusKeys[item.status])}</NativeText>}</View>
       {(review || canReview) && <Pressable accessibilityRole="button" onPress={openReview} hitSlop={5}
-        style={!review && [styles.reviewButton, { backgroundColor: c.accent }]}>
+        style={[styles.reviewButton, !review && { backgroundColor: c.accent }]}>
         {!review && <Icon source="star-outline" size={12} color={c.onAccent} />}
         <NativeText style={[styles.actionLabel, { color: review ? c.accent : c.onAccent }]}>{review ? t('bookings.viewReview') : t('bookings.rateNow')}</NativeText>
       </Pressable>}
@@ -132,13 +134,13 @@ export function BookingsScreen() {
   const count = list.data?.pages[0]?.pendingReviewCount ?? 0;
   const dateForGroup = (item: Booking) => item.cancelledAt ?? item.startAt;
   return <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
-    <View style={[column, { gap, paddingTop: 2, paddingBottom: gap }]}>
+    <View style={[column, { gap, paddingTop: 8, paddingBottom: gap }]}>
       <Text accessibilityRole="header" style={styles.title}>{t('bookings.title')}</Text>
       <View style={[styles.tabs, { backgroundColor: c.surface }]}>{(Object.keys(tabKeys) as Tab[]).map(key =>
         <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: tab === key }}
-          onPress={() => { setTab(key); setPending(false); }} style={[styles.tab, tab === key && { backgroundColor: c.raised }]}>
-          <Text variant="labelMedium" style={[{ color: tab === key ? c.ink : c.muted }, {
-            lineHeight: 16, fontFamily: tab === key ? fontFamily.semibold : fontFamily.medium,
+          onPress={() => { setTab(key); setPending(false); }} style={[styles.tab, tab === key && { backgroundColor: c.accent }]}>
+          <Text variant="labelMedium" style={[{ color: tab === key ? c.onAccent : c.muted }, {
+            textAlign: 'center', fontSize: 13, lineHeight: 19, fontFamily: tab === key ? fontFamily.semibold : fontFamily.medium,
             fontWeight: 'normal', letterSpacing: 0, includeFontPadding: false,
           }]}>{t(tabKeys[key])}</Text>
         </Pressable>)}</View>
@@ -154,14 +156,14 @@ export function BookingsScreen() {
       renderItem={({ item, index }) => <View style={{ gap }}>
         {(!index || monthLabel(dateForGroup(items[index - 1]), t('bookings.monthPrefix')) !== monthLabel(dateForGroup(item), t('bookings.monthPrefix'))) &&
           <Text variant="labelSmall" style={{ letterSpacing: 1.2,
-            color: c.faint, fontFamily: fontFamily.semibold, fontWeight: 'normal', fontSize: 10.5, lineHeight: 14, includeFontPadding: false,
+            color: c.faint, fontFamily: fontFamily.semibold, fontWeight: 'normal', fontSize: 12, lineHeight: 17, includeFontPadding: false,
           }}>{monthLabel(dateForGroup(item), t('bookings.monthPrefix'))}</Text>}
         {tab === 'past' ? <PastCard item={item} /> : <ScheduleCard item={item} />}</View>}
       ListEmptyComponent={list.isPending ? <FeedbackState kind="loading" /> : list.isError ? <FeedbackState kind="error" message={list.error.message} onRetry={() => void list.refetch()} /> :
         <FeedbackState kind="empty" message={pending ? t('bookings.allReviewed') : `${t('bookings.emptyPrefix')} ${t(tabKeys[tab]).toLowerCase()}.`} />}
       ListFooterComponent={list.hasNextPage ? <Button loading={list.isFetchingNextPage} disabled={list.isFetching} onPress={() => void list.fetchNextPage()}>
         {list.isFetchNextPageError ? t('bookings.retryLoad') : t('bookings.loadMore')}</Button> : undefined} />
-    <BottomNav compact />
+    <BottomNav />
   </SafeAreaView>;
 }
 const styles = StyleSheet.create({
@@ -169,23 +171,24 @@ const styles = StyleSheet.create({
   times: { minWidth: 46, gap: 1 },
   divider: { width: 1, height: 46 },
   scheduleDetails: { flex: 1, minWidth: 0, gap: 4 },
-  start: { fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 19, letterSpacing: -0.3, includeFontPadding: false },
-  small: { fontFamily: fontFamily.regular, fontSize: 10.5, lineHeight: 14, includeFontPadding: false },
-  venue: { fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 17, letterSpacing: -0.2, includeFontPadding: false },
+  start: { fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 23, fontVariant: ['tabular-nums'], letterSpacing: -0.3, includeFontPadding: false },
+  small: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 17, includeFontPadding: false },
+  venue: { fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, letterSpacing: -0.2, includeFontPadding: false },
   pill: { borderRadius: 6, paddingVertical: 4, paddingHorizontal: 8 },
-  statusText: { fontSize: 9.5, lineHeight: 13, fontFamily: fontFamily.semibold, includeFontPadding: false },
-  extra: { fontSize: 9.5, lineHeight: 13, fontFamily: fontFamily.regular, includeFontPadding: false },
-  title: { fontFamily: fontFamily.semibold, fontSize: 24, letterSpacing: -0.9 },
+  statusText: { fontSize: 12, lineHeight: 17, fontFamily: fontFamily.semibold, includeFontPadding: false },
+  extra: { fontSize: 12, lineHeight: 17, fontFamily: fontFamily.regular, includeFontPadding: false },
+  title: { ...pageHeading, flexShrink: 1 },
   tabs: { flexDirection: 'row', padding: 4, borderRadius: 12, gap: 4 },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, borderRadius: 9 },
+  tab: { minHeight: 48, flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, borderRadius: 9 },
   card: { borderRadius: 16, padding: 14, gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   details: { flex: 1, minWidth: 0, gap: 3 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  stacked: { flexDirection: 'column', alignItems: 'stretch' },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   stars: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  reviewButton: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 9, paddingHorizontal: 13, paddingVertical: 7 },
-  actionLabel: { fontFamily: fontFamily.semibold, fontSize: 11, lineHeight: 15, includeFontPadding: false },
+  reviewButton: { minHeight: 44, justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 9, paddingHorizontal: 13, paddingVertical: 7 },
+  actionLabel: { fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 18, includeFontPadding: false },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 13, paddingHorizontal: 13, paddingVertical: 11 },
-  bannerText: { flex: 1, fontFamily: fontFamily.medium, fontSize: 11.5, lineHeight: 16, includeFontPadding: false },
+  bannerText: { flex: 1, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 19, includeFontPadding: false },
 });

@@ -1,7 +1,9 @@
-import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { KeyboardAvoidingView, Platform, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Button, Dialog, Icon, Portal, Snackbar, Text, useTheme } from 'react-native-paper';
+import { Button, Dialog, Icon, Portal, Snackbar, Text, useTheme, type MD3Theme } from 'react-native-paper';
+import { detailHeading, fontFamily, radius, touchTarget } from '@/theme/theme';
+import { usePageLayout } from '@/theme/usePageLayout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useSession } from '@/features/auth/SessionProvider';
@@ -52,6 +54,9 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
 }) {
   const router = useRouter();
   const theme = useTheme();
+  const { colors } = theme;
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { horizontalInset } = usePageLayout();
   const insets = useSafeAreaInsets();
   const { profile } = useAccount();
   const { session } = useSession();
@@ -195,15 +200,16 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
       : 'Đăng ký làm chủ sân';
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.surface }]}>
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) + 8 }]}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={[styles.root, { backgroundColor: colors.background }]}>
+      <View style={[styles.header, { paddingHorizontal: horizontalInset, paddingTop: Math.max(insets.top, 12) + 8 }]}>
         <Pressable
           onPress={() => router.back()}
-          style={[styles.backButton, { backgroundColor: '#F3F4F6' }]}
+          style={[styles.backButton, { backgroundColor: colors.surfaceVariant }]}
           accessibilityRole="button"
           accessibilityLabel="Quay lại"
         >
-          <Icon source="arrow-left" size={20} color="#111827" />
+          <Icon source="arrow-left" size={20} color={colors.onSurface} />
         </Pressable>
         <Text variant="titleMedium" style={styles.headerTitle}>
           {screenTitle}
@@ -211,13 +217,13 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingHorizontal: horizontalInset }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.partnerBanner}>
           <View style={styles.bannerIconWrap}>
-            <Icon source="storefront-outline" size={22} color="#176B50" />
+            <Icon source="storefront-outline" size={22} color={colors.primary} />
           </View>
           <View style={styles.bannerTextWrap}>
             <Text style={styles.bannerTitle}>Trở thành đối tác của Shuttle</Text>
@@ -234,7 +240,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
               value={applicantName}
               onChangeText={setApplicantName}
               placeholder="Nhập họ tên"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.onSurfaceVariant}
               style={styles.textInput}
             />
           </View>
@@ -249,7 +255,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
               keyboardType="phone-pad"
               maxLength={20}
               placeholder="Nhập số điện thoại liên hệ"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.onSurfaceVariant}
               style={styles.textInput}
             />
           </View>
@@ -265,7 +271,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
               value={venueName}
               onChangeText={setVenueName}
               placeholder="Nhập tên cơ sở"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.onSurfaceVariant}
               style={styles.textInput}
             />
           </View>
@@ -279,7 +285,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
               onChangeText={(text) => setHourlyPrice(formatVndInput(text))}
               keyboardType="numeric"
               placeholder="120.000"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.onSurfaceVariant}
               style={[styles.textInput, { flex: 1 }]}
             />
             <Text style={styles.unitSuffix}>đ / giờ</Text>
@@ -293,7 +299,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
               value={address}
               onChangeText={setAddress}
               placeholder="Nhập địa chỉ cơ sở"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.onSurfaceVariant}
               style={styles.textInput}
               multiline
             />
@@ -305,11 +311,11 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
           style={styles.attachmentCard}
           accessibilityRole="button"
         >
-          <Icon source="paperclip" size={20} color="#374151" />
+          <Icon source="paperclip" size={20} color={colors.onSurface} />
           <Text
             style={[
               styles.attachmentText,
-              { color: attachments.length > 0 ? '#176B50' : '#D9383A' },
+              { color: attachments.length > 0 ? colors.primary : colors.error },
             ]}
             numberOfLines={1}
           >
@@ -317,7 +323,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
               ? `Đã đính kèm ${attachments.length}/${MAX_ATTACHMENTS} ảnh & tài liệu`
               : 'Thêm ảnh sân và ảnh giấy tờ từ thiết bị'}
           </Text>
-          <Icon source="chevron-right" size={18} color="#9CA3AF" />
+          <Icon source="chevron-right" size={18} color={colors.onSurfaceVariant} />
         </Pressable>
 
         {imageAttachments.length > 0 ? (
@@ -332,7 +338,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
                   style={styles.thumbRemoveBtn}
                   accessibilityLabel="Xóa ảnh"
                 >
-                  <Icon source="close" size={12} color="#FFFFFF" />
+                  <Icon source="close" size={16} color="#FFFFFF" />
                 </Pressable>
               </View>
             ))}
@@ -346,7 +352,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
                 <Icon
                   source={item.kind === 'pdf' ? 'file-pdf-box' : 'file-document-outline'}
                   size={18}
-                  color={item.kind === 'pdf' ? '#DC2626' : '#176B50'}
+                  color={item.kind === 'pdf' ? colors.error : colors.primary}
                 />
                 <Text style={styles.fileChipText} numberOfLines={1}>
                   {item.name}
@@ -357,7 +363,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
                   }
                   accessibilityLabel="Xóa tệp đính kèm"
                 >
-                  <Icon source="close" size={16} color="#6B7280" />
+                  <Icon source="close" size={16} color={colors.onSurfaceVariant} />
                 </Pressable>
               </View>
             ))}
@@ -365,7 +371,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
         ) : null}
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+      <View style={[styles.footer, { paddingHorizontal: horizontalInset, paddingBottom: Math.max(insets.bottom, 16) }]}>
         <Text style={styles.footerHint}>
           Hồ sơ sẽ được gửi tới admin và phản hồi trong 24 giờ.
         </Text>
@@ -382,7 +388,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
           <Text style={styles.submitBtnText}>
             {editingApp ? 'Lưu & gửi lại hồ sơ' : 'Gửi hồ sơ cho admin'}
           </Text>
-          <Icon source="send-outline" size={18} color="#FFFFFF" />
+          <Icon source="send-outline" size={18} color={colors.onPrimary} />
         </Pressable>
       </View>
 
@@ -394,7 +400,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
         >
           <Dialog.Title style={styles.pickerTitle}>Ảnh sân & giấy tờ xác minh</Dialog.Title>
           <Dialog.Content style={styles.pickerOptions}>
-            <Text variant="bodySmall" style={{ color: '#6B7280', marginBottom: 4 }}>
+            <Text variant="bodySmall" style={{ color: colors.onSurfaceVariant, marginBottom: 4 }}>
               Chọn ảnh sân hoặc ảnh chụp giấy tờ. Mỗi ảnh tối đa 5 MiB.
             </Text>
 
@@ -403,14 +409,14 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
               style={({ pressed }) => [styles.pickerRow, pressed && styles.pickerRowPressed]}
               accessibilityRole="button"
             >
-              <View style={[styles.pickerIconBox, { backgroundColor: '#E9F5EF' }]}>
-                <Icon source="image-multiple-outline" size={20} color="#176B50" />
+              <View style={[styles.pickerIconBox, { backgroundColor: colors.primaryContainer }]}>
+                <Icon source="image-multiple-outline" size={20} color={colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.pickerRowTitle}>Chọn ảnh từ thư viện</Text>
                 <Text style={styles.pickerRowSub}>Ảnh sân, không gian, bảng giá (JPG, PNG)</Text>
               </View>
-              <Icon source="chevron-right" size={18} color="#9CA3AF" />
+              <Icon source="chevron-right" size={18} color={colors.onSurfaceVariant} />
             </Pressable>
 
             <Pressable
@@ -418,14 +424,14 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
               style={({ pressed }) => [styles.pickerRow, pressed && styles.pickerRowPressed]}
               accessibilityRole="button"
             >
-              <View style={[styles.pickerIconBox, { backgroundColor: '#EEF2FF' }]}>
-                <Icon source="camera-outline" size={20} color="#3730A3" />
+              <View style={[styles.pickerIconBox, { backgroundColor: colors.primaryContainer }]}>
+                <Icon source="camera-outline" size={20} color={colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.pickerRowTitle}>Chụp ảnh bằng camera</Text>
                 <Text style={styles.pickerRowSub}>Chụp trực tiếp sân hoặc giấy tờ</Text>
               </View>
-              <Icon source="chevron-right" size={18} color="#9CA3AF" />
+              <Icon source="chevron-right" size={18} color={colors.onSurfaceVariant} />
             </Pressable>
 
             <Pressable
@@ -433,14 +439,14 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
               style={({ pressed }) => [styles.pickerRow, pressed && styles.pickerRowPressed]}
               accessibilityRole="button"
             >
-              <View style={[styles.pickerIconBox, { backgroundColor: '#FEF2F2' }]}>
-                <Icon source="file-pdf-box" size={20} color="#DC2626" />
+              <View style={[styles.pickerIconBox, { backgroundColor: colors.errorContainer }]}>
+                <Icon source="file-pdf-box" size={20} color={colors.error} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.pickerRowTitle}>Chọn ảnh từ tệp</Text>
                 <Text style={styles.pickerRowSub}>JPEG, PNG hoặc WebP</Text>
               </View>
-              <Icon source="chevron-right" size={18} color="#9CA3AF" />
+              <Icon source="chevron-right" size={18} color={colors.onSurfaceVariant} />
             </Pressable>
           </Dialog.Content>
           <Dialog.Actions>
@@ -452,11 +458,11 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
       <Snackbar visible={Boolean(errorMessage)} onDismiss={() => setErrorMessage('')} duration={2800}>
         {errorMessage}
       </Snackbar>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: MD3Theme['colors']) => StyleSheet.create({
   root: { flex: 1 },
   header: {
     flexDirection: 'row',
@@ -466,17 +472,13 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: touchTarget,
+    height: touchTarget,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: {
-    fontWeight: '700',
-    color: '#111827',
-    fontSize: 18,
-  },
+  headerTitle: { ...detailHeading, color: colors.onSurface },
   content: {
     paddingHorizontal: 20,
     paddingBottom: 24,
@@ -486,7 +488,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    backgroundColor: '#E9F5EF',
+    backgroundColor: colors.primaryContainer,
     borderRadius: 16,
     padding: 14,
   },
@@ -494,56 +496,60 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bannerTextWrap: { flex: 1, gap: 3 },
-  bannerTitle: { fontWeight: '700', fontSize: 14, color: '#111827' },
-  bannerSubtitle: { fontSize: 12, lineHeight: 17, color: '#4B5563' },
+  bannerTitle: { fontFamily: fontFamily.semibold, fontSize: 14, color: colors.onSurface },
+  bannerSubtitle: { fontSize: 13, lineHeight: 17, color: colors.onSurfaceVariant },
   fieldGroup: { gap: 6 },
-  fieldLabel: { fontSize: 13, fontWeight: '600', color: '#4B5563' },
+  fieldLabel: { fontSize: 14, fontFamily: fontFamily.semibold, color: colors.onSurface },
   inputBox: {
-    backgroundColor: '#F3F4F6',
-    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    backgroundColor: colors.surfaceVariant,
+    borderRadius: radius.control,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   inputBoxRow: {
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F3F4F6',
-    borderRadius: 14,
+    backgroundColor: colors.surfaceVariant,
+    borderRadius: radius.control,
     paddingHorizontal: 14,
     paddingVertical: 12,
     gap: 8,
   },
   textInput: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: '#111827',
+    fontSize: 16,
+    fontFamily: fontFamily.medium,
+    color: colors.onSurface,
     padding: 0,
   },
-  unitSuffix: { fontSize: 13, color: '#6B7280', fontWeight: '500' },
+  unitSuffix: { fontSize: 14, color: colors.onSurfaceVariant, fontFamily: fontFamily.medium },
   attachmentCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 14,
+    borderColor: colors.outlineVariant,
+    borderRadius: radius.control,
     paddingHorizontal: 14,
     paddingVertical: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
   },
-  attachmentText: { flex: 1, fontSize: 13, fontWeight: '500' },
+  attachmentText: { flex: 1, fontSize: 14, fontFamily: fontFamily.medium },
   thumbGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   thumbItem: {
     width: 72,
     height: 72,
     borderRadius: 12,
     overflow: 'hidden',
-    backgroundColor: '#F3F4F6',
+    backgroundColor: colors.surfaceVariant,
     position: 'relative',
   },
   thumbImage: { width: '100%', height: '100%' },
@@ -563,25 +569,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: colors.surfaceVariant,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: colors.outlineVariant,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  fileChipText: { flex: 1, fontSize: 13, fontWeight: '500', color: '#111827' },
+  fileChipText: { flex: 1, fontSize: 14, fontFamily: fontFamily.medium, color: colors.onSurface },
   footer: {
     borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
+    borderTopColor: colors.surfaceVariant,
     paddingHorizontal: 20,
     paddingTop: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     gap: 10,
   },
   footerHint: {
-    fontSize: 11,
-    color: '#6B7280',
+    fontSize: 12,
+    color: colors.onSurfaceVariant,
     textAlign: 'center',
   },
   submitBtn: {
@@ -589,29 +595,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#176B50',
-    borderRadius: 14,
+    backgroundColor: colors.primary,
+    borderRadius: radius.control,
     paddingVertical: 15,
   },
   submitBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 15,
+    color: colors.onPrimary,
+    fontFamily: fontFamily.semibold,
+    fontSize: 16,
   },
-  pickerDialog: { borderRadius: 20, backgroundColor: '#FFFFFF' },
-  pickerTitle: { fontSize: 18, fontWeight: '700', color: '#111827' },
+  pickerDialog: { borderRadius: 20, backgroundColor: colors.surface },
+  pickerTitle: { fontSize: 20, fontFamily: fontFamily.semibold, color: colors.onSurface },
   pickerOptions: { gap: 10 },
   pickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     padding: 12,
-    borderRadius: 14,
-    backgroundColor: '#F9FAFB',
+    borderRadius: radius.control,
+    backgroundColor: colors.surfaceVariant,
     borderWidth: 1,
-    borderColor: '#F3F4F6',
+    borderColor: colors.surfaceVariant,
   },
-  pickerRowPressed: { backgroundColor: '#F3F4F6' },
+  pickerRowPressed: { backgroundColor: colors.surfaceVariant },
   pickerIconBox: {
     width: 40,
     height: 40,
@@ -619,6 +625,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pickerRowTitle: { fontSize: 14, fontWeight: '700', color: '#111827' },
-  pickerRowSub: { fontSize: 11, color: '#6B7280', marginTop: 1 },
+  pickerRowTitle: { fontSize: 14, fontFamily: fontFamily.semibold, color: colors.onSurface },
+  pickerRowSub: { fontSize: 12, color: colors.onSurfaceVariant, marginTop: 1 },
 });

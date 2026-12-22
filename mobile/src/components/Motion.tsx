@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
-import { createContext, useCallback, useContext, useEffect, useState, type ComponentProps, type PropsWithChildren } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, type PressableProps, type ViewStyle, type StyleProp } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type PropsWithChildren } from 'react';
+import { AccessibilityInfo, Animated, Easing, Modal, Pressable, type PressableProps, type ViewStyle, type StyleProp } from 'react-native';
 import { Button } from 'react-native-paper';
 
 export const ReducedMotion = createContext(false);
@@ -22,7 +22,7 @@ export function useSystemReducedMotion() {
   return reduced;
 }
 
-function useEntrance(duration: number, delay: number) {
+export function useEntrance(duration: number, delay: number) {
   const reduced = useContext(ReducedMotion);
   const [progress] = useState(() => new Animated.Value(reduced ? 1 : 0));
   const enter = useCallback(() => {
@@ -38,29 +38,44 @@ function useEntrance(duration: number, delay: number) {
   return { progress, enter };
 }
 
+export function MotionModal(props: ComponentProps<typeof Modal>) {
+  const reduced = useContext(ReducedMotion);
+  return <Modal {...props} animationType={reduced ? 'none' : props.animationType} />;
+}
+
 export function MotionPage({ children }: PropsWithChildren) {
-  const { progress, enter } = useEntrance(300, 0);
+  const { progress, enter } = useEntrance(250, 0);
   useFocusEffect(enter);
   return <Animated.View style={{
-    flex: 1, opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }),
-    transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
+    flex: 1, opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }),
   }}>{children}</Animated.View>;
 }
 
 export function Reveal({ children, order = 0, style }: PropsWithChildren<{
   order?: number; style?: StyleProp<ViewStyle>;
 }>) {
-  const { progress, enter } = useEntrance(340, order * 75);
+  const { progress, enter } = useEntrance(300, Math.min(order, 4) * 54);
   useEffect(enter, [enter]);
   return <Animated.View style={[style, {
     opacity: progress,
-    transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }],
+    transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [13, 0] }) }],
   }]}>{children}</Animated.View>;
 }
 
-export function usePressScale() {
+export function usePressScale(selected?: boolean) {
   const reduced = useContext(ReducedMotion);
   const [scale] = useState(() => new Animated.Value(1));
+  const previous = useRef(selected);
+  useEffect(() => {
+    const picked = selected && previous.current === false;
+    previous.current = selected;
+    if (!picked || reduced) return;
+    scale.setValue(0.94);
+    Animated.timing(scale, {
+      toValue: 1, duration: 205, easing: Easing.out(Easing.cubic),
+      useNativeDriver: true, isInteraction: false,
+    }).start();
+  }, [reduced, scale, selected]);
   useEffect(() => {
     scale.setValue(1);
     return () => scale.stopAnimation();
@@ -69,12 +84,12 @@ export function usePressScale() {
     style: { transform: [{ scale }] },
     onPressIn() {
       if (!reduced) Animated.timing(scale, {
-        toValue: 0.96, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: true,
+        toValue: 0.977, duration: 120, easing: Easing.out(Easing.quad), useNativeDriver: true,
       }).start();
     },
     onPressOut() {
-      if (!reduced) Animated.spring(scale, {
-        toValue: 1, stiffness: 320, damping: 23, mass: 0.7, useNativeDriver: true,
+      if (!reduced) Animated.timing(scale, {
+        toValue: 1, duration: 160, easing: Easing.out(Easing.cubic), useNativeDriver: true,
       }).start();
     },
   };
@@ -90,7 +105,7 @@ export function MotionButton({ style, onPressIn, onPressOut, ...props }: Compone
 export function MotionPressable({ style, onPressIn, onPressOut, ...props }: Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
 }) {
-  const press = usePressScale();
+  const press = usePressScale(props.accessibilityState?.selected);
   return <AnimatedPressable {...props} style={[style, press.style]}
     onPressIn={event => { press.onPressIn(); onPressIn?.(event); }}
     onPressOut={event => { press.onPressOut(); onPressOut?.(event); }} />;

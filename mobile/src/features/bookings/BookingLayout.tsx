@@ -1,23 +1,24 @@
 import { router } from 'expo-router';
 import type { PropsWithChildren, ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type ImageSourcePropType, type TextProps } from 'react-native';
+import { Image, StyleSheet, Text, TextInput, View, useWindowDimensions, type ImageSourcePropType, type TextProps } from 'react-native';
+import { MotionPressable as Pressable } from '@/components/Motion';
 import { Button, Icon } from 'react-native-paper';
 
 import { Screen } from '@/components/Screen';
 import { usePageLayout } from '@/theme/usePageLayout';
-import { fontFamily, useDesignColors } from '@/theme/theme';
+import { detailHeading, fontFamily, useDesignColors } from '@/theme/theme';
 import { formatVnd } from '@/features/venues/searchLogic';
 import type { BookingQuote, Checkout } from './api';
 import { dateLabel, timeLabel } from './time';
 
 type Tone = 'ink' | 'muted' | 'faint' | 'accent' | 'onAccent';
 
-export function BookingText({ size = 12, strong = false, tone = 'ink', style, ...props }: TextProps & {
+export function BookingText({ size = 14, strong = false, tone = 'ink', style, ...props }: TextProps & {
   size?: number; strong?: boolean; tone?: Tone;
 }) {
   const colors = useDesignColors();
   return <Text {...props} style={[
-    { color: colors[tone], fontSize: size, fontFamily: strong ? fontFamily.semibold : fontFamily.regular,
+    { color: colors[tone], fontSize: size, lineHeight: Math.ceil(size * 1.42), fontFamily: strong ? fontFamily.semibold : fontFamily.regular,
       includeFontPadding: false },
     style,
   ]} />;
@@ -27,13 +28,13 @@ export function BookingFrame({ title, action, footer, children }: PropsWithChild
   title: string; action?: ReactNode; footer?: ReactNode;
 }>) {
   return (
-    <Screen safeTop spacing={12} footer={footer}>
+    <Screen safeTop spacing={16} footer={footer}>
       <View style={styles.header}>
         <RoundIcon icon="arrow-left" label="Quay lại" onPress={() => {
           if (router.canGoBack()) router.back();
           else router.replace('/home');
         }} />
-        <BookingText accessibilityRole="header" strong size={16} style={styles.headerTitle}>{title}</BookingText>
+        <BookingText accessibilityRole="header" strong size={20} style={styles.headerTitle}>{title}</BookingText>
         {action}
       </View>
       {children}
@@ -47,7 +48,7 @@ export function RoundIcon({ icon, label, onPress }: { icon: string; label: strin
     <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={!onPress}
       accessibilityState={{ disabled: !onPress }} hitSlop={5} onPress={onPress}
       style={[styles.roundIcon, { backgroundColor: colors.surface }]}>
-      <Icon source={icon} size={17} color={colors.ink} />
+      <Icon source={icon} size={22} color={colors.ink} />
     </Pressable>
   );
 }
@@ -59,7 +60,7 @@ function Divider() {
 
 function Detail({ label, children }: PropsWithChildren<{ label: string }>) {
   return <View style={styles.detail}>
-    <BookingText tone="muted" size={10}>{label}</BookingText>
+    <BookingText tone="muted" size={12}>{label}</BookingText>
     {children}
   </View>;
 }
@@ -79,16 +80,16 @@ export function BookingSummary({ quote, players, onPlayersChange, busy }: {
     <View style={[styles.summary, { backgroundColor: colors.surface }]}>
       <View style={styles.summaryTop}>
         <View style={styles.grow}>
-          <BookingText strong size={14}>{quote.venue.name}</BookingText>
-          <BookingText tone="muted" size={11} style={styles.subtitle}>
+          <BookingText strong size={17}>{quote.venue.name}</BookingText>
+          <BookingText tone="muted" size={13} style={styles.subtitle}>
             {[quote.court.name, quote.court.description].filter(Boolean).join(' · ')}
           </BookingText>
         </View>
         <View style={[styles.badge, { backgroundColor: colors.background }]}>
-          <BookingText tone="accent" strong size={10}>Chưa giữ chỗ</BookingText>
+          <BookingText tone="accent" strong size={12}>Chưa giữ chỗ</BookingText>
         </View>
       </View>
-      {quote.venue.address && <BookingText tone="muted" size={11}>{quote.venue.address}</BookingText>}
+      {quote.venue.address && <BookingText tone="muted" size={13}>{quote.venue.address}</BookingText>}
       <Divider />
       <View style={styles.detailsRow}>
         <Detail label="Ngày"><BookingText strong>{dateLabel(quote.startsAt)}</BookingText></Detail>
@@ -116,14 +117,14 @@ export function Booker({ name, phone }: { name: string; phone?: string }) {
   const initials = (words.length > 1 ? words[0][0] + words[words.length - 1][0] : name.slice(0, 2)).toUpperCase();
   return (
     <>
-      <BookingText strong size={13}>Người đặt sân</BookingText>
+      <BookingText strong size={16}>Người đặt sân</BookingText>
       <View style={[styles.booker, { borderColor: colors.line }]}>
         <View style={[styles.avatar, { backgroundColor: colors.accentSoft }]}>
-          <BookingText strong tone="accent" size={11}>{initials}</BookingText>
+          <BookingText strong tone="accent" size={13}>{initials}</BookingText>
         </View>
         <View style={styles.grow}>
           <BookingText strong size={13}>{name}</BookingText>
-          {phone && <BookingText tone="muted" size={11}>{phone}</BookingText>}
+          {phone && <BookingText tone="muted" size={13}>{phone}</BookingText>}
         </View>
       </View>
     </>
@@ -148,8 +149,8 @@ export function CheckoutDetails({ onQr }: { onQr: () => void }) {
           <Icon source="qrcode" size={36} color="#0E1613" />
         </View>
         <View style={styles.grow}>
-          <BookingText strong size={13}>Mã QR thanh toán</BookingText>
-          <BookingText tone="muted" size={10} style={styles.subtitle}>
+          <BookingText strong size={15}>Mã QR thanh toán</BookingText>
+          <BookingText tone="muted" size={12} style={styles.subtitle}>
             Tự động xác nhận khi nhận tiền trong 10 phút giữ chỗ
           </BookingText>
         </View>
@@ -165,12 +166,12 @@ export function BookingFooter({ total, label, disabled, busy, onPress }: {
   const colors = useDesignColors();
   const { column, contentWidth } = usePageLayout();
   const { fontScale } = useWindowDimensions();
-  const compact = contentWidth / fontScale < 272;
+  const compact = contentWidth / fontScale < 320;
   return (
     <View style={[styles.footer, { borderColor: colors.line, backgroundColor: colors.background }]}>
       <View style={[column, styles.footerRow, compact && styles.footerCompact]}>
         <View style={[styles.total, !compact && styles.grow]}>
-          <BookingText tone="muted" size={11}>Tổng cộng</BookingText>
+          <BookingText tone="muted" size={13}>Tổng cộng</BookingText>
           <View style={styles.amountRow}>
             <BookingText strong size={19} style={styles.totalAmount}>{formatVnd(total)}</BookingText>
           </View>
@@ -195,11 +196,11 @@ export function PaymentAmount({ amount, remaining }: { amount: string; remaining
   const seconds = String(remaining % 60).padStart(2, '0');
   return (
     <View style={styles.paymentAmount}>
-      <BookingText tone="muted" strong size={11} style={styles.amountLabel}>SỐ TIỀN CẦN THANH TOÁN</BookingText>
+      <BookingText tone="muted" strong size={13} style={styles.amountLabel}>SỐ TIỀN CẦN THANH TOÁN</BookingText>
       <BookingText strong size={30} style={styles.paymentTotal}>{formatVnd(amount)}</BookingText>
       <View style={[styles.countdown, { backgroundColor: colors.accentSoft }]}>
         <Icon source="timer-outline" size={13} color={colors.accent} />
-        <BookingText tone="accent" strong size={11} style={styles.growIfNeeded}>
+        <BookingText tone="accent" strong size={13} style={[styles.growIfNeeded, { fontVariant: ['tabular-nums'] }]}>
           {remaining > 0 ? `Giữ chỗ còn ${minutes}:${seconds}` : 'Đang kiểm tra trạng thái giữ chỗ…'}
         </BookingText>
       </View>
@@ -223,7 +224,7 @@ export function QrCard({ source, error, onError, onRetry }: {
           <Image source={source} resizeMode="contain" accessibilityLabel="Mã QR thanh toán"
             style={{ width: qrSize - 24, height: qrSize - 24 }} onError={onError} />
         </View>}
-      <BookingText tone="muted" size={11} style={styles.centerText}>
+      <BookingText tone="muted" size={13} style={styles.centerText}>
         Quét mã bằng app ngân hàng. Đơn tự xác nhận khi nhận được giao dịch.
       </BookingText>
     </View>
@@ -236,7 +237,7 @@ export function BookingOrderDetails({ checkout }: { checkout: Checkout }) {
   return (
     <View style={[styles.summary, { backgroundColor: colors.surface }]}>
       <Detail label="Mã đặt sân"><BookingText strong>{checkout.bookingCode}</BookingText></Detail>
-      <BookingText strong size={14}>{quote.venue.name} · {quote.court.name}</BookingText>
+      <BookingText strong size={17}>{quote.venue.name} · {quote.court.name}</BookingText>
       <BookingText>{dateLabel(quote.startsAt)} · {timeLabel(quote.startsAt)} – {timeLabel(quote.endsAt)}</BookingText>
     </View>
   );
@@ -246,14 +247,15 @@ function CopyRow({ label, value, actionLabel, onCopy, disabled }: {
   label: string; value: string; actionLabel: string; onCopy: () => void; disabled: boolean;
 }) {
   const colors = useDesignColors();
+  const { compact } = usePageLayout();
   return (
-    <View style={styles.copyRow}>
-      <BookingText tone="muted">{label}</BookingText>
-      <BookingText strong selectable style={styles.copyValue}>{value}</BookingText>
+    <View style={[styles.copyRow, compact && styles.wrapCopy]}>
+      <BookingText tone="muted" style={compact && styles.copyLabel}>{label}</BookingText>
+      <BookingText strong selectable style={[styles.copyValue, compact && { textAlign: 'left' }]}>{value}</BookingText>
       <Pressable accessibilityLabel={actionLabel} accessibilityRole="button" disabled={disabled}
-        accessibilityState={{ disabled }} hitSlop={4} onPress={onCopy} style={styles.copyAction}>
+        accessibilityState={{ disabled }} hitSlop={4} onPress={onCopy} style={[styles.copyAction, disabled && styles.disabled]}>
         <View style={[styles.copyIcon, { backgroundColor: colors.background }]}>
-          <Icon source="content-copy" size={13} color={colors.muted} />
+          <Icon source="content-copy" size={18} color={colors.muted} />
         </View>
       </Pressable>
     </View>
@@ -280,7 +282,7 @@ export function PaymentDetails({ payment, disabled, onCopy }: {
       <Divider />
       <View style={styles.securityNote}>
         <Icon source="shield-check-outline" size={14} color={colors.accent} />
-        <BookingText tone="muted" size={11} style={styles.grow}>
+        <BookingText tone="muted" size={13} style={styles.grow}>
           SHUTTLE tự động xác nhận khi nhận đủ tiền. Giữ nguyên nội dung chuyển khoản và kiểm tra tên người nhận.
         </BookingText>
       </View>
@@ -290,19 +292,19 @@ export function PaymentDetails({ payment, disabled, onCopy }: {
 
 const styles = StyleSheet.create({
   header: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  headerTitle: { flex: 1, letterSpacing: -0.3 },
+  headerTitle: { ...detailHeading, flex: 1 },
   grow: { flex: 1, minWidth: 0 },
   growIfNeeded: { flexShrink: 1, minWidth: 0 },
-  roundIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  summary: { borderRadius: 18, padding: 14, gap: 11 },
+  roundIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  summary: { borderRadius: 16, padding: 16, gap: 14 },
   summaryTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   subtitle: { marginTop: 3 },
-  badge: { borderRadius: 7, paddingVertical: 4, paddingHorizontal: 7, maxWidth: '28%' },
+  badge: { borderRadius: 7, paddingVertical: 4, paddingHorizontal: 7, maxWidth: '38%' },
   divider: { height: StyleSheet.hairlineWidth },
   detailsRow: { flexDirection: 'row', gap: 10 },
   detail: { flex: 1, minWidth: 0, gap: 2, justifyContent: 'flex-start' },
   playerRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 3 },
-  player: { fontFamily: fontFamily.semibold, fontSize: 12, minWidth: 32, minHeight: 24,
+  player: { fontFamily: fontFamily.semibold, fontSize: 16, minWidth: 48, minHeight: 48,
     paddingHorizontal: 3, paddingVertical: 0, borderBottomWidth: 1 },
   booker: { borderWidth: 1, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12,
     flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -319,7 +321,7 @@ const styles = StyleSheet.create({
   footerCompact: { flexDirection: 'column', alignItems: 'stretch', gap: 8 },
   total: { minWidth: 0, gap: 2 },
   amountRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 5 },
-  totalAmount: { letterSpacing: -0.5 },
+  totalAmount: { fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
   payButton: { minHeight: 52, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 10, gap: 7,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   payWide: { width: '100%' },
@@ -327,16 +329,18 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.55 },
   paymentAmount: { alignItems: 'center', paddingTop: 2, gap: 6 },
   amountLabel: { letterSpacing: 0.6, textAlign: 'center' },
-  paymentTotal: { letterSpacing: -1, textAlign: 'center' },
+  paymentTotal: { fontVariant: ['tabular-nums'], letterSpacing: -1, textAlign: 'center' },
   countdown: { borderRadius: 8, paddingVertical: 4, paddingHorizontal: 9, flexDirection: 'row',
     alignItems: 'center', gap: 5, maxWidth: '100%' },
   qrCard: { borderRadius: 20, padding: 16, gap: 12, alignItems: 'center' },
   qrBox: { borderRadius: 14, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   centerText: { textAlign: 'center' },
   paymentInfo: { borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, gap: 5 },
+  wrapCopy: { flexWrap: 'wrap', rowGap: 0 },
+  copyLabel: { width: '100%' },
   copyRow: { flexDirection: 'row', gap: 8, alignItems: 'center', minHeight: 36 },
   copyValue: { flex: 1, minWidth: 0, textAlign: 'right' },
-  copyAction: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  copyIcon: { width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  copyAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  copyIcon: { width: 34, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   securityNote: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 5, paddingBottom: 3 },
 });

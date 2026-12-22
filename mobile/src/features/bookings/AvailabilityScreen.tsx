@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { MotionPressable as Pressable } from '@/components/Motion';
 import { Button, Dialog, IconButton, Portal, Text } from 'react-native-paper';
 import { DatePickerModal } from 'react-native-paper-dates';
 
@@ -11,7 +12,7 @@ import { ScreenActionBar } from '@/components/ScreenActionBar';
 import { fetchVenueDetail } from '@/features/venues/api';
 import { formatVnd } from '@/features/venues/searchLogic';
 import type { VenueDetail } from '@/features/venues/types';
-import { fontFamily, fontSize, iconSize, radius, spacing, touchTarget, useDesignColors } from '@/theme/theme';
+import { detailHeading, fontFamily, fontSize, iconSize, radius, spacing, touchTarget, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { bookingsApi, type AvailabilitySlot } from './api';
 
@@ -297,11 +298,11 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
                   {
                     width: slotWidth,
                     backgroundColor: active ? colors.accent : slot.available ? colors.surface : colors.background,
-                    borderColor: slot.available ? 'transparent' : colors.line,
+                    borderColor: active ? colors.accent : colors.line,
                   },
                 ]}
               >
-                <Text style={[styles.slotTime, { color: active ? colors.onAccent : slot.available ? colors.ink : colors.muted }]}>
+                <Text style={[styles.slotTime, !slot.available && styles.unavailable, { color: active ? colors.onAccent : slot.available ? colors.ink : colors.muted }]}>
                   {slotTime(slot.startAt)}
                 </Text>
                 <Text style={[styles.slotCaption, { color: active ? colors.onAccent : colors.muted }]}>
@@ -363,17 +364,17 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
 const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   headerIcon: { width: touchTarget, height: touchTarget, margin: 0 },
-  title: { fontSize: fontSize.heading, fontFamily: fontFamily.semibold },
+  title: { ...detailHeading },
   copy: { flex: 1, minWidth: 0, gap: spacing.xs },
   caption: { fontSize: fontSize.caption },
   dates: { flexDirection: 'row', gap: spacing.sm },
   date: {
-    minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center',
+    minWidth: touchTarget, minHeight: 62, alignItems: 'center',
     justifyContent: 'center', gap: spacing.xs, padding: spacing.xs, borderRadius: radius.tile,
   },
   dateFill: { flex: 1 },
   dateDay: { fontSize: fontSize.caption, fontFamily: fontFamily.medium },
-  dateNumber: { fontSize: fontSize.label, fontFamily: fontFamily.semibold },
+  dateNumber: { fontSize: fontSize.heading, fontFamily: fontFamily.semibold },
   courts: { gap: spacing.sm, alignItems: 'center' },
   court: { minHeight: touchTarget, paddingHorizontal: spacing.md, borderRadius: radius.small, justifyContent: 'center' },
   courtLabel: { fontSize: fontSize.body, fontFamily: fontFamily.semibold },
@@ -383,10 +384,11 @@ const styles = StyleSheet.create({
   legendLabel: { flexShrink: 1, fontSize: fontSize.caption },
   slots: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   slot: {
-    minHeight: touchTarget, padding: spacing.xs, gap: spacing.xs, alignItems: 'center',
+    minHeight: 66, padding: spacing.xs, gap: spacing.xs, alignItems: 'center',
     justifyContent: 'center', borderWidth: 1, borderRadius: radius.tile,
   },
-  slotTime: { fontSize: fontSize.label, fontFamily: fontFamily.semibold },
+  unavailable: { textDecorationLine: 'line-through' },
+  slotTime: { fontVariant: ['tabular-nums'], fontSize: fontSize.heading, fontFamily: fontFamily.semibold },
   slotCaption: { fontSize: fontSize.caption, textAlign: 'center' },
   rate: { fontSize: fontSize.emphasis, fontFamily: fontFamily.semibold },
   dialog: { gap: spacing.xs },

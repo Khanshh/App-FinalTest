@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -20,7 +20,7 @@ import { FeedbackState } from '@/components/FeedbackState';
 import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
 import { useOptionalOwner } from '@/features/owner/OwnerProvider';
-import { fontFamily, spacing, useDesignColors } from '@/theme/theme';
+import { fontFamily, radius, spacing, useDesignColors } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
 import { createOwnerPromotion, updateOwnerPromotion } from '../api';
 import { CalendarDatePicker, formatViDate, toIsoDate } from '../components/CalendarDatePicker';
@@ -45,7 +45,7 @@ export function CreatePromotionScreen() {
   const { session } = useSession();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const query = useOwnerPromotions();
-  if (!session) return <Screen><FeedbackState kind="empty" message={t('promo.loginToManage')} /></Screen>;
+  if (!session) return <Screen><FeedbackState kind="empty" icon="ticket-percent-outline" message={t('promo.loginToManage')} /></Screen>;
   const existing = query.data?.items.find((item) => item.id === id);
   if (id && !existing) {
     return (
@@ -55,7 +55,7 @@ export function CreatePromotionScreen() {
         ) : query.isError ? (
           <FeedbackState kind="error" message={query.error.message} onRetry={() => void query.refetch()} />
         ) : (
-          <FeedbackState kind="empty" message={t('promo.notFound')} />
+          <FeedbackState kind="empty" icon="ticket-percent-outline" message={t('promo.notFound')} />
         )}
       </Screen>
     );
@@ -189,7 +189,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
   const ownerCtx = useOptionalOwner();
   const client = useQueryClient();
 
-  const venues = ownerCtx?.venues ?? [];
+  const venues = useMemo(() => ownerCtx?.venues ?? [], [ownerCtx?.venues]);
   const defaults = useMemo(() => defaultDateRange(), []);
 
   const [title, setTitle] = useState(existing?.title ?? '');
@@ -219,12 +219,15 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
 
-  useEffect(() => {
-    if (!existing && !venueName && venues.length > 0) {
-      setVenueName(venues[0].name);
-      setCourtScope(`Tất cả ${venues[0].activeCourtCount} sân`);
+  // Apply the same defaults before painting a newly loaded venue in the form.
+  if (!existing && !venueName && venues.length > 0) {
+    const first = venues[0];
+    const scope = `Tất cả ${first.activeCourtCount} sân`;
+    if (first.name !== venueName || scope !== courtScope) {
+      setVenueName(first.name);
+      setCourtScope(scope);
     }
-  }, [existing, venueName, venues]);
+  }
 
   const selectedVenue = useMemo(
     () => venues.find((v) => v.name === venueName) ?? venues[0],
@@ -705,12 +708,12 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
 const styles = StyleSheet.create({
   sectionLabel: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.8,
     marginTop: spacing.xs,
   },
-  card: { borderRadius: 18 },
-  formGap: { gap: spacing.sm },
+  card: { borderRadius: radius.photo },
+  formGap: { gap: 14 },
   softInput: {
     borderRadius: 12,
     borderTopLeftRadius: 12,
@@ -724,6 +727,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   toggleItem: {
+    minHeight: 48,
     flex: 1,
     paddingVertical: 9,
     borderRadius: 9,
@@ -732,7 +736,7 @@ const styles = StyleSheet.create({
   },
   toggleText: {
     fontFamily: fontFamily.semibold,
-    fontSize: 12.5,
+    fontSize: 14,
   },
   twoCols: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   flexOne: { flexBasis: 140, flexGrow: 1, flexShrink: 1 },
@@ -742,7 +746,7 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 11,
     paddingHorizontal: 12,
-    borderRadius: 14,
+    borderRadius: radius.control,
     borderWidth: 1,
   },
   selectIconBox: {
@@ -755,11 +759,11 @@ const styles = StyleSheet.create({
   selectBody: { flex: 1, minWidth: 0, gap: 2 },
   selectLabel: {
     fontFamily: fontFamily.medium,
-    fontSize: 11,
+    fontSize: 12,
   },
   selectValue: {
     fontFamily: fontFamily.semibold,
-    fontSize: 13.5,
+    fontSize: 15,
   },
   stepperRow: {
     flexDirection: 'row',
@@ -769,11 +773,11 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   rowTitle: { fontFamily: fontFamily.semibold, fontSize: 14 },
-  rowSub: { fontFamily: fontFamily.regular, fontSize: 11.5 },
+  rowSub: { fontFamily: fontFamily.regular, fontSize: 13 },
   stepperControls: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   qtyText: { minWidth: 54, textAlign: 'center', fontFamily: fontFamily.semibold, fontSize: 14 },
   dateBox: {
-    borderRadius: 14,
+    borderRadius: radius.control,
     borderWidth: 1,
     paddingVertical: 11,
     paddingHorizontal: 12,
@@ -786,14 +790,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     padding: 14,
-    borderRadius: 14,
+    borderRadius: radius.control,
   },
-  noteText: { flex: 1, fontFamily: fontFamily.regular, fontSize: 12.5, lineHeight: 18 },
-  footerActions: { flexDirection: 'row', gap: spacing.sm },
-  draftBtn: { borderRadius: 14, justifyContent: 'center' },
-  cta: { flex: 1, borderRadius: 14, paddingVertical: 4 },
+  noteText: { flex: 1, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
+  footerActions: { flexWrap: 'wrap', flexDirection: 'row', gap: spacing.sm },
+  draftBtn: { minHeight: 52, borderRadius: radius.control, justifyContent: 'center' },
+  cta: { flexBasis: 156, flexGrow: 1, minHeight: 52, justifyContent: 'center', borderRadius: radius.control, paddingVertical: 4 },
   dialog: { borderRadius: 20 },
-  dialogTitle: { fontFamily: fontFamily.semibold, fontSize: 17 },
+  dialogTitle: { fontFamily: fontFamily.semibold, fontSize: 20 },
   dialogScroll: { maxHeight: 340, paddingHorizontal: 0 },
   optionRow: {
     flexDirection: 'row',

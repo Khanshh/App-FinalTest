@@ -4,7 +4,7 @@ import { Button, Card, Divider, Text } from 'react-native-paper';
 
 import { FeedbackState } from '@/components/FeedbackState';
 import { Screen } from '@/components/Screen';
-import { fontFamily, lime, spacing, useDesignColors } from '@/theme/theme';
+import { fontFamily, radius, apricot, spacing, useDesignColors } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
 import { formatViDate } from '../components/CalendarDatePicker';
 import type { CustomerPromotion } from '../types';
@@ -42,7 +42,7 @@ export function PromotionDetailScreen() {
   const isVi = (preferences?.language ?? 'vi') === 'vi';
   const query = useCustomerPromotions();
 
-  if (!query.isEnabled) return <Screen><FeedbackState kind="empty" message={t('promo.loginToView')} /></Screen>;
+  if (!query.isEnabled) return <Screen><FeedbackState kind="empty" icon="ticket-percent-outline" message={t('promo.loginToView')} /></Screen>;
   if (query.isPending) return <Screen><FeedbackState kind="loading" /></Screen>;
   if (query.isError) {
     return (
@@ -84,7 +84,7 @@ export function PromotionDetailScreen() {
 
   return (
     <Screen>
-      <View style={[styles.heroCard, { backgroundColor: lime }]}>
+      <View style={[styles.heroCard, { backgroundColor: apricot }]}>
         <View style={styles.heroTop}>
           <View style={styles.heroBadge}>
             <Text style={styles.heroBadgeText}>{formatDiscountLabel(promo, isVi)}</Text>
@@ -137,24 +137,24 @@ const styles = StyleSheet.create({
     padding: 20,
     gap: 10,
   },
-  heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  heroTop: { flexWrap: 'wrap', gap: 8, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   heroBadge: {
     backgroundColor: '#0E1613',
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 999,
   },
-  heroBadgeText: { fontFamily: fontFamily.semibold, fontSize: 12, color: lime },
+  heroBadgeText: { fontFamily: fontFamily.semibold, fontSize: 12, color: apricot },
   heroStatus: {
     backgroundColor: 'rgba(14, 22, 19, 0.1)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
   },
-  heroStatusText: { fontFamily: fontFamily.semibold, fontSize: 11.5, color: '#0E1613' },
-  heroTitle: { fontFamily: fontFamily.semibold, fontSize: 20, color: '#0E1613' },
-  heroDesc: { fontFamily: fontFamily.regular, fontSize: 13, color: '#2B3A33', lineHeight: 19 },
-  card: { borderRadius: 18, overflow: 'hidden' },
+  heroStatusText: { fontFamily: fontFamily.semibold, fontSize: 13, color: '#0E1613' },
+  heroTitle: { fontFamily: fontFamily.semibold, fontSize: 24, letterSpacing: -0.5, color: '#0E1613' },
+  heroDesc: { fontFamily: fontFamily.regular, fontSize: 14, color: '#2B3A33', lineHeight: 21 },
+  card: { borderRadius: radius.photo, overflow: 'hidden' },
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -164,8 +164,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   infoLabel: { fontFamily: fontFamily.regular, fontSize: 13 },
-  infoValue: { fontFamily: fontFamily.semibold, fontSize: 13.5, textAlign: 'right', flexShrink: 1 },
+  infoValue: { fontFamily: fontFamily.semibold, fontSize: 15, textAlign: 'right', flexShrink: 1 },
   emptyBox: { alignItems: 'center', paddingVertical: spacing.lg, gap: spacing.md },
   emptyTitle: { fontFamily: fontFamily.semibold, fontSize: 16 },
-  cta: { borderRadius: 14, paddingVertical: 4 },
+  cta: { borderRadius: radius.control, paddingVertical: 4 },
 });

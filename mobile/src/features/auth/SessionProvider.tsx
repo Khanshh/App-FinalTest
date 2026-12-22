@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { AppState } from 'react-native';
-import { ActivityIndicator, Button, Text } from 'react-native-paper';
+import { Button } from 'react-native-paper';
+import { FeedbackState } from '@/components/FeedbackState';
 import { Screen } from '@/components/Screen';
 import { ApiError } from '@/lib/http';
 import { queryClient } from '@/lib/queryClient';
@@ -108,9 +109,14 @@ export function SessionProvider({ children }: PropsWithChildren) {
     }
   }
 
-  if (loading) return <Screen><ActivityIndicator accessibilityLabel="Đang tải phiên" /></Screen>;
-  if (error) return <Screen><Text>{error}</Text><Button onPress={restore}>Thử khôi phục phiên</Button>
-    <Button onPress={signOut}>Thử đăng xuất</Button></Screen>;
+  if (loading) return <Screen safeTop><FeedbackState kind="loading" message="Đang tải phiên" /></Screen>;
+  if (error) return (
+    <Screen safeTop>
+      <FeedbackState kind="error" message={error} />
+      <Button mode="contained" contentStyle={{ minHeight: 52 }} onPress={restore}>Thử khôi phục phiên</Button>
+      <Button onPress={signOut}>Thử đăng xuất</Button>
+    </Screen>
+  );
   if (session && needsProfile) return <RegistrationProfile key={session.userId} session={session}
     onSignOut={signOut}
     onComplete={async () => {

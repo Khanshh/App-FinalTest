@@ -9,7 +9,7 @@ import { BottomNav } from '@/components/BottomNav';
 import { ApiError } from '@/lib/http';
 import { useSession } from '@/features/auth/SessionProvider';
 import { MotionPressable } from '@/components/Motion';
-import { spacing, useDesignColors } from '@/theme/theme';
+import { pageHeading, spacing, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { messageInboxKey, messagesApi, type Conversation } from '../api';
 
@@ -55,7 +55,7 @@ function errorText(error: Error) {
 export function OwnerInboxScreen() {
   const { horizontalInset: gutter } = usePageLayout({ spacing: 14 });
   const colors = useDesignColors();
-  const styles = makeStyles(colors);
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { session } = useSession();
   const deletion = useInboxDeletion();
   const [filter, setFilter] = useState<OwnerFilter>('all');
@@ -151,17 +151,17 @@ export function OwnerInboxScreen() {
         onEndReached={loadMore}
         onScrollBeginDrag={deletion.closeRow}
         onEndReachedThreshold={0.25}
-        ListEmptyComponent={!session ? <FeedbackState kind="empty" message="Đăng nhập để xem tin nhắn." /> : inbox.isLoading ? (
+        ListEmptyComponent={!session ? <FeedbackState kind="empty" icon="forum-outline" message="Đăng nhập để xem tin nhắn." /> : inbox.isLoading ? (
           <FeedbackState kind="loading" />
         ) : inbox.isError && !inbox.data ? (
           <FeedbackState kind="error" message={errorText(inbox.error)} onRetry={() => void inbox.refetch()} />
-        ) : <FeedbackState kind="empty" message="Chưa có hội thoại với khách hàng" />}
+        ) : <FeedbackState kind="empty" icon="forum-outline" message="Chưa có hội thoại với khách hàng" />}
         ListFooterComponent={inbox.isFetchingNextPage ? <FeedbackState kind="loading" /> : undefined}
         ListFooterComponentStyle={styles.footer}
         refreshing={inbox.isRefetching && !inbox.isFetchingNextPage}
         onRefresh={session ? () => void inbox.refetch() : undefined}
       />
-      <BottomNav outline isGuest={!session} onActivePress={() => void openCustomerInbox()} />
+      <BottomNav isGuest={!session} onActivePress={() => void openCustomerInbox()} />
     </SafeAreaView>
   );
 }
@@ -203,29 +203,29 @@ function OwnerConversationRow({ item, onPress, styles }: {
 
 const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  header: { marginTop: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { color: colors.ink, letterSpacing: -0.6, fontSize: 24, fontWeight: '600' },
+  header: { marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: { ...pageHeading, color: colors.ink, flexShrink: 1 },
   replyNotice: { marginTop: 14, paddingHorizontal: 12, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.accentSoft, borderRadius: 14 },
-  noticeTitle: { flex: 1, color: colors.accent, fontSize: 12, fontWeight: '600' },
+  noticeTitle: { flex: 1, color: colors.accent, fontSize: 14, fontWeight: '600' },
   segments: { marginTop: 14, marginBottom: 14, flexDirection: 'row', gap: 4, padding: 4, backgroundColor: colors.surface, borderRadius: 14 },
-  segment: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderRadius: 10 },
-  segmentSelected: { backgroundColor: colors.background },
-  filterText: { textAlign: 'center', color: colors.muted, fontSize: 11.5, fontWeight: '500' },
-  filterTextSelected: { color: colors.ink, fontWeight: '600' },
+  segment: { flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderRadius: 10 },
+  segmentSelected: { backgroundColor: colors.accent },
+  filterText: { textAlign: 'center', color: colors.muted, fontSize: 13, fontWeight: '500' },
+  filterTextSelected: { color: colors.onAccent, fontWeight: '600' },
   list: { flex: 1 },
   listContent: { flexGrow: 1, paddingBottom: spacing.md },
-  row: { minHeight: 64, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  row: { minHeight: 78, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   avatarText: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   rowCopy: { flex: 1, minWidth: 0, gap: 3 },
   rowHeading: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  rowTitle: { flexShrink: 1, color: colors.ink, fontSize: 13.5, fontWeight: '600' },
-  preview: { color: colors.muted, fontSize: 11.5 },
-  previewUnread: { color: colors.ink },
+  rowTitle: { flexShrink: 1, color: colors.ink, fontSize: 16, fontWeight: '600' },
+  preview: { color: colors.muted, fontSize: 14, lineHeight: 21 },
+  previewUnread: { fontWeight: '500', color: colors.ink },
   rowRight: { minWidth: 52, alignItems: 'flex-end', gap: 5 },
-  time: { color: colors.faint, fontSize: 10.5 },
-  unreadBadge: { minWidth: 18, minHeight: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  unreadBadgeText: { color: colors.onAccent, fontSize: 10, fontWeight: '600' },
-  divider: { height: 1, backgroundColor: colors.line },
+  time: { color: colors.faint, fontSize: 12 },
+  unreadBadge: { minWidth: 22, minHeight: 22, paddingHorizontal: 4, borderRadius: 11, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  unreadBadgeText: { color: colors.onAccent, fontSize: 12, fontWeight: '600' },
+  divider: { marginLeft: 62, height: StyleSheet.hairlineWidth, backgroundColor: colors.line },
   footer: { paddingVertical: spacing.sm },
 });

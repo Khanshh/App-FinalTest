@@ -57,11 +57,11 @@ export function OtpField({ digits, onChange, registration = false, invalid = fal
 
 const styles = StyleSheet.create({
   field: { gap: 8 },
-  label: { fontFamily: fontFamily.medium, fontSize: 12 },
+  label: { fontFamily: fontFamily.medium, fontSize: 14 },
   row: { flexDirection: 'row', gap: 6 },
   cell: { flex: 1, minWidth: 0, minHeight: 50, paddingHorizontal: 0,
     textAlign: 'center', fontFamily: fontFamily.semibold, fontSize: 22, fontVariant: ['tabular-nums'],
-    borderRadius: 12, borderWidth: 1 },
-  registrationRow: { gap: 8 },
-  registrationCell: { minHeight: 58, paddingVertical: 8, fontSize: 20, borderWidth: 1.5 },
+    borderRadius: 10, borderWidth: 1 },
+  registrationRow: { gap: 6 },
+  registrationCell: { minHeight: 58, paddingVertical: 8, fontSize: 23, borderWidth: 1.5 },
 });

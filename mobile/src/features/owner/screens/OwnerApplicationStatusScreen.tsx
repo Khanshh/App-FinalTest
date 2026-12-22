@@ -1,6 +1,9 @@
+import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ActivityIndicator, Icon, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Icon, Text, useTheme, type MD3Theme } from 'react-native-paper';
+import { detailHeading, fontFamily, radius, touchTarget } from '@/theme/theme';
+import { usePageLayout } from '@/theme/usePageLayout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useOwner } from '../OwnerProvider';
@@ -34,6 +37,9 @@ function formatShortDate(iso: string): string {
 export function OwnerApplicationStatusScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { colors } = theme;
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { horizontalInset } = usePageLayout();
   const insets = useSafeAreaInsets();
   const { latestApplication, loadingApplications, applicationsError, reloadApplications } = useOwner();
 
@@ -48,13 +54,13 @@ export function OwnerApplicationStatusScreen() {
   if (!latestApplication) {
     return (
       <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
-        <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) + 8 }]}>
+        <View style={[styles.header, { paddingHorizontal: horizontalInset, paddingTop: Math.max(insets.top, 12) + 8 }]}>
           <Pressable
             onPress={() => router.back()}
             style={styles.backButton}
             accessibilityRole="button"
           >
-            <Icon source="arrow-left" size={20} color="#111827" />
+            <Icon source="arrow-left" size={20} color={colors.onSurface} />
           </Pressable>
           <Text
             variant="titleMedium"
@@ -64,7 +70,7 @@ export function OwnerApplicationStatusScreen() {
           </Text>
         </View>
         <View style={styles.emptyWrap}>
-          <Icon source="file-document-outline" size={44} color="#9CA3AF" />
+          <Icon source="file-document-outline" size={44} color={colors.onSurfaceVariant} />
           <Text style={[styles.emptyTitle, { color: theme.colors.onSurfaceVariant }]}>
             Bạn chưa gửi hồ sơ chủ sân
           </Text>
@@ -98,14 +104,14 @@ export function OwnerApplicationStatusScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) + 8 }]}>
+      <View style={[styles.header, { paddingHorizontal: horizontalInset, paddingTop: Math.max(insets.top, 12) + 8 }]}>
         <Pressable
           onPress={() => router.back()}
           style={styles.backButton}
           accessibilityRole="button"
           accessibilityLabel="Quay lại"
         >
-          <Icon source="arrow-left" size={20} color="#111827" />
+          <Icon source="arrow-left" size={20} color={colors.onSurface} />
         </Pressable>
         <Text
           variant="titleMedium"
@@ -115,13 +121,13 @@ export function OwnerApplicationStatusScreen() {
         </Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: horizontalInset }]} showsVerticalScrollIndicator={false}>
         <View style={[styles.statusCard, isApproved && styles.statusCardApproved]}>
           <View style={styles.statusIconCircle}>
               <Icon
                 source={statusIcon}
                 size={22}
-                color={isRejected ? '#C62828' : '#176B50'}
+                color={isRejected ? colors.error : colors.primary}
               />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
@@ -134,7 +140,7 @@ export function OwnerApplicationStatusScreen() {
 
         {isRejected && latestApplication.rejectionReason ? (
           <View style={styles.rejectionBox}>
-            <Icon source="information-outline" size={18} color="#C62828" />
+            <Icon source="information-outline" size={18} color={colors.error} />
             <Text style={styles.rejectionText}>
               Lý do từ chối: {latestApplication.rejectionReason}
             </Text>
@@ -144,8 +150,8 @@ export function OwnerApplicationStatusScreen() {
         <View style={styles.timelineCard}>
           <View style={styles.timelineRow}>
             <View style={styles.timelineTrack}>
-              <View style={[styles.dotFilled, { backgroundColor: '#176B50' }]} />
-              <View style={[styles.lineSegment, { backgroundColor: '#176B50' }]} />
+              <View style={[styles.dotFilled, { backgroundColor: colors.primary }]} />
+              <View style={[styles.lineSegment, { backgroundColor: colors.primary }]} />
             </View>
             <View style={styles.timelineBody}>
               <Text style={styles.timelineTitle}>Đã gửi hồ sơ</Text>
@@ -159,15 +165,15 @@ export function OwnerApplicationStatusScreen() {
                 style={[
                   styles.dotRing,
                   {
-                    borderColor: '#176B50',
-                    backgroundColor: isPending ? '#FFFFFF' : '#176B50',
+                    borderColor: colors.primary,
+                    backgroundColor: isPending ? colors.surface : colors.primary,
                   },
                 ]}
               />
               <View
                 style={[
                   styles.lineSegment,
-                  { backgroundColor: isApproved ? '#176B50' : '#E5E7EB' },
+                  { backgroundColor: isApproved ? colors.primary : colors.outlineVariant },
                 ]}
               />
             </View>
@@ -189,14 +195,14 @@ export function OwnerApplicationStatusScreen() {
                 style={[
                   styles.dotRing,
                   {
-                    borderColor: isApproved ? '#176B50' : '#D1D5DB',
-                    backgroundColor: isApproved ? '#176B50' : '#FFFFFF',
+                    borderColor: isApproved ? colors.primary : colors.outlineVariant,
+                    backgroundColor: isApproved ? colors.primary : colors.surface,
                   },
                 ]}
               />
             </View>
             <View style={styles.timelineBodyLast}>
-              <Text style={[styles.timelineTitle, !isApproved && { color: '#6B7280' }]}>
+              <Text style={[styles.timelineTitle, !isApproved && { color: colors.onSurfaceVariant }]}>
                 {isApproved ? 'Đã kích hoạt quyền Chủ sân' : 'Kết quả duyệt'}
               </Text>
               <Text style={styles.timelineSub}>
@@ -242,7 +248,7 @@ export function OwnerApplicationStatusScreen() {
             style={styles.editButton}
             accessibilityRole="button"
           >
-            <Icon source="pencil-outline" size={16} color="#111827" />
+            <Icon source="pencil-outline" size={16} color={colors.onSurface} />
             <Text style={styles.editButtonText}>Sửa hồ sơ</Text>
           </Pressable>
         ) : null}
@@ -251,9 +257,9 @@ export function OwnerApplicationStatusScreen() {
           <Icon
             source={isApproved ? 'check-decagram-outline' : 'bell-outline'}
             size={16}
-            color={isApproved ? '#176B50' : '#6B7280'}
+            color={isApproved ? colors.primary : colors.onSurfaceVariant}
           />
-          <Text style={[styles.noticeText, isApproved && { color: '#176B50', fontWeight: '600' }]}>
+          <Text style={[styles.noticeText, isApproved && { color: colors.primary, fontFamily: fontFamily.semibold }]}>
             {isApproved
               ? 'Admin đã duyệt hồ sơ. Bạn đã có quyền Chủ sân.'
               : isRejected ? 'Bạn có thể sửa hồ sơ và gửi lại.' : 'Hồ sơ đang chờ Admin xét duyệt.'}
@@ -268,6 +274,7 @@ export function OwnerApplicationStatusScreen() {
         style={[
           styles.footer,
           {
+            paddingHorizontal: horizontalInset,
             paddingBottom: Math.max(insets.bottom, 16),
             backgroundColor: theme.colors.surface,
             borderTopColor: theme.colors.outlineVariant,
@@ -282,7 +289,7 @@ export function OwnerApplicationStatusScreen() {
               accessibilityRole="button"
             >
               <Text style={styles.primaryBtnText}>Vào Quản lý sân</Text>
-              <Icon source="storefront-outline" size={18} color="#FFFFFF" />
+              <Icon source="storefront-outline" size={18} color={colors.onPrimary} />
             </Pressable>
             <Pressable
               onPress={() => router.replace('/account')}
@@ -299,7 +306,7 @@ export function OwnerApplicationStatusScreen() {
             accessibilityRole="button"
           >
             <Text style={styles.primaryBtnText}>Về tài khoản</Text>
-            <Icon source="account-outline" size={18} color="#FFFFFF" />
+            <Icon source="account-outline" size={18} color={colors.onPrimary} />
           </Pressable>
         )}
       </View>
@@ -307,7 +314,7 @@ export function OwnerApplicationStatusScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: MD3Theme['colors']) => StyleSheet.create({
   root: { flex: 1 },
   header: {
     flexDirection: 'row',
@@ -317,51 +324,51 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F3F4F6',
+    width: touchTarget,
+    height: touchTarget,
+    borderRadius: 24,
+    backgroundColor: colors.surfaceVariant,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { fontWeight: '700', fontSize: 18 },
+  headerTitle: { ...detailHeading },
   content: { paddingHorizontal: 20, paddingBottom: 24, gap: 14 },
   statusCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: colors.surfaceVariant,
     borderRadius: 16,
     padding: 14,
   },
   statusCardApproved: {
-    backgroundColor: '#E9F5EF',
+    backgroundColor: colors.primaryContainer,
   },
   statusIconCircle: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  statusTitle: { fontWeight: '700', fontSize: 15, color: '#111827' },
-  statusSubtitle: { fontSize: 12, color: '#6B7280' },
+  statusTitle: { fontFamily: fontFamily.semibold, fontSize: 19, color: colors.onSurface },
+  statusSubtitle: { fontSize: 13, color: colors.onSurfaceVariant },
   rejectionBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FDECEC',
+    backgroundColor: colors.errorContainer,
     borderRadius: 12,
     padding: 12,
   },
-  rejectionText: { flex: 1, fontSize: 13, color: '#8E1B1B' },
+  rejectionText: { flex: 1, fontSize: 14, color: colors.onErrorContainer },
   timelineCard: {
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: colors.outlineVariant,
     borderRadius: 16,
     padding: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
   },
   timelineRow: { flexDirection: 'row', gap: 12 },
   timelineTrack: { alignItems: 'center', width: 18 },
@@ -370,10 +377,10 @@ const styles = StyleSheet.create({
   lineSegment: { width: 2, flex: 1, minHeight: 28, marginVertical: 3 },
   timelineBody: { flex: 1, paddingBottom: 16, gap: 2 },
   timelineBodyLast: { flex: 1, gap: 2 },
-  timelineTitle: { fontWeight: '700', fontSize: 14, color: '#111827' },
-  timelineSub: { fontSize: 12, color: '#6B7280', lineHeight: 17 },
+  timelineTitle: { fontFamily: fontFamily.semibold, fontSize: 14, color: colors.onSurface },
+  timelineSub: { fontSize: 13, color: colors.onSurfaceVariant, lineHeight: 17 },
   summaryCard: {
-    backgroundColor: '#F3F4F6',
+    backgroundColor: colors.surfaceVariant,
     borderRadius: 16,
     padding: 16,
     gap: 12,
@@ -384,8 +391,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 16,
   },
-  summaryLabel: { fontSize: 13, color: '#6B7280' },
-  summaryValue: { fontSize: 13, fontWeight: '700', color: '#111827', textAlign: 'right' },
+  summaryLabel: { fontSize: 14, color: colors.onSurfaceVariant },
+  summaryValue: { flexShrink: 1, fontSize: 14, fontFamily: fontFamily.semibold, color: colors.onSurface, textAlign: 'right' },
   summaryValueMultiline: { flex: 1 },
   editButton: {
     flexDirection: 'row',
@@ -393,28 +400,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 14,
+    borderColor: colors.outlineVariant,
+    borderRadius: radius.control,
     paddingVertical: 13,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
   },
-  editButtonText: { fontSize: 14, fontWeight: '600', color: '#111827' },
+  editButtonText: { fontSize: 14, fontFamily: fontFamily.semibold, color: colors.onSurface },
   noticeBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: colors.outlineVariant,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
   },
   noticeBarApproved: {
-    backgroundColor: '#E9F5EF',
-    borderColor: '#C6E7D6',
+    backgroundColor: colors.primaryContainer,
+    borderColor: colors.primaryContainer,
   },
-  noticeText: { flex: 1, fontSize: 12, color: '#6B7280' },
+  noticeText: { flex: 1, fontSize: 13, color: colors.onSurfaceVariant },
   footer: {
     paddingHorizontal: 20,
     paddingTop: 12,
@@ -425,22 +432,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#176B50',
-    borderRadius: 14,
+    backgroundColor: colors.primary,
+    borderRadius: radius.control,
     paddingVertical: 15,
     paddingHorizontal: 20,
   },
-  primaryBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
+  primaryBtnText: { flexShrink: 1, color: colors.onPrimary, fontFamily: fontFamily.semibold, fontSize: 16 },
   secondaryBtn: {
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderRadius: 14,
+    borderColor: colors.outlineVariant,
+    borderRadius: radius.control,
     paddingVertical: 13,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
   },
-  secondaryBtnText: { color: '#111827', fontWeight: '600', fontSize: 14 },
+  secondaryBtnText: { color: colors.onSurface, fontFamily: fontFamily.semibold, fontSize: 14 },
   emptyWrap: {
     flex: 1,
     alignItems: 'center',
@@ -448,5 +455,5 @@ const styles = StyleSheet.create({
     padding: 24,
     gap: 14,
   },
-  emptyTitle: { fontSize: 15, fontWeight: '600' },
+  emptyTitle: { fontSize: 16, fontFamily: fontFamily.semibold },
 });

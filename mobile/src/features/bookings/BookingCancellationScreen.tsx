@@ -1,13 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { ActivityIndicator, Icon } from 'react-native-paper';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { MotionPressable as Pressable, MotionModal as Modal } from '@/components/Motion';
+import { ActivityIndicator, Icon, useTheme } from 'react-native-paper';
 import { FeedbackState } from '@/components/FeedbackState';
 import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
 import { formatVnd } from '@/features/venues/searchLogic';
-import { fontFamily, useDesignColors } from '@/theme/theme';
+import { detailHeading, fontFamily, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { bookingsApi } from './api';
 import { useBookingDetail } from './useBookingDetail';
@@ -27,6 +28,7 @@ export function BookingCancellationScreen() {
   const booking = query.data;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const c = useDesignColors();
+  const { colors } = useTheme();
   const { column } = usePageLayout();
   const muted = { color: c.muted };
   const ink = { color: c.ink };
@@ -59,8 +61,8 @@ export function BookingCancellationScreen() {
     <View style={[column, styles.footer]}>
       <Pressable accessibilityRole="button" disabled={disabled}
         onPress={() => { cancelMutation.reset(); setConfirmOpen(true); }}
-        style={[styles.action, { backgroundColor: c.ink, opacity: disabled ? 0.5 : 1 }]}>
-        <Text style={[styles.strong, { color: c.background }]}>Hủy lịch</Text>
+        style={[styles.action, { backgroundColor: colors.error, opacity: disabled ? 0.5 : 1 }]}>
+        <Text style={[styles.strong, { color: colors.onError }]}>Hủy lịch</Text>
       </Pressable>
       <Pressable onPress={back} disabled={cancelMutation.isPending} accessibilityRole="button" style={styles.keep}>
         <Text style={[styles.body, muted]}>Giữ lịch</Text>
@@ -97,10 +99,10 @@ export function BookingCancellationScreen() {
       : <FeedbackState kind="loading" />}
     <Modal visible={confirmOpen} transparent animationType="fade"
       onRequestClose={() => { if (!cancelMutation.isPending) setConfirmOpen(false); }}>
-      <View style={styles.backdrop}>
+      <ScrollView contentContainerStyle={styles.backdrop}>
         <View style={[styles.dialog, { backgroundColor: c.background, borderColor: c.line }]}>
-          <View style={[styles.badge, { backgroundColor: c.accentSoft }]}>
-            <Icon source="calendar-remove-outline" size={30} color={c.accent} />
+          <View style={[styles.badge, { backgroundColor: colors.errorContainer }]}>
+            <Icon source="calendar-remove-outline" size={30} color={colors.onErrorContainer} />
           </View>
           <Text accessibilityRole="header" style={[styles.dialogTitle, ink]}>Xác nhận hủy lịch?</Text>
           <Text style={[styles.dialogCopy, muted]}>
@@ -117,32 +119,32 @@ export function BookingCancellationScreen() {
             </Pressable>
             <Pressable accessibilityRole="button" disabled={cancelMutation.isPending}
               onPress={() => cancelMutation.mutate()}
-              style={[styles.dialogBtn, { backgroundColor: c.ink, opacity: cancelMutation.isPending ? 0.7 : 1 }]}>
-              {cancelMutation.isPending ? <ActivityIndicator size={18} color={c.background} /> :
-                <Text style={[styles.strong, { color: c.background }]}>Có</Text>}
+              style={[styles.dialogBtn, { backgroundColor: colors.error, opacity: cancelMutation.isPending ? 0.7 : 1 }]}>
+              {cancelMutation.isPending ? <ActivityIndicator size={18} color={colors.onError} /> :
+                <Text style={[styles.strong, { color: colors.onError }]}>Có</Text>}
             </Pressable>
           </View>
         </View>
-      </View>
+      </ScrollView>
     </Modal>
   </Screen>;
 }
 
 const styles = StyleSheet.create({
-  back: { width: 38, height: 38, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-  title: { fontFamily: fontFamily.semibold, fontSize: 20, letterSpacing: -0.5 },
+  back: { width: 48, height: 48, borderRadius: 24, justifyContent: 'center', alignItems: 'center' },
+  title: { ...detailHeading, flexShrink: 1 },
   strong: { fontFamily: fontFamily.semibold, fontSize: 14 },
-  body: { fontFamily: fontFamily.regular, fontSize: 12.5 },
-  small: { fontFamily: fontFamily.regular, fontSize: 11.5 },
-  card: { padding: 14, borderRadius: 16, gap: 8 },
+  body: { fontFamily: fontFamily.regular, fontSize: 14 },
+  small: { fontFamily: fontFamily.regular, fontSize: 12 },
+  card: { padding: 16, borderRadius: 16, gap: 8 },
   row: { flexDirection: 'row', gap: 8 },
-  value: { flex: 1, textAlign: 'right', fontFamily: fontFamily.semibold, fontSize: 12.5 },
-  heading: { fontFamily: fontFamily.semibold, fontSize: 10.5, letterSpacing: 0.6 },
+  value: { flex: 1, textAlign: 'right', fontFamily: fontFamily.semibold, fontSize: 14 },
+  heading: { fontFamily: fontFamily.semibold, fontSize: 12, letterSpacing: 0.6 },
   footer: { gap: 6, paddingVertical: 12 },
   action: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  keep: { minHeight: 40, alignItems: 'center', justifyContent: 'center' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(12, 19, 17, 0.55)', justifyContent: 'center', padding: 24 },
-  dialog: { borderRadius: 24, borderWidth: 1, padding: 24, alignItems: 'center', gap: 12 },
+  keep: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  backdrop: { flexGrow: 1, backgroundColor: 'rgba(12, 19, 17, 0.55)', justifyContent: 'center', padding: 24 },
+  dialog: { borderRadius: 18, borderWidth: 1, padding: 24, alignItems: 'center', gap: 12 },
   badge: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   dialogTitle: { fontFamily: fontFamily.semibold, fontSize: 18, textAlign: 'center', letterSpacing: -0.3 },
   dialogCopy: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 20, textAlign: 'center' },

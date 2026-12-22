@@ -4,27 +4,32 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import '@/config/env';
+import { TabMotionProvider } from '@/components/BottomNav';
 import { MotionPage, ReducedMotion, useSystemReducedMotion } from '@/components/Motion';
 import { useAccount } from '@/features/account/AccountProvider';
 import { useSession } from '@/features/auth/SessionProvider';
 import { AppProviders } from '@/providers/AppProviders';
-import { getAppTheme } from '@/theme/theme';
+import { fontFamily, getAppTheme } from '@/theme/theme';
 
 export { ErrorBoundary } from 'expo-router';
 
 export default function RootLayout() {
   const [fontsReady, fontError] = useFonts({
     LucideMessages: require('../../assets/fonts/LucideMessages.ttf'),
-    BeVietnamRegular: require('../../assets/fonts/BeVietnamPro-Regular.ttf'),
-    BeVietnamMedium: require('../../assets/fonts/BeVietnamPro-Medium.ttf'),
-    BeVietnamSemiBold: require('../../assets/fonts/BeVietnamPro-SemiBold.ttf'),
+    Anton: require('../../assets/fonts/anton.ttf'),
+    LoraItalic: require('../../assets/fonts/lora.ttf'),
+    JakartaRegular: require('../../assets/fonts/plusjakartasans.ttf'),
+    JakartaMedium: require('../../assets/fonts/plusjakartasans500.ttf'),
+    JakartaBold: require('../../assets/fonts/plusjakartasans700.ttf'),
   });
 
   if (!fontsReady && !fontError) return null;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <AppProviders>
-        <Navigation />
+        <TabMotionProvider>
+          <Navigation />
+        </TabMotionProvider>
       </AppProviders>
     </GestureHandlerRootView>
   );
@@ -44,7 +49,7 @@ function Navigation() {
           animation: 'none',
           headerStyle: { backgroundColor: activeTheme.colors.background },
           headerTintColor: activeTheme.colors.primary,
-          headerTitleStyle: { color: activeTheme.colors.onBackground },
+          headerTitleStyle: { fontFamily: fontFamily.editorial, fontSize: 22, color: activeTheme.colors.onBackground },
           headerShadowVisible: false,
           contentStyle: { backgroundColor: activeTheme.colors.background },
         }}

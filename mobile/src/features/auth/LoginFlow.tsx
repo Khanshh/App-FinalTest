@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
 
 import { MotionButton as Button } from '@/components/Motion';
+import { fontFamily, radius } from '@/theme/theme';
 import { HomeScreen } from '@/features/home/screens/HomeScreen';
 import { ApiError } from '@/lib/http';
 import {
@@ -114,7 +115,7 @@ function LoginScreen({ booking }: { booking: BookingReturn }) {
       <Button compact onPress={() => go('forgot', booking)}>Quên mật khẩu?</Button>
       <Text style={[styles.hint, { color: colors.onSurfaceVariant }]}>Tài khoản OTP cũ cũng đặt mật khẩu tại đây.</Text>
     </View>
-    <Button mode="outlined" onPress={() => go('register', booking)}>Tạo tài khoản mới</Button>
+    <Button mode="outlined" style={{ borderRadius: radius.control }} contentStyle={{ minHeight: 50 }} onPress={() => go('register', booking)}>Tạo tài khoản mới</Button>
   </AuthPage>;
 }
 
@@ -313,8 +314,8 @@ const styles = StyleSheet.create({
   keyTile: { width: 36, height: 36, borderRadius: 10, alignItems: 'center',
     justifyContent: 'center' },
   legacyCopy: { flex: 1, gap: 3 },
-  legacyTitle: { fontWeight: '600' },
-  error: { fontSize: 13, lineHeight: 19 },
+  legacyTitle: { fontFamily: fontFamily.semibold },
+  error: { fontSize: 14, lineHeight: 21 },
   recovery: { alignItems: 'center', gap: 2 },
-  hint: { fontSize: 12, lineHeight: 18, textAlign: 'center' },
+  hint: { fontSize: 13, lineHeight: 20, textAlign: 'center' },
 });

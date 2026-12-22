@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
@@ -22,7 +22,7 @@ import { MotionPressable } from '@/components/Motion';
 import { Screen } from '@/components/Screen';
 import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useSession } from '@/features/auth/SessionProvider';
-import { fontFamily, spacing } from '@/theme/theme';
+import { pageHeading, fontFamily, spacing } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { CourtPhoto } from '../CourtPhoto';
 import { searchVenues } from '../api';
@@ -76,8 +76,18 @@ function courtTypeLabel(type: CourtType, t: (k: string) => string): string {
   return t('venues.mixed');
 }
 
+function ChoiceChip({ selected, ...props }: ComponentProps<typeof Chip>) {
+  const { colors } = useTheme();
+  return (
+    <Chip {...props} selected={selected} mode={selected ? 'flat' : 'outlined'}
+      accessibilityState={{ selected }}
+      style={[styles.choice, { borderColor: selected ? colors.primaryContainer : colors.outlineVariant }]}
+      textStyle={styles.choiceText} />
+  );
+}
+
 export function VenueSearchScreen() {
-  const { height } = usePageLayout();
+  const { height, compact } = usePageLayout();
   const router = useRouter();
   const theme = useTheme();
   const { session } = useSession();
@@ -145,7 +155,7 @@ export function VenueSearchScreen() {
           style={[
             styles.filterBtn,
             {
-              backgroundColor: theme.colors.primaryContainer,
+              backgroundColor: theme.colors.primary,
               borderColor:
                 activeFilterCount > 0 ? theme.colors.primary : theme.colors.outlineVariant,
             },
@@ -153,12 +163,12 @@ export function VenueSearchScreen() {
         >
           <Icon
             source="tune-variant"
-            size={20}
-            color={theme.colors.primary}
+            size={23}
+            color={theme.colors.onPrimary}
           />
           {activeFilterCount > 0 ? (
-            <View style={[styles.badge, { backgroundColor: theme.colors.primary }]}>
-              <Text style={[styles.badgeText, { color: theme.colors.onPrimary }]}>{activeFilterCount}</Text>
+            <View style={[styles.badge, { backgroundColor: theme.colors.primaryContainer }]}>
+              <Text style={[styles.badgeText, { color: theme.colors.primary }]}>{activeFilterCount}</Text>
             </View>
           ) : null}
         </MotionPressable>
@@ -170,25 +180,21 @@ export function VenueSearchScreen() {
         contentContainerStyle={styles.chipRow}
       >
         {SORT_OPTIONS.map((opt) => (
-          <Chip
+          <ChoiceChip
             key={opt.value}
-            compact
             selected={filters.sort === opt.value}
-            mode={filters.sort === opt.value ? 'flat' : 'outlined'}
             onPress={() => setFilters((prev) => ({ ...prev, sort: opt.value }))}
           >
             {t(opt.labelKey)}
-          </Chip>
+          </ChoiceChip>
         ))}
-        <Chip
-          compact
+        <ChoiceChip
           icon="calendar-check-outline"
           selected={filters.availableOnly}
-          mode={filters.availableOnly ? 'flat' : 'outlined'}
           onPress={() => setFilters((prev) => ({ ...prev, availableOnly: !prev.availableOnly }))}
         >
           {t('venues.availableToday')}
-        </Chip>
+        </ChoiceChip>
       </ScrollView>
 
       <View style={styles.summaryRow}>
@@ -219,7 +225,7 @@ export function VenueSearchScreen() {
             <Text variant="bodyMedium" style={{ color: theme.colors.onSurface, textAlign: 'center' }}>
               {t('venues.loadError')}
             </Text>
-            <Button mode="contained" onPress={() => void search.refetch()}>
+            <Button mode="contained" style={styles.retry} contentStyle={styles.action} onPress={() => void search.refetch()}>
               {t('home.retry')}
             </Button>
           </Card.Content>
@@ -252,25 +258,12 @@ export function VenueSearchScreen() {
               onPress={() => router.push({ pathname: '/venues/[id]', params: { id: venue.id } })}
             >
               <Card.Content style={styles.cardContent}>
-                <View style={styles.venueTopRow}>
-                  <CourtPhoto name={venue.name} url={venue.coverUrl} size={62} />
-                  <View style={styles.flexOne}>
-                    <View style={styles.rowBetween}>
-                      <Text variant="titleMedium" style={[styles.bold, styles.venueName]}>
-                        {venue.name}
-                      </Text>
-                      {venue.reviewCount > 0 && (
-                        <View style={styles.ratingBadge}>
-                          <Icon source="star" size={14} color="#D97706" />
-                          <Text variant="labelMedium" style={styles.bold}>
-                            {venue.rating.toFixed(1)}
-                          </Text>
-                          <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                            ({venue.reviewCount})
-                          </Text>
-                        </View>
-                      )}
-                    </View>
+                <View style={[styles.venueTopRow, compact && { flexDirection: 'column' }]}>
+                  <CourtPhoto name={venue.name} url={venue.coverUrl} size={compact ? 60 : 80} />
+                  <View style={compact ? { width: '100%' } : styles.flexOne}>
+                    <Text variant="titleMedium" style={[styles.bold, styles.venueName]}>
+                      {venue.name}
+                    </Text>
 
                     <View style={styles.metaRow}>
                       <Icon source="map-marker-outline" size={14} color={theme.colors.onSurfaceVariant} />
@@ -289,9 +282,21 @@ export function VenueSearchScreen() {
                 </View>
 
                 <View style={styles.tagRow}>
-                  <Chip
-                    compact
+                  {venue.reviewCount > 0 && (
+                    <View style={styles.ratingBadge}>
+                      <Icon source="star" size={14} color={theme.colors.primary} />
+                      <Text variant="labelMedium" style={styles.bold}>
+                        {venue.rating.toFixed(1)}
+                      </Text>
+                      <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                        ({venue.reviewCount})
+                      </Text>
+                    </View>
+                  )}
+                  <Text variant="labelMedium"
                     style={{
+                      paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8,
+                      color: venue.availableSlotsToday > 0 ? theme.colors.primary : theme.colors.onSurfaceVariant,
                       backgroundColor:
                         venue.availableSlotsToday > 0
                           ? theme.colors.primaryContainer
@@ -301,7 +306,7 @@ export function VenueSearchScreen() {
                     {venue.availableSlotsToday > 0
                       ? `Còn ${venue.availableSlotsToday} khung hôm nay`
                       : 'Hết lịch hôm nay'}
-                  </Chip>
+                  </Text>
                 </View>
 
                 {venue.matchedCourtNames.length > 0 ? (
@@ -310,27 +315,30 @@ export function VenueSearchScreen() {
                   </Text>
                 ) : null}
 
-                <Text
-                  variant="bodySmall"
-                  numberOfLines={1}
-                  style={{ color: theme.colors.onSurfaceVariant }}
-                >
-                  {venue.amenities.join(' · ')}
-                </Text>
+                {venue.amenities.length > 0 && (
+                  <Text
+                    variant="bodySmall"
+                    numberOfLines={1}
+                    style={{ color: theme.colors.onSurfaceVariant }}
+                  >
+                    {venue.amenities.join(' · ')}
+                  </Text>
+                )}
 
                 <Divider />
 
                 <View style={styles.rowBetween}>
-                  <View style={styles.flexOne}>
+                  <View style={styles.rate}>
                     <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
                       {venue.activeCourtCount} sân · {venue.openingTime} – {venue.closingTime}
                     </Text>
-                    <Text variant="titleSmall" style={[styles.bold, { color: theme.colors.primary }]}>
+                    <Text variant="titleMedium" style={[styles.bold, { color: theme.colors.primary }]}>
                       Từ {formatVnd(venue.minPriceVnd)}/giờ
                     </Text>
                   </View>
                   <Button
                     mode="contained-tonal"
+                    contentStyle={styles.action}
                     compact
                     onPress={() => router.push({ pathname: '/venues/[id]', params: { id: venue.id } })}
                   >
@@ -344,92 +352,87 @@ export function VenueSearchScreen() {
       )}
 
       <Portal>
-        <Dialog visible={filterModalOpen} onDismiss={() => setFilterModalOpen(false)}>
+        <Dialog style={{ borderRadius: 20, marginHorizontal: 16, backgroundColor: theme.colors.surface }} visible={filterModalOpen} onDismiss={() => setFilterModalOpen(false)}>
           <Dialog.Title>Bộ lọc tìm sân</Dialog.Title>
-          <Dialog.ScrollArea style={{ maxHeight: Math.min(420, height * 0.55), flexShrink: 1 }}>
+          <Dialog.ScrollArea style={{ maxHeight: Math.min(530, height * 0.62), flexShrink: 1 }}>
             <ScrollView contentContainerStyle={styles.dialogBody}>
-              <Text variant="labelLarge" style={styles.bold}>
+              <Text variant="titleMedium" style={styles.bold}>
                 Khoảng cách
               </Text>
               <View style={styles.wrapRow}>
                 {DISTANCE_OPTIONS.map((opt) => (
-                  <Chip
+                  <ChoiceChip
                     key={opt.label}
-                    compact
                     selected={draftFilters.maxDistanceKm === opt.value}
                     onPress={() => setDraftFilters((p) => ({ ...p, maxDistanceKm: opt.value }))}
                   >
                     {opt.label}
-                  </Chip>
+                  </ChoiceChip>
                 ))}
               </View>
 
-              <Text variant="labelLarge" style={styles.bold}>
+              <Text variant="titleMedium" style={styles.bold}>
                 Mức giá / giờ
               </Text>
               <View style={styles.wrapRow}>
                 {PRICE_OPTIONS.map((opt) => (
-                  <Chip
+                  <ChoiceChip
                     key={opt.value}
-                    compact
                     selected={draftFilters.priceRange === opt.value}
                     onPress={() => setDraftFilters((p) => ({ ...p, priceRange: opt.value }))}
                   >
                     {opt.label}
-                  </Chip>
+                  </ChoiceChip>
                 ))}
               </View>
 
-              <Text variant="labelLarge" style={styles.bold}>
+              <Text variant="titleMedium" style={styles.bold}>
                 Đánh giá
               </Text>
               <View style={styles.wrapRow}>
                 {RATING_OPTIONS.map((opt) => (
-                  <Chip
+                  <ChoiceChip
                     key={opt.label}
-                    compact
                     selected={draftFilters.minRating === opt.value}
                     onPress={() => setDraftFilters((p) => ({ ...p, minRating: opt.value }))}
                   >
                     {opt.label}
-                  </Chip>
+                  </ChoiceChip>
                 ))}
               </View>
 
-              <Text variant="labelLarge" style={styles.bold}>
+              <Text variant="titleMedium" style={styles.bold}>
                 Loại sân
               </Text>
               <View style={styles.wrapRow}>
                 {COURT_TYPE_OPTIONS.map((opt) => (
-                  <Chip
+                  <ChoiceChip
                     key={opt.label}
-                    compact
                     selected={draftFilters.courtType === opt.value}
                     onPress={() => setDraftFilters((p) => ({ ...p, courtType: opt.value }))}
                   >
                     {opt.label}
-                  </Chip>
+                  </ChoiceChip>
                 ))}
               </View>
 
-              <Text variant="labelLarge" style={styles.bold}>
+              <Text variant="titleMedium" style={styles.bold}>
                 Tiện ích
               </Text>
               <View style={styles.wrapRow}>
                 {AMENITY_OPTIONS.map((amenity) => (
-                  <Chip
+                  <ChoiceChip
                     key={amenity}
-                    compact
                     selected={draftFilters.amenities.includes(amenity)}
                     onPress={() => toggleDraftAmenity(amenity)}
                   >
                     {amenity}
-                  </Chip>
+                  </ChoiceChip>
                 ))}
               </View>
 
               <View style={styles.switchRow}>
-                <Text variant="labelLarge" style={styles.bold}>
+                <Text variant="titleMedium" style={[styles.bold, styles.flexOne]}>
                   Chỉ hiện sân còn trống hôm nay
                 </Text>
                 <Switch
@@ -442,8 +445,8 @@ export function VenueSearchScreen() {
             </ScrollView>
           </Dialog.ScrollArea>
           <Dialog.Actions>
-            <Button onPress={resetAllFilters}>Đặt lại</Button>
-            <Button mode="contained" onPress={applyDraftFilters}>
+            <Button contentStyle={styles.action} onPress={resetAllFilters}>Đặt lại</Button>
+            <Button mode="contained" contentStyle={styles.action} onPress={applyDraftFilters}>
               Áp dụng
             </Button>
           </Dialog.Actions>
@@ -454,13 +457,13 @@ export function VenueSearchScreen() {
 }
 
 const styles = StyleSheet.create({
-  heading: { fontFamily: fontFamily.semibold, fontSize: 26, lineHeight: 34, letterSpacing: -0.6 },
+  heading: { ...pageHeading, flexShrink: 1 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   searchbar: { flex: 1, minWidth: 0, borderRadius: 14, elevation: 0 },
-  searchInput: { minHeight: 48, fontSize: 13.5 },
+  searchInput: { minHeight: 54, fontSize: 16 },
   filterBtn: {
-    width: 48,
-    height: 48,
+    width: 54,
+    height: 54,
     borderRadius: 14,
     borderWidth: 1,
     alignItems: 'center',
@@ -468,32 +471,37 @@ const styles = StyleSheet.create({
   },
   badge: {
     position: 'absolute',
-    top: 4,
-    right: 4,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
+    top: -6,
+    right: -5,
+    minWidth: 22,
+    minHeight: 22,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
   },
-  badgeText: { fontSize: 10, fontFamily: fontFamily.semibold },
-  chipRow: { flexDirection: 'row', gap: spacing.xs, paddingVertical: 2 },
+  badgeText: { fontSize: 12, fontFamily: fontFamily.semibold },
+  choice: { borderRadius: 12 },
+  choiceText: { marginVertical: 14 },
+  chipRow: { flexDirection: 'row', gap: spacing.sm, paddingVertical: 2 },
   summaryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   centerState: { alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
   listGap: { gap: spacing.md },
-  card: { borderRadius: 16 },
-  cardContent: { gap: spacing.sm },
-  venueTopRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
+  card: { borderRadius: 10 },
+  cardContent: { gap: 9 },
+  venueTopRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   rowBetween: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   ratingBadge: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  tagRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
   flexOne: { flex: 1, minWidth: 0 },
-  venueName: { flexGrow: 1, flexShrink: 1, flexBasis: 95 },
+  rate: { flexGrow: 1, flexShrink: 1, flexBasis: 155, gap: 4 },
+  venueName: { fontSize: 17, lineHeight: 23, marginBottom: 5 },
   bold: { fontFamily: fontFamily.semibold },
-  dialogBody: { gap: spacing.sm, paddingVertical: spacing.sm },
-  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  retry: { borderRadius: 12, marginTop: 6 },
+  action: { minHeight: 48, paddingHorizontal: 8 },
+  dialogBody: { gap: 14, paddingVertical: spacing.sm },
+  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',

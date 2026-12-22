@@ -3,7 +3,8 @@ import * as Picker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Image, StyleSheet, TextInput, View } from 'react-native';
+import { MotionPressable as Pressable, MotionModal as Modal } from '@/components/Motion';
 import { ActivityIndicator, Button, Icon, IconButton } from 'react-native-paper';
 import { Icon as LineIcon, Text } from '@/features/messages/presentation';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +14,7 @@ import { env } from '@/config/env';
 import { useSession } from '@/features/auth/SessionProvider';
 import type { MediaUpload } from '@/features/messages/api';
 import { ApiError } from '@/lib/http';
-import { fontFamily, useDesignColors } from '@/theme/theme';
+import { detailHeading, fontFamily, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { bookingsApi } from './api';
 
@@ -115,8 +116,8 @@ export function ReviewScreen() {
       <Text style={[styles.quality, { color: c.muted }]}>Chất lượng sân</Text>
       <View style={styles.stars}>{labels.slice(1).map((label, i) => <Pressable key={label} disabled={locked} accessibilityRole="radio"
         accessibilityLabel={(i + 1) + ' sao'} accessibilityState={{ checked: score === i + 1 }} hitSlop={4}
-        onPress={() => setRating(i + 1)}>
-        <Icon source="star-outline" color={score > i ? c.accent : c.faint} size={Math.min(34, (contentWidth - 76) / 5)} />
+        style={styles.starTarget} onPress={() => setRating(i + 1)}>
+        <Icon source={score > i ? "star" : "star-outline"} color={score > i ? c.accent : c.faint} size={Math.min(34, (contentWidth - 76) / 5)} />
       </Pressable>)}</View>
       <View style={styles.word}>{!!score && <Text style={[styles.score, { color: c.ink }]}>{labels[score]}</Text>}
         {!readOnly && <Text style={hint}>Chạm vào ngôi sao để chọn điểm</Text>}</View>
@@ -128,7 +129,7 @@ export function ReviewScreen() {
       return <Pressable key={tag.id} disabled={locked} accessibilityRole="checkbox" accessibilityState={{ checked: selected }}
         onPress={() => setTags(ids => selected ? ids.filter(id => id !== tag.id) : [...ids, tag.id])}
         style={[styles.chip, { backgroundColor: selected ? c.accentSoft : c.surface, borderColor: selected ? c.accent : c.surface }]}>
-        <Text style={{ fontSize: 11, fontWeight: selected ? '600' : '500', color: selected ? c.accent : c.muted }}>{tag.label}</Text>
+        <Text style={{ fontSize: 13, fontFamily: selected ? fontFamily.semibold : fontFamily.medium, color: selected ? c.accent : c.muted }}>{tag.label}</Text>
       </Pressable>;
     })}</View>
     <View style={styles.between}><Text style={heading}>Ảnh &amp; video</Text><Text style={hint}>{attachments.length}/5</Text></View>
@@ -137,12 +138,12 @@ export function ReviewScreen() {
         {m.mimeType.startsWith('video/') ? <Icon source="play-circle-outline" size={30} color={c.accent} /> :
           <Image source={mediaSource(m.id, token)} style={StyleSheet.absoluteFill} resizeMode="cover" />}
       </Pressable>
-      {!locked && <IconButton icon="close" size={14} accessibilityLabel={'Bỏ tệp ' + (i + 1)} containerColor={c.raised} style={styles.remove}
+      {!locked && <IconButton icon="close" size={18} hitSlop={6} accessibilityLabel={'Bỏ tệp ' + (i + 1)} containerColor={c.raised} style={styles.remove}
         onPress={() => setMedia(items => items.filter(item => item.id !== m.id))} />}
     </View>)}
       {!locked && media.length < 5 && <Pressable accessibilityRole="button" accessibilityLabel="Thêm ảnh hoặc video" disabled={pick.isPending}
         onPress={() => pick.mutate()} style={[styles.tile, { borderWidth: 1, borderColor: c.line }]}>
-        {pick.isPending ? <ActivityIndicator /> : <><Icon source="camera-plus-outline" size={15} color={c.muted} /><Text style={{ fontSize: 8.5, color: c.faint }}>Thêm</Text></>}
+        {pick.isPending ? <ActivityIndicator /> : <><Icon source="camera-plus-outline" size={15} color={c.muted} /><Text style={{ fontSize: 12, color: c.faint }}>Thêm</Text></>}
       </Pressable>}
     </View>
     {pick.isError && <Text accessibilityRole="alert" style={{ color: c.ink }}>{pick.error.message}</Text>}
@@ -167,29 +168,30 @@ export function ReviewScreen() {
 }
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  back: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 16, fontWeight: '600', letterSpacing: -0.3 },
+  back: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  title: { ...detailHeading },
   summary: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, paddingVertical: 11, paddingHorizontal: 12 },
   thumb: { height: 40, width: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   detail: { flex: 1, minWidth: 0, gap: 2 },
-  venue: { fontSize: 12.5, fontWeight: '600' },
+  venue: { fontSize: 15, fontFamily: fontFamily.semibold },
   miniStars: { flexDirection: 'row', alignItems: 'center', gap: 1 },
-  score: { fontSize: 13, fontWeight: '600' },
-  hint: { fontSize: 10 },
-  heading: { fontSize: 11.5, fontWeight: '600' },
-  quality: { fontSize: 11.5, fontWeight: '500' },
+  score: { fontSize: 13, fontFamily: fontFamily.semibold },
+  hint: { fontSize: 12 },
+  heading: { fontSize: 14, fontFamily: fontFamily.semibold },
+  quality: { fontSize: 14, fontFamily: fontFamily.medium },
   scoreBox: { alignItems: 'center', borderWidth: 1, borderRadius: 18, padding: 16, gap: 11 },
-  stars: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  stars: { flexDirection: 'row', width: '100%', maxWidth: 290 },
+  starTarget: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   word: { alignItems: 'center', gap: 3 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  chip: { borderRadius: 100, borderWidth: 1, paddingVertical: 6, paddingHorizontal: 10 },
+  chip: { borderRadius: 12, borderWidth: 1, minHeight: 44, justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 10 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  tile: { height: 62, width: 62, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: 2 },
-  remove: { position: 'absolute', right: -4, top: -4, width: 24, height: 24, margin: 0 },
-  comment: { minHeight: 92, borderRadius: 12, padding: 12, fontSize: 11.5, fontFamily: fontFamily.regular },
+  tile: { height: 70, width: 70, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: 2 },
+  remove: { position: 'absolute', right: -2, top: -2, width: 36, height: 36, margin: 0 },
+  comment: { minHeight: 92, borderRadius: 12, padding: 12, fontSize: 16, fontFamily: fontFamily.regular },
   toggle: { height: 24, width: 40, borderRadius: 12, padding: 2 },
   knob: { height: 20, width: 20, borderRadius: 10 },
   submit: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14 },
-  submitLabel: { fontSize: 15, fontWeight: '600', letterSpacing: -0.1 },
+  submitLabel: { fontSize: 15, fontFamily: fontFamily.semibold, letterSpacing: -0.1 },
   preview: { flex: 1, width: '100%' },
 });

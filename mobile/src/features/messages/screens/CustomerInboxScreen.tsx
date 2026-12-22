@@ -11,7 +11,7 @@ import { ApiError } from '@/lib/http';
 import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useSession } from '@/features/auth/SessionProvider';
 import { MotionPressable } from '@/components/Motion';
-import { fontFamily, spacing, useDesignColors } from '@/theme/theme';
+import { pageHeading, fontFamily, spacing, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { messageInboxKey, messagesApi, type Conversation } from '../api';
 
@@ -60,7 +60,7 @@ function errorText(error: Error) {
 export function CustomerInboxScreen() {
   const { horizontalInset: gutter } = usePageLayout({ spacing: 14 });
   const colors = useDesignColors();
-  const styles = makeStyles(colors);
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { session } = useSession();
   const { t } = useOptionalTranslation();
   const client = useQueryClient();
@@ -222,18 +222,18 @@ export function CustomerInboxScreen() {
         onEndReached={loadMore}
         onScrollBeginDrag={deletion.closeRow}
         onEndReachedThreshold={0.25}
-        ListEmptyComponent={!session ? <FeedbackState kind="empty" message={t('messages.loginRequired')} /> : inbox.isLoading ? (
+        ListEmptyComponent={!session ? <FeedbackState kind="empty" icon="forum-outline" message={t('messages.loginRequired')} /> : inbox.isLoading ? (
           <FeedbackState kind="loading" />
         ) : inbox.isError && !inbox.data ? (
           <FeedbackState kind="error" message={errorText(inbox.error)} onRetry={() => void inbox.refetch()} />
-        ) : <FeedbackState kind="empty" message={t('messages.empty')} />}
+        ) : <FeedbackState kind="empty" icon="forum-outline" message={t('messages.empty')} />}
         ListFooterComponent={inbox.isFetchingNextPage ? <FeedbackState kind="loading" /> : undefined}
         ListFooterComponentStyle={styles.footer}
         refreshing={inbox.isRefetching && !inbox.isFetchingNextPage}
         onRefresh={session ? () => void inbox.refetch() : undefined}
       />
 
-      <BottomNav outline isGuest={!session} onActivePress={() => void openOwnerInbox()} />
+      <BottomNav isGuest={!session} onActivePress={() => void openOwnerInbox()} />
     </SafeAreaView>
   );
 }
@@ -273,42 +273,42 @@ function ConversationRow({ item, onPress, tinted, styles }: {
 
 const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  header: { marginTop: 2, marginBottom: 14, minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  title: { flex: 1, letterSpacing: -0.6, color: colors.ink, fontSize: 24, fontWeight: '600' },
-  composeButton: { margin: 0, width: 38, height: 38 },
+  header: { marginTop: 8, marginBottom: 14, minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  title: { ...pageHeading, color: colors.ink, flex: 1 },
+  composeButton: { margin: 0, width: 48, height: 48 },
   search: {
-    minHeight: 42, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center',
+    minHeight: 52, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center',
     gap: 9, backgroundColor: colors.surface, borderRadius: 12,
   },
-  searchInput: { flex: 1, minWidth: 0, minHeight: 42, padding: 0, color: colors.ink, fontFamily: fontFamily.regular, fontSize: 12.5 },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 52, padding: 0, color: colors.ink, fontFamily: fontFamily.regular, fontSize: 16 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 14 },
   filterChip: {
-    minHeight: 36, paddingHorizontal: 12, borderRadius: 9, backgroundColor: colors.surface,
+    minHeight: 48, paddingHorizontal: 12, borderRadius: 9, backgroundColor: colors.surface,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
   },
-  filterChipSelected: { backgroundColor: colors.ink },
-  filterText: { textAlign: 'center', color: colors.muted, fontSize: 11.5, fontWeight: '600' },
-  filterTextSelected: { color: colors.background },
+  filterChipSelected: { backgroundColor: colors.accent },
+  filterText: { textAlign: 'center', color: colors.muted, fontSize: 13, fontWeight: '600' },
+  filterTextSelected: { color: colors.onAccent },
   list: { flex: 1 },
   listContent: { flexGrow: 1, paddingBottom: spacing.md },
-  row: { minHeight: 64, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  row: { minHeight: 78, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: {
-    width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
+    width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center',
     backgroundColor: colors.accentSoft,
   },
   avatarVenue: { backgroundColor: colors.surface },
   avatarText: { color: colors.accent, fontSize: 13, fontWeight: '600' },
   rowCopy: { flex: 1, minWidth: 0, gap: 3 },
-  rowTitle: { color: colors.ink, fontSize: 13.5, fontWeight: '600' },
-  preview: { color: colors.muted, fontSize: 11.5 },
-  previewUnread: { color: colors.ink },
+  rowTitle: { color: colors.ink, fontSize: 16, fontWeight: '600' },
+  preview: { color: colors.muted, fontSize: 14, lineHeight: 21 },
+  previewUnread: { fontWeight: '500', color: colors.ink },
   rowRight: { minWidth: 42, alignItems: 'flex-end', gap: 6 },
-  time: { color: colors.faint, fontSize: 10.5 },
+  time: { color: colors.faint, fontSize: 12 },
   unreadBadge: {
-    minWidth: 18, minHeight: 18, paddingHorizontal: 4, borderRadius: 9,
+    minWidth: 22, minHeight: 22, paddingHorizontal: 4, borderRadius: 9,
     backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center',
   },
-  unreadBadgeText: { color: colors.onAccent, fontSize: 10, fontWeight: '600' },
-  divider: { height: 1, backgroundColor: colors.line },
+  unreadBadgeText: { color: colors.onAccent, fontSize: 12, fontWeight: '600' },
+  divider: { marginLeft: 62, height: StyleSheet.hairlineWidth, backgroundColor: colors.line },
   footer: { paddingVertical: spacing.sm },
 });

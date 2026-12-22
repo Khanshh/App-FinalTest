@@ -14,7 +14,7 @@ export function NotificationBell() {
   const count = data?.unreadCount ?? 0;
   return (
     <View>
-      <IconButton icon="bell-outline" size={20} containerColor={colors.surface} style={styles.button}
+      <IconButton icon="bell-outline" size={23} containerColor={colors.surface} style={styles.button}
         iconColor={colors.ink}
         accessibilityLabel={count > 0 ? `Thông báo, ${count} chưa đọc` : 'Thông báo'}
         onPress={() => router.push('/notifications')} />
@@ -24,6 +24,6 @@ export function NotificationBell() {
 }
 
 const styles = StyleSheet.create({
-  button: { margin: 0 },
-  dot: { position: 'absolute', right: 8, top: 6, width: 8, height: 8, borderRadius: 4, borderWidth: 1 },
+  button: { margin: 0, width: 48, height: 48 },
+  dot: { position: 'absolute', right: 8, top: 6, width: 10, height: 10, borderRadius: 5, borderWidth: 1 },
 });

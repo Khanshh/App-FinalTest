@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Image, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Animated, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Icon, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomNav } from '@/components/BottomNav';
-import { MotionPressable } from '@/components/Motion';
+import { CourtPrint, usePrintScroll } from '@/components/CourtPrint';
+import { MotionPressable, Reveal } from '@/components/Motion';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useCustomerPromotions } from '@/features/account/useCustomerPromotions';
@@ -18,7 +19,7 @@ import { CourtPhoto } from '@/features/venues/CourtPhoto';
 import { searchVenues } from '@/features/venues/api';
 import { formatVnd } from '@/features/venues/searchLogic';
 import { DEFAULT_VENUE_FILTERS } from '@/features/venues/types';
-import { fontFamily, lime, useDesignColors } from '@/theme/theme';
+import { fontFamily, apricot, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 
 type Props = { fullName?: string; avatarUrl?: string | null; onGuestLogin?: () => void };
@@ -37,9 +38,10 @@ function dateOptions(today: string, language: string, todayLabel: string) {
 }
 
 export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
-  const { column, gap, compact, effectiveContentWidth } = usePageLayout({ spacing: 16 });
+  const { column, gap, compact, contentWidth, effectiveContentWidth } = usePageLayout({ spacing: 16 });
   const colors = useDesignColors();
-  const styles = makeStyles(colors);
+  const { offset, onScroll } = usePrintScroll();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { session } = useSession();
   const { t, language } = useOptionalTranslation();
   const signedIn = Boolean(session?.accessToken && !onGuestLogin);
@@ -81,29 +83,59 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
       setRefreshing(false);
     }
   }
-  const wideDates = effectiveContentWidth < 290;
+  const wideDates = effectiveContentWidth < 330;
   const bookingError = signedIn && upcoming.isError && !next;
   const checking = signedIn && upcoming.isLoading;
   const bookingDate = next && (vietnamDateKey(new Date(next.startAt)) === today ? t('bookings.today') : dateLabel(next.startAt));
 
   return (
     <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={[column, styles.content, { gap }]} showsVerticalScrollIndicator={false}
+      <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={[column, styles.content, { gap }]} showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}>
         <View style={styles.row}>
           <MotionPressable style={styles.user} accessibilityRole="button"
             accessibilityLabel={onGuestLogin ? t('home.login') : t('profile.title')}
             onPress={onGuestLogin ?? (() => router.push('/account/profile'))}>
-            <ProfileAvatar url={signedIn ? avatarUrl : null} token={session?.accessToken} name={fullName} size={40} />
+            <ProfileAvatar url={signedIn ? avatarUrl : null} token={session?.accessToken} name={fullName} size={46} />
             <View style={styles.copy}>
               <Text style={styles.small}>{t('home.greeting')}</Text>
               <Text style={styles.heading} numberOfLines={2}>{onGuestLogin ? t('home.guest') : fullName || 'SHUTTLE'}</Text>
             </View>
           </MotionPressable>
           {onGuestLogin ? <MotionPressable accessibilityRole="button" onPress={onGuestLogin} style={styles.signIn}>
-            <Text style={styles.price}>{t('home.login')}</Text>
+            <Text style={[styles.price, styles.loginLabel]}>{t('home.login')}</Text>
           </MotionPressable> : <NotificationBell />}
         </View>
+
+        <MotionPressable accessibilityRole="button" style={styles.hero} disabled={checking}
+          onPress={next ? () => router.push({ pathname: '/bookings/detail/[id]', params: { id: next.id } })
+            : bookingError ? () => void upcoming.refetch() : openSearch}>
+          {!next && <View style={styles.print}>
+            <CourtPrint banner offset={offset} height={Math.round(contentWidth / 3)} />
+            <View style={styles.stamp}>
+              <Text allowFontScaling={false} style={[styles.brand, { fontSize: contentWidth * 0.116 }]}>SHUTTLE</Text>
+              <Text allowFontScaling={false} style={styles.issue}>{t('home.schedule')}</Text>
+            </View>
+          </View>}
+          {next && <View style={[styles.row, styles.heroTop]}>
+            <Text style={styles.eyebrow}>{t('home.soon')}</Text>
+            <View style={styles.pill}>
+              <View style={styles.dot} />
+              <Text style={styles.status}>{next.status === 'PENDING_PAYMENT' ? t('home.pendingPayment') : t('bookings.statusConfirmed')}</Text>
+            </View>
+          </View>}
+          <Reveal order={1} style={styles.row}>
+            <View style={styles.copy}>
+              <Text style={styles.heroTitle} textBreakStrategy="balanced">{next ? next.venueName + ' · ' + next.courtName
+                : checking ? t('home.loadingBookings') : bookingError ? t('home.bookingError')
+                  : onGuestLogin ? t('home.guestTitle') : t('home.noBookings')}</Text>
+              <Text style={styles.heroSub} textBreakStrategy="balanced">{next ? bookingDate + ' · ' + timeLabel(next.startAt) + ' – ' + timeLabel(next.endAt)
+                : checking ? t('home.checkingBookings') : bookingError ? t('home.tapRetry')
+                  : onGuestLogin ? t('home.guestHint') : t('home.findCourt')}</Text>
+            </View>
+            <View style={styles.arrow}><Icon source={bookingError ? 'refresh' : 'arrow-right'} size={18} color={colors.onAccent} /></View>
+          </Reveal>
+        </MotionPressable>
 
         <MotionPressable accessibilityRole="button" onPress={openSearch} style={styles.search}>
           <Icon source="magnify" size={20} color={colors.muted} />
@@ -111,33 +143,7 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
           <View style={styles.filter}><Icon source="tune-variant" size={17} color={colors.accent} /></View>
         </MotionPressable>
 
-        <MotionPressable accessibilityRole="button" style={styles.hero} disabled={checking}
-          onPress={next ? () => router.push({ pathname: '/bookings/detail/[id]', params: { id: next.id } })
-            : bookingError ? () => void upcoming.refetch() : openSearch}>
-          {!next && <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <Image source={require('../../../../assets/welcome-pen.jpg')} style={styles.backdrop} />
-          </View>}
-          <View style={styles.row}>
-            <Text style={styles.eyebrow}>{next ? t('home.soon') : t('home.schedule')}</Text>
-            {next ? <View style={styles.pill}>
-              <View style={styles.dot} />
-              <Text style={styles.status}>{next.status === 'PENDING_PAYMENT' ? t('home.pendingPayment') : t('bookings.statusConfirmed')}</Text>
-            </View> : <Icon source="badminton" size={20} color={lime} />}
-          </View>
-          <View style={styles.row}>
-            <View style={styles.copy}>
-              <Text style={styles.heroTitle}>{next ? next.venueName + ' · ' + next.courtName
-                : checking ? t('home.loadingBookings') : bookingError ? t('home.bookingError')
-                  : onGuestLogin ? t('home.guestTitle') : t('home.noBookings')}</Text>
-              <Text style={styles.heroSub}>{next ? bookingDate + ' · ' + timeLabel(next.startAt) + ' – ' + timeLabel(next.endAt)
-                : checking ? t('home.checkingBookings') : bookingError ? t('home.tapRetry')
-                  : onGuestLogin ? t('home.guestHint') : t('home.findCourt')}</Text>
-            </View>
-            <View style={styles.arrow}><Icon source={bookingError ? 'refresh' : 'arrow-right'} size={18} color="#0C1311" /></View>
-          </View>
-        </MotionPressable>
-
-        <ScrollView horizontal scrollEnabled={wideDates} showsHorizontalScrollIndicator={false}
+        <ScrollView style={styles.dateRail} horizontal scrollEnabled={wideDates} showsHorizontalScrollIndicator={false}
           contentContainerStyle={[styles.dates, !wideDates && styles.flex]}>
           {days.map(day => {
             const active = selected.key === day.key;
@@ -151,7 +157,7 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
         </ScrollView>
 
         <View style={styles.row}>
-          <Text style={[styles.heading, styles.flex]}>{(first?.distanceKm ?? 0) > 0 ? t('home.nearby') : t('home.explore')}</Text>
+          <Text accessibilityRole="header" style={[styles.section, styles.flex]}>{(first?.distanceKm ?? 0) > 0 ? t('home.nearby') : t('home.explore')}</Text>
           <MotionPressable accessibilityRole="button" onPress={openSearch} style={styles.all} hitSlop={8}>
             <Text style={styles.small}>{t('home.seeAll')}</Text><Icon source="chevron-right" size={16} color={colors.muted} />
           </MotionPressable>
@@ -160,7 +166,7 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
         {venues.data?.map(venue => (
           <MotionPressable key={venue.id} accessibilityRole="button" style={styles.row}
             onPress={() => router.push({ pathname: '/venues/[id]', params: { id: venue.id, ...dateParam } })}>
-            <CourtPhoto url={venue.coverUrl} name={venue.name} size={compact ? 62 : 74} />
+            <CourtPhoto url={venue.coverUrl} name={venue.name} size={compact ? 72 : 88} />
             <View style={styles.copy}>
               <Text style={styles.venueName} numberOfLines={2}>{venue.name}</Text>
               <Text style={styles.small} numberOfLines={2}>{venue.address}</Text>
@@ -175,7 +181,7 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
         ))}
         {(venues.isError || venues.data?.length === 0) && (
           <MotionPressable accessibilityRole="button" onPress={() => void venues.refetch()} style={styles.empty}>
-            <CourtPhoto name="" size={56} />
+            <Icon source={venues.isError ? 'cloud-alert-outline' : 'magnify-close'} size={30} color={colors.muted} />
             <View style={styles.copy}>
               <Text style={styles.venueName}>{venues.isError ? t('home.loadError') : t('home.empty')}</Text>
               <Text style={styles.price}>{venues.isError ? t('home.retry') : t('home.reload')}</Text>
@@ -184,10 +190,10 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
           </MotionPressable>
         )}
 
-        <MotionPressable accessibilityRole="button" style={[styles.promo, compact && styles.stacked]}
+        <MotionPressable accessibilityRole="button" style={[styles.promo, effectiveContentWidth < 350 && styles.stacked]}
           onPress={promo ? () => router.push({ pathname: '/account/promotion-detail', params: { id: promo.id } })
             : first ? showCalendar : onGuestLogin ?? (() => router.replace('/bookings'))}>
-          <View style={compact ? styles.stretch : styles.copy}>
+          <View style={effectiveContentWidth < 350 ? styles.stretch : styles.copy}>
             <Text style={styles.promoTitle}>{promo?.title ?? (first ? t('home.selectTime') + ' · ' + selected.short : onGuestLogin ? t('home.join') : t('home.yourBookings'))}</Text>
             <Text style={styles.promoSub}>{promo ? promo.venueName + ' · ' + promo.timeWindow
               : first ? t('home.at') + ' ' + first.name
@@ -198,7 +204,7 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
             <Icon source="arrow-right" color="#FFFFFF" size={15} />
           </View>
         </MotionPressable>
-      </ScrollView>
+      </Animated.ScrollView>
       <BottomNav isGuest={Boolean(onGuestLogin)} />
     </SafeAreaView>
   );
@@ -210,42 +216,49 @@ const makeStyles = (c: ReturnType<typeof useDesignColors>) => StyleSheet.create(
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   flex: { flex: 1 },
   copy: { flex: 1, minWidth: 0, gap: 4 },
-  user: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
-  heading: { color: c.ink, fontFamily: fontFamily.semibold, fontSize: 15 },
-  small: { color: c.muted, fontSize: 11.5 },
-  signIn: { padding: 12, backgroundColor: c.accentSoft, borderRadius: 22 },
-  search: { flexDirection: 'row', alignItems: 'center', minHeight: 50, borderRadius: 14,
+  user: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
+  heading: { color: c.ink, fontFamily: fontFamily.semibold, fontSize: 19, letterSpacing: -0.4 },
+  small: { color: c.muted, fontSize: 13 },
+  loginLabel: { textAlign: 'center' },
+  signIn: { maxWidth: '45%', paddingVertical: 8, paddingHorizontal: 12, minHeight: 48, justifyContent: 'center', borderWidth: 1, borderColor: c.line, borderRadius: 24 },
+  search: { flexDirection: 'row', alignItems: 'center', minHeight: 52, borderRadius: 26,
     backgroundColor: c.surface, paddingHorizontal: 14, paddingVertical: 8, gap: 10 },
-  searchText: { flex: 1, color: c.muted, fontSize: 13.5 },
-  filter: { width: 30, height: 30, borderRadius: 9, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' },
-  hero: { borderRadius: 20, backgroundColor: '#0C1311', padding: 16, gap: 12, overflow: 'hidden' },
-  backdrop: { width: '100%', height: '100%', opacity: 0.26 },
-  eyebrow: { color: '#B5C5BD', fontSize: 10, letterSpacing: 1.5, fontFamily: fontFamily.semibold },
+  searchText: { flex: 1, color: c.muted, fontSize: 15 },
+  filter: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
+  heroTop: { flexWrap: 'wrap', rowGap: 6 },
+  hero: { gap: 12 },
+  print: { overflow: 'hidden', borderRadius: 8 },
+  stamp: { position: 'absolute', left: '5%', top: 0, bottom: 0, justifyContent: 'center' },
+  brand: { fontFamily: fontFamily.brand, color: '#FFF1D8', includeFontPadding: false },
+  issue: { fontFamily: fontFamily.semibold, color: apricot, fontSize: 11, letterSpacing: 2 },
+  eyebrow: { color: c.accent, fontSize: 12, letterSpacing: 1.5, fontFamily: fontFamily.semibold },
+  section: { fontFamily: fontFamily.semibold, fontSize: 21, letterSpacing: -0.6, color: c.ink },
+  dateRail: { flexGrow: 0, borderBottomColor: c.line, borderBottomWidth: 1, paddingBottom: 14 },
   pill: { backgroundColor: '#1C2A24', gap: 5, alignItems: 'center', flexDirection: 'row', borderRadius: 20, paddingVertical: 4, paddingHorizontal: 9 },
-  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: lime },
-  status: { color: lime, fontSize: 10.5, fontFamily: fontFamily.medium },
-  heroTitle: { fontFamily: fontFamily.semibold, fontSize: 15, color: '#FFFFFF' },
-  heroSub: { color: '#CBDBD2', fontSize: 12 },
-  arrow: { width: 34, height: 34, borderRadius: 18, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  dates: { flexDirection: 'row', gap: 8 },
-  date: { flex: 1, borderRadius: 12, paddingVertical: 10, gap: 3, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
-  scrollDate: { flex: 0, minWidth: 66, paddingHorizontal: 8 },
-  selected: { backgroundColor: c.ink },
-  weekday: { fontSize: 10.5, fontFamily: fontFamily.medium, color: c.muted },
-  selectedDay: { color: c.background },
-  number: { fontFamily: fontFamily.semibold, fontSize: 12.5, color: c.ink },
-  selectedNumber: { color: c.background },
-  all: { flexDirection: 'row', gap: 2, alignItems: 'center', minHeight: 28 },
-  venueName: { fontFamily: fontFamily.semibold, fontSize: 13.5, color: c.ink },
+  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: apricot },
+  status: { color: apricot, fontSize: 12, fontFamily: fontFamily.medium },
+  heroTitle: { fontFamily: fontFamily.editorial, fontSize: 27, letterSpacing: -0.7, color: c.ink },
+  heroSub: { color: c.muted, fontSize: 14, lineHeight: 20 },
+  arrow: { width: 42, height: 42, borderRadius: 21, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' },
+  dates: { flexDirection: 'row', gap: 6 },
+  date: { flex: 1, borderRadius: 10, minHeight: 62, paddingVertical: 8, gap: 5, alignItems: 'center', justifyContent: 'center' },
+  scrollDate: { flex: 0, minWidth: 72, paddingHorizontal: 8 },
+  selected: { backgroundColor: c.accent },
+  weekday: { fontSize: 12, fontFamily: fontFamily.medium, color: c.muted },
+  selectedDay: { color: c.onAccent },
+  number: { fontFamily: fontFamily.semibold, fontSize: 14, fontVariant: ['tabular-nums'], color: c.ink },
+  selectedNumber: { color: c.onAccent },
+  all: { flexDirection: 'row', gap: 2, alignItems: 'center', minHeight: 36 },
+  venueName: { fontFamily: fontFamily.semibold, fontSize: 16, color: c.ink },
   meta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 4, alignItems: 'center' },
-  rating: { fontSize: 11.5, fontFamily: fontFamily.semibold, color: c.ink },
-  price: { fontSize: 12, fontFamily: fontFamily.semibold, color: c.accent },
-  empty: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: c.surface },
-  promo: { flexDirection: 'row', gap: 12, padding: 17, alignItems: 'center', borderRadius: 20, minHeight: 96, backgroundColor: lime },
+  rating: { fontSize: 13, fontFamily: fontFamily.semibold, color: c.ink },
+  price: { fontSize: 14, fontFamily: fontFamily.semibold, color: c.accent },
+  empty: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  promo: { flexDirection: 'row', gap: 12, padding: 17, alignItems: 'center', borderRadius: 8, minHeight: 96, backgroundColor: c.surface },
   stacked: { flexDirection: 'column', alignItems: 'flex-start' },
   stretch: { alignSelf: 'stretch', gap: 4 },
-  promoTitle: { fontSize: 14, fontFamily: fontFamily.semibold, color: '#0C1311' },
-  promoSub: { fontSize: 11.5, color: '#3E4A2E' },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#0C1311', borderRadius: 24, paddingVertical: 10, paddingHorizontal: 14 },
-  actionText: { fontFamily: fontFamily.semibold, fontSize: 11.5, color: '#FFFFFF' },
+  promoTitle: { fontSize: 16, fontFamily: fontFamily.semibold, color: c.ink },
+  promoSub: { fontSize: 13, color: c.muted },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#15352D', borderRadius: 24, paddingVertical: 12, paddingHorizontal: 14 },
+  actionText: { fontFamily: fontFamily.semibold, fontSize: 13, color: '#FFFFFF' },
 });

@@ -13,7 +13,7 @@ import { FeedbackState } from '@/components/FeedbackState';
 import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
 import { formatVnd } from '@/features/venues/searchLogic';
-import { fontFamily, spacing, useDesignColors } from '@/theme/theme';
+import { fontFamily, radius, spacing, useDesignColors } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
 import { formatViDate } from '../components/CalendarDatePicker';
 import type { OwnerPromotion, PromotionStatus } from '../types';
@@ -61,7 +61,7 @@ export function OwnerPromotionsScreen() {
     [query.data, tab],
   );
 
-  if (!session) return <Screen><FeedbackState kind="empty" message={t('promo.loginToManage')} /></Screen>;
+  if (!session) return <Screen><FeedbackState kind="empty" icon="ticket-percent-outline" message={t('promo.loginToManage')} /></Screen>;
   if (query.isPending) return <Screen><FeedbackState kind="loading" /></Screen>;
   if (query.isError) {
     return (
@@ -225,34 +225,36 @@ const styles = StyleSheet.create({
   },
   statBox: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingHorizontal: 6 },
   statSep: { width: 1, height: 32 },
-  statNum: { fontFamily: fontFamily.semibold, fontSize: 18 },
-  statLabel: { fontFamily: fontFamily.regular, fontSize: 11, textAlign: 'center' },
+  statNum: { fontVariant: ['tabular-nums'], fontFamily: fontFamily.semibold, fontSize: 18 },
+  statLabel: { fontFamily: fontFamily.regular, fontSize: 12, textAlign: 'center' },
   tabRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tabPill: {
-    paddingHorizontal: 13,
-    paddingVertical: 7,
-    borderRadius: 999,
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.control,
     borderWidth: 1,
   },
-  tabText: { fontFamily: fontFamily.semibold, fontSize: 12 },
-  card: { borderRadius: 18 },
-  cardContent: { gap: 8 },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  tabText: { fontFamily: fontFamily.semibold, fontSize: 14 },
+  card: { borderRadius: radius.photo },
+  cardContent: { gap: 12 },
+  cardHeader: { flexWrap: 'wrap', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   discountPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  discountPillText: { fontFamily: fontFamily.semibold, fontSize: 11.5 },
+  discountPillText: { fontFamily: fontFamily.semibold, fontSize: 15 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
   statusText: { fontFamily: fontFamily.medium, fontSize: 12 },
-  cardTitle: { fontFamily: fontFamily.semibold, fontSize: 15 },
-  cardSub: { fontFamily: fontFamily.regular, fontSize: 12.5 },
+  cardTitle: { fontFamily: fontFamily.semibold, fontSize: 18 },
+  cardSub: { fontFamily: fontFamily.regular, fontSize: 14 },
   progress: { height: 6, borderRadius: 999, marginVertical: 2 },
   cardFooter: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  footerMeta: { fontFamily: fontFamily.regular, fontSize: 11.5, flex: 1 },
-  editPill: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, borderWidth: 1 },
+  footerMeta: { fontFamily: fontFamily.regular, fontSize: 13, flex: 1 },
+  editPill: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, borderWidth: 1 },
   editText: { fontFamily: fontFamily.semibold, fontSize: 12 },
   emptyBox: { paddingVertical: 28, alignItems: 'center', gap: 8 },
   emptyText: { fontFamily: fontFamily.regular, fontSize: 13, textAlign: 'center' },
-  noteBox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14 },
-  noteText: { flex: 1, fontFamily: fontFamily.regular, fontSize: 12.5, lineHeight: 18 },
-  cta: { borderRadius: 14, paddingVertical: 4 },
+  noteBox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.control },
+  noteText: { flex: 1, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
+  cta: { borderRadius: radius.control, paddingVertical: 4 },
 });

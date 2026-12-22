@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Alert, Pressable, SectionList, StyleSheet, View } from 'react-native';
@@ -10,7 +11,7 @@ import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useSession } from '@/features/auth/SessionProvider';
 import { ApiError } from '@/lib/http';
 import { usePageLayout } from '@/theme/usePageLayout';
-import { fontFamily, spacing, useDesignColors } from '@/theme/theme';
+import { detailHeading, fontFamily, spacing, useDesignColors } from '@/theme/theme';
 import { inboxKey, notificationsApi, unreadQuery, type InboxNotification } from '../api';
 import { bookingTarget } from '../target';
 
@@ -38,7 +39,7 @@ function timeLabel(value: string, today: Date) {
 export function NotificationsScreen() {
   const { column, gap } = usePageLayout({ spacing: 12 });
   const colors = useDesignColors();
-  const styles = makeStyles(colors);
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const client = useQueryClient();
   const { session } = useSession();
   const { t } = useOptionalTranslation();
@@ -120,7 +121,7 @@ export function NotificationsScreen() {
         onRetry={() => remove.mutate(remove.variables)} />}
       {count.isError && inbox.isSuccess && <FeedbackState kind="error" message={errorText(count.error)}
         onRetry={() => void count.refetch()} />}
-      {!session ? <FeedbackState kind="empty" message={t('notifications.loginRequired')} /> :
+      {!session ? <FeedbackState kind="empty" icon="bell-outline" message={t('notifications.loginRequired')} /> :
         inbox.isPending ? <FeedbackState kind="loading" /> :
         inbox.isError && !inbox.isFetchNextPageError ? (
           <FeedbackState kind="error" message={errorText(inbox.error)}
@@ -143,12 +144,12 @@ export function NotificationsScreen() {
                     if (target) router.push(target);
                   }} style={styles.notification}>
                   <View style={[styles.tile, unread && styles.unreadTile]}>
-                    <Icon source={icons[item.type] ?? 'bell-outline'} size={17}
+                    <Icon source={icons[item.type] ?? 'bell-outline'} size={21}
                       color={unread ? colors.accent : colors.muted} />
                   </View>
                   <View style={styles.copy}>
                     <Text variant="labelLarge" style={styles.itemTitle}>{item.title}</Text>
-                    <Text variant="bodySmall" style={styles.muted}>{item.body}</Text>
+                    <Text variant="bodyMedium" style={styles.muted}>{item.body}</Text>
                     <View style={styles.meta}>
                       <Text variant="labelSmall" style={styles.muted}>{time}</Text>
                       {unread && <View style={styles.dot} />}
@@ -162,7 +163,7 @@ export function NotificationsScreen() {
             }}
             onEndReached={() => { if (!inbox.isFetchNextPageError) loadMore(); }}
             onEndReachedThreshold={0.2}
-            ListEmptyComponent={<FeedbackState kind="empty" message="Chưa có thông báo" />}
+            ListEmptyComponent={<FeedbackState kind="empty" icon="bell-outline" message="Chưa có thông báo" />}
             ListFooterComponent={footer()}
             ListFooterComponentStyle={styles.footer}
           />
@@ -173,24 +174,24 @@ export function NotificationsScreen() {
 
 const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingTop: 2, paddingBottom: 4 },
-  back: { margin: 0 },
-  title: { flex: 1, flexBasis: 100, color: colors.ink, fontFamily: fontFamily.semibold, fontSize: 18 },
+  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingTop: 8, paddingBottom: 4 },
+  back: { margin: 0, width: 48, height: 48 },
+  title: { ...detailHeading, flex: 1, flexBasis: 100, color: colors.ink },
   content: { flexGrow: 1, paddingBottom: spacing.lg },
-  group: { color: colors.muted, fontSize: 10.5, fontFamily: fontFamily.semibold, letterSpacing: 1,
+  group: { color: colors.muted, fontSize: 12, fontFamily: fontFamily.semibold, letterSpacing: 1,
     marginVertical: 10 },
-  row: { flexDirection: 'row', gap: 10, marginBottom: 10, borderWidth: 1,
-    borderRadius: 14, borderColor: colors.line, alignItems: 'center' },
+  row: { flexDirection: 'row', gap: 10, marginBottom: 6, borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line, alignItems: 'center' },
   notification: { flex: 1, minWidth: 0, flexDirection: 'row', gap: 10 },
-  unreadRow: { backgroundColor: colors.surface, borderColor: colors.surface },
-  tile: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center',
+  unreadRow: { borderRadius: 12, backgroundColor: colors.surface, borderColor: colors.surface },
+  tile: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
     backgroundColor: colors.surface },
   unreadTile: { backgroundColor: colors.accentSoft },
   copy: { flex: 1, minWidth: 0, gap: 3 },
-  itemTitle: { fontFamily: fontFamily.semibold, color: colors.ink },
+  itemTitle: { fontSize: 16, lineHeight: 22, fontFamily: fontFamily.semibold, color: colors.ink },
   muted: { color: colors.muted },
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.accent },
+  dot: { width: 7, height: 7, borderRadius: 3, backgroundColor: colors.accent },
   footer: { flexGrow: 1, justifyContent: 'flex-end' },
-  end: { textAlign: 'center', color: colors.muted, fontSize: 10.5, paddingVertical: spacing.md },
+  end: { textAlign: 'center', color: colors.muted, fontSize: 12, paddingVertical: spacing.md },
 });

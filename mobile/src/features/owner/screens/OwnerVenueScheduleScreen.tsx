@@ -1,11 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { MotionModal as Modal, MotionPressable } from '@/components/Motion';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ActivityIndicator, Icon, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Button, Icon, Text, useTheme, type MD3Theme } from 'react-native-paper';
+import { detailHeading, fontFamily, radius, touchTarget } from '@/theme/theme';
+import { usePageLayout } from '@/theme/usePageLayout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useSession } from '@/features/auth/SessionProvider';
+import { FeedbackState } from '@/components/FeedbackState';
 import { CourtImages } from '../CourtImages';
 import { useOwner } from '../OwnerProvider';
 import type { OwnerScheduleSlot } from '../types';
@@ -40,6 +44,9 @@ function formatK(vndStr: string): string {
 export function OwnerVenueScheduleScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { colors } = theme;
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { horizontalInset, compact, height } = usePageLayout();
   const insets = useSafeAreaInsets();
   const { session } = useSession();
   const { venues, loadingVenues, venuesError, reloadVenues, selectedVenueId, setSelectedVenueId, getVenueSchedule } = useOwner();
@@ -85,11 +92,17 @@ export function OwnerVenueScheduleScreen() {
   }
 
   if (!activeVenueId) {
-    return <View style={[styles.root, { paddingTop: insets.top + 20, paddingHorizontal: 18, gap: 16 }]}>
-      <Pressable onPress={() => router.back()}><Text>Quay lại</Text></Pressable>
-      <Text>{loadingVenues ? 'Đang tải cơ sở…' : venuesError ? 'Không thể tải cơ sở.' : 'Chưa có cơ sở để quản lý.'}</Text>
-      {venuesError && <Pressable onPress={reloadVenues}><Text>Thử lại</Text></Pressable>}
-    </View>;
+    return (
+      <ScrollView style={{ backgroundColor: colors.background }}
+        contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: horizontalInset, paddingBottom: insets.bottom }}>
+        <Button icon="arrow-left" contentStyle={{ minHeight: touchTarget }} style={{ alignSelf: 'flex-start' }}
+          onPress={() => router.back()}>Quay lại</Button>
+        {loadingVenues ? <FeedbackState kind="loading" message="Đang tải cơ sở…" />
+          : venuesError ? <FeedbackState kind="error" message="Không thể tải cơ sở." />
+            : <FeedbackState kind="empty" icon="storefront-outline" message="Chưa có cơ sở để quản lý." />}
+        {venuesError && <Button mode="outlined" contentStyle={{ minHeight: touchTarget }} onPress={reloadVenues}>Thử lại</Button>}
+      </ScrollView>
+    );
   }
 
   const currentVenue =
@@ -97,14 +110,14 @@ export function OwnerVenueScheduleScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.surface }]}>
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) + 8 }]}>
+      <View style={[styles.header, { paddingHorizontal: horizontalInset, paddingTop: Math.max(insets.top, 12) + 8 }]}>
         <Pressable
           onPress={() => router.back()}
           style={styles.backButton}
           accessibilityRole="button"
           accessibilityLabel="Quay lại"
         >
-          <Icon source="arrow-left" size={20} color="#111827" />
+          <Icon source="arrow-left" size={20} color={colors.onSurface} />
         </Pressable>
 
         <Pressable
@@ -117,7 +130,7 @@ export function OwnerVenueScheduleScreen() {
             <Text style={styles.venueTitle} numberOfLines={1}>
               {currentVenue?.name ?? 'Cơ sở của tôi'}
             </Text>
-            <Icon source="chevron-down" size={18} color="#111827" />
+            <Icon source="chevron-down" size={18} color={colors.onSurface} />
           </View>
           <Text style={styles.venueSubtitle} numberOfLines={1}>
             {currentVenue
@@ -129,7 +142,7 @@ export function OwnerVenueScheduleScreen() {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: horizontalInset }]} showsVerticalScrollIndicator={false}>
         {isError ? <Text accessibilityRole="alert">Không tải được lịch cơ sở.</Text> : null}
         <ScrollView
           horizontal
@@ -139,9 +152,10 @@ export function OwnerVenueScheduleScreen() {
           {days.map((item) => {
             const active = item.iso === selectedDate;
             return (
-              <Pressable
+              <MotionPressable
                 key={item.iso}
                 onPress={() => setSelectedDate(item.iso)}
+                accessibilityState={{ selected: active }}
                 style={[styles.datePill, active && styles.datePillActive]}
                 accessibilityRole="button"
               >
@@ -149,25 +163,25 @@ export function OwnerVenueScheduleScreen() {
                   {item.weekday}
                 </Text>
                 <Text style={[styles.dateDay, active && styles.dateTextActive]}>{item.day}</Text>
-              </Pressable>
+              </MotionPressable>
             );
           })}
         </ScrollView>
 
-        <View style={styles.kpiCard}>
-          <View style={styles.kpiCol}>
+        <View style={[styles.kpiCard, compact && styles.stackedKpis]}>
+          <View style={compact ? styles.kpiRow : styles.kpiCol}>
             <Text style={styles.kpiValue}>{schedule?.stats.bookingsCount ?? '—'}</Text>
             <Text style={styles.kpiLabel}>Lượt đặt</Text>
           </View>
-          <View style={styles.kpiDivider} />
-          <View style={styles.kpiCol}>
+          <View style={compact ? styles.kpiRule : styles.kpiDivider} />
+          <View style={compact ? styles.kpiRow : styles.kpiCol}>
             <Text style={styles.kpiValue}>
               {schedule ? formatK(schedule.stats.averageRevenueVnd) : '—'}
             </Text>
             <Text style={styles.kpiLabel}>Trung bình</Text>
           </View>
-          <View style={styles.kpiDivider} />
-          <View style={styles.kpiCol}>
+          <View style={compact ? styles.kpiRule : styles.kpiDivider} />
+          <View style={compact ? styles.kpiRow : styles.kpiCol}>
             <Text style={styles.kpiValue}>{schedule ? schedule.stats.occupancyPercent + '%' : '—'}</Text>
             <Text style={styles.kpiLabel}>Lấp đầy</Text>
           </View>
@@ -181,16 +195,17 @@ export function OwnerVenueScheduleScreen() {
           {(schedule?.courts ?? []).map((court) => {
             const active = court.id === (schedule?.selectedCourtId ?? selectedCourtId);
             return (
-              <Pressable
+              <MotionPressable
                 key={court.id}
                 onPress={() => setSelectedCourtId(court.id)}
+                accessibilityState={{ selected: active }}
                 style={[styles.courtTab, active && styles.courtTabActive]}
                 accessibilityRole="button"
               >
                 <Text style={[styles.courtTabText, active && styles.courtTabTextActive]}>
                   {court.name}
                 </Text>
-              </Pressable>
+              </MotionPressable>
             );
           })}
         </ScrollView>
@@ -201,22 +216,22 @@ export function OwnerVenueScheduleScreen() {
 
         <View style={styles.legendRow}>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#E5E7EB' }]} />
+            <View style={[styles.legendDot, { backgroundColor: colors.outlineVariant }]} />
             <Text style={styles.legendText}>Còn trống</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#176B50' }]} />
+            <View style={[styles.legendDot, { backgroundColor: colors.primary }]} />
             <Text style={styles.legendText}>Đã đặt</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#111827' }]} />
+            <View style={[styles.legendDot, { backgroundColor: colors.onSurface }]} />
             <Text style={styles.legendText}>Đang chọn</Text>
           </View>
         </View>
 
         {loading && !schedule ? (
           <View style={styles.loadingWrap}>
-            <ActivityIndicator color="#176B50" />
+            <ActivityIndicator color={colors.primary} />
           </View>
         ) : (
           <View style={styles.slotGrid}>
@@ -224,14 +239,16 @@ export function OwnerVenueScheduleScreen() {
               const isBooked = slot.status === 'BOOKED';
               const isSelected = selectedSlotTime === slot.time && isBooked;
               return (
-                <Pressable
+                <MotionPressable
                   key={slot.time}
                   onPress={() => handleSlotPress(slot)}
                   style={[
                     styles.slotTile,
+                    compact && styles.compactTile,
                     isBooked && styles.slotTileBooked,
                     isSelected && styles.slotTileSelected,
                   ]}
+                  accessibilityState={{ selected: isSelected }}
                   accessibilityRole="button"
                 >
                   <Text
@@ -251,14 +268,14 @@ export function OwnerVenueScheduleScreen() {
                   >
                     {isBooked ? slot.customerShortName || 'Đã đặt' : formatK(slot.priceVnd)}
                   </Text>
-                </Pressable>
+                </MotionPressable>
               );
             })}
           </View>
         )}
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+      <View style={[styles.footer, { paddingHorizontal: horizontalInset, paddingBottom: Math.max(insets.bottom, 16) }]}>
         <Pressable
           onPress={() =>
             router.push({
@@ -270,7 +287,7 @@ export function OwnerVenueScheduleScreen() {
           accessibilityRole="button"
         >
           <Text style={styles.addCourtBtnText}>Thêm sân mới</Text>
-          <Icon source="plus" size={18} color="#FFFFFF" />
+          <Icon source="plus" size={18} color={colors.onPrimary} />
         </Pressable>
       </View>
 
@@ -280,26 +297,31 @@ export function OwnerVenueScheduleScreen() {
         animationType="fade"
         onRequestClose={() => setSwitcherOpen(false)}
       >
-        <Pressable style={styles.modalBackdrop} onPress={() => setSwitcherOpen(false)}>
-          <Pressable style={[styles.switcherCard, { marginTop: Math.max(insets.top, 24) + 56 }]}>
-            {venues.map((venue) => {
-              const active = venue.id === activeVenueId;
-              return (
-                <Pressable
-                  key={venue.id}
-                  onPress={() => handleSelectVenue(venue.id)}
-                  style={[styles.switcherRow, active && styles.switcherRowActive]}
-                >
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={styles.switcherVenueName}>{venue.name}</Text>
-                    <Text style={styles.switcherVenueSub}>
-                      {venue.courtCount} sân · {venue.district}
-                    </Text>
-                  </View>
-                  {active ? <Icon source="check" size={18} color="#176B50" /> : null}
-                </Pressable>
-              );
-            })}
+        <View style={styles.modalBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setSwitcherOpen(false)} />
+          <View style={[styles.switcherCard, { maxHeight: height * 0.8, marginBottom: insets.bottom + 8 }]}>
+            <ScrollView>
+              {venues.map((venue) => {
+                const active = venue.id === activeVenueId;
+                return (
+                  <Pressable
+                    key={venue.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => handleSelectVenue(venue.id)}
+                    style={[styles.switcherRow, active && styles.switcherRowActive]}
+                  >
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={styles.switcherVenueName}>{venue.name}</Text>
+                      <Text style={styles.switcherVenueSub}>
+                        {venue.courtCount} sân · {venue.district}
+                      </Text>
+                    </View>
+                    {active ? <Icon source="check" size={18} color={colors.primary} /> : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
             <View style={styles.switcherDivider} />
             <Pressable
               onPress={() => {
@@ -309,17 +331,17 @@ export function OwnerVenueScheduleScreen() {
               style={styles.switcherAddRow}
               accessibilityRole="button"
             >
-              <Icon source="plus" size={18} color="#176B50" />
+              <Icon source="plus" size={18} color={colors.primary} />
               <Text style={styles.switcherAddText}>Đăng ký thêm cơ sở</Text>
             </Pressable>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: MD3Theme['colors']) => StyleSheet.create({
   root: { flex: 1 },
   header: {
     flexDirection: 'row',
@@ -329,56 +351,62 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F3F4F6',
+    width: touchTarget,
+    height: touchTarget,
+    borderRadius: 24,
+    backgroundColor: colors.surfaceVariant,
     alignItems: 'center',
     justifyContent: 'center',
   },
   venueTrigger: { flex: 1 },
   venueTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  venueTitle: { fontSize: 17, fontWeight: '700', color: '#111827' },
-  venueSubtitle: { fontSize: 12, color: '#6B7280', marginTop: 1 },
+  venueTitle: { ...detailHeading, flexShrink: 1, color: colors.onSurface },
+  venueSubtitle: { fontSize: 13, color: colors.onSurfaceVariant, marginTop: 1 },
   content: { paddingHorizontal: 20, paddingBottom: 24, gap: 14 },
   dateStrip: { gap: 8, paddingVertical: 2 },
   datePill: {
-    width: 48,
+    minWidth: 54,
+    paddingHorizontal: 8,
     paddingVertical: 10,
-    borderRadius: 14,
-    backgroundColor: '#F3F4F6',
+    borderRadius: radius.control,
+    backgroundColor: colors.surfaceVariant,
     alignItems: 'center',
     gap: 2,
   },
-  datePillActive: { backgroundColor: '#111827' },
-  dateWeekday: { fontSize: 11, fontWeight: '500', color: '#6B7280' },
-  dateDay: { fontSize: 15, fontWeight: '700', color: '#111827' },
-  dateTextActive: { color: '#FFFFFF' },
+  datePillActive: { backgroundColor: colors.onSurface },
+  dateWeekday: { fontSize: 12, fontFamily: fontFamily.medium, color: colors.onSurfaceVariant },
+  dateDay: { fontSize: 16, fontFamily: fontFamily.semibold, color: colors.onSurface },
+  dateTextActive: { color: colors.surface },
   kpiCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F3F4F6',
+    backgroundColor: colors.surfaceVariant,
     borderRadius: 16,
     paddingVertical: 14,
   },
+  stackedKpis: { flexDirection: 'column', alignItems: 'stretch', paddingHorizontal: 16, gap: 8 },
+  kpiRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' },
+  kpiRule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.outlineVariant },
   kpiCol: { flex: 1, alignItems: 'center', gap: 2 },
-  kpiDivider: { width: 1, height: 28, backgroundColor: '#E5E7EB' },
-  kpiValue: { fontSize: 18, fontWeight: '700', color: '#111827' },
-  kpiLabel: { fontSize: 11, color: '#6B7280' },
+  kpiDivider: { width: 1, height: 28, backgroundColor: colors.outlineVariant },
+  kpiValue: { textAlign: 'center', fontVariant: ['tabular-nums'], fontSize: 20, fontFamily: fontFamily.semibold, color: colors.onSurface },
+  kpiLabel: { textAlign: 'center', fontSize: 12, color: colors.onSurfaceVariant },
   courtTabs: { gap: 8 },
   courtTab: {
+    minHeight: touchTarget,
+    justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: '#F3F4F6',
+    borderRadius: radius.control,
+    backgroundColor: colors.surfaceVariant,
   },
-  courtTabActive: { backgroundColor: '#176B50' },
-  courtTabText: { fontSize: 13, fontWeight: '600', color: '#4B5563' },
-  courtTabTextActive: { color: '#FFFFFF' },
-  legendRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  courtTabActive: { backgroundColor: colors.primary },
+  courtTabText: { fontSize: 14, fontFamily: fontFamily.semibold, color: colors.onSurfaceVariant },
+  courtTabTextActive: { color: colors.onPrimary },
+  legendRow: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', gap: 16 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
-  legendText: { fontSize: 12, color: '#6B7280' },
+  legendText: { fontSize: 13, color: colors.onSurfaceVariant },
   loadingWrap: { paddingVertical: 40, alignItems: 'center' },
   slotGrid: {
     flexDirection: 'row',
@@ -387,49 +415,52 @@ const styles = StyleSheet.create({
   },
   slotTile: {
     width: '31%',
-    borderRadius: 14,
-    backgroundColor: '#F3F4F6',
+    borderRadius: radius.control,
+    backgroundColor: colors.surfaceVariant,
     paddingVertical: 14,
     paddingHorizontal: 8,
     alignItems: 'center',
     gap: 3,
   },
-  slotTileBooked: { backgroundColor: '#176B50' },
-  slotTileSelected: { backgroundColor: '#111827' },
-  slotTime: { fontSize: 14, fontWeight: '700', color: '#111827' },
-  slotTimeLight: { color: '#FFFFFF' },
-  slotMeta: { fontSize: 11, color: '#6B7280', fontWeight: '500' },
-  slotMetaLight: { color: '#D1FAE5' },
+  compactTile: { width: '47%' },
+  slotTileBooked: { backgroundColor: colors.primary },
+  slotTileSelected: { backgroundColor: colors.onSurface },
+  slotTime: { fontVariant: ['tabular-nums'], fontSize: 14, fontFamily: fontFamily.semibold, color: colors.onSurface },
+  slotTimeLight: { color: colors.onPrimary },
+  slotMeta: { fontSize: 12, color: colors.onSurfaceVariant, fontFamily: fontFamily.medium },
+  slotMetaLight: { color: colors.onPrimary },
   footer: {
     borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
+    borderTopColor: colors.surfaceVariant,
     paddingHorizontal: 20,
     paddingTop: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
   },
   addCourtBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#176B50',
-    borderRadius: 14,
+    backgroundColor: colors.primary,
+    borderRadius: radius.control,
     paddingVertical: 15,
   },
-  addCourtBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
+  addCourtBtnText: { color: colors.onPrimary, fontFamily: fontFamily.semibold, fontSize: 16 },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(17, 24, 39, 0.25)',
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(4, 23, 18, 0.45)',
     paddingHorizontal: 20,
   },
   switcherCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: 18,
     padding: 8,
     shadowColor: '#000',
     shadowOpacity: 0.12,
     shadowRadius: 16,
-    elevation: 6,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 2,
   },
   switcherRow: {
     flexDirection: 'row',
@@ -438,10 +469,10 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 12,
   },
-  switcherRowActive: { backgroundColor: '#F3F4F6' },
-  switcherVenueName: { fontSize: 15, fontWeight: '700', color: '#111827' },
-  switcherVenueSub: { fontSize: 12, color: '#6B7280' },
-  switcherDivider: { height: 1, backgroundColor: '#F3F4F6', marginVertical: 4 },
+  switcherRowActive: { backgroundColor: colors.surfaceVariant },
+  switcherVenueName: { fontSize: 16, fontFamily: fontFamily.semibold, color: colors.onSurface },
+  switcherVenueSub: { fontSize: 13, color: colors.onSurfaceVariant },
+  switcherDivider: { height: 1, backgroundColor: colors.surfaceVariant, marginVertical: 4 },
   switcherAddRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -449,5 +480,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 12,
   },
-  switcherAddText: { fontSize: 14, fontWeight: '600', color: '#176B50' },
+  switcherAddText: { fontSize: 14, fontFamily: fontFamily.semibold, color: colors.primary },
 });

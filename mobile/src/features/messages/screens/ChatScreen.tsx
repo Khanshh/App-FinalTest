@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -7,7 +7,7 @@ import { IconButton } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FeedbackState } from '@/components/FeedbackState';
-import { MotionPressable } from '@/components/Motion';
+import { MotionPressable, ReducedMotion, Reveal } from '@/components/Motion';
 import { useSession } from '@/features/auth/SessionProvider';
 import { ApiError } from '@/lib/http';
 import { privateImage } from '@/lib/media';
@@ -51,7 +51,8 @@ export function ChatScreen() {
   const compact = availableHeight > 0 && availableHeight < 440;
   const { contentWidth, horizontalInset: gutter } = usePageLayout({ spacing: 12 });
   const colors = useDesignColors();
-  const styles = makeStyles(colors);
+  const reduced = useContext(ReducedMotion);
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { conversationId, kind } = useLocalSearchParams<{ conversationId: string; kind?: string }>();
   const id = Array.isArray(conversationId) ? conversationId[0] : conversationId;
   const { session } = useSession();
@@ -183,9 +184,9 @@ export function ChatScreen() {
 
   useEffect(() => {
     if (latestVisibleSequence === undefined) return;
-    const frame = requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
+    const frame = requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: !reduced }));
     return () => cancelAnimationFrame(frame);
-  }, [latestVisibleSequence]);
+  }, [latestVisibleSequence, reduced]);
 
   function sendText() {
     const value = text.trim();
@@ -219,10 +220,11 @@ export function ChatScreen() {
     ]);
   }
 
+  const sendDisabled = (!pendingImage && !text.trim()) || send.isPending || !session;
   const context = !isSupport && !isVenueContact && (
     <View style={[styles.context, { marginHorizontal: compact ? 0 : gutter }]}>
       <Icon source="calendar-check" size={14} color={colors.muted} />
-      <Text numberOfLines={1} style={styles.contextText}>{contextLabel}</Text>
+      <Text numberOfLines={2} style={styles.contextText}>{contextLabel}</Text>
     </View>
   );
 
@@ -263,7 +265,7 @@ export function ChatScreen() {
               )}
             </View>
           )}
-          ListEmptyComponent={<FeedbackState kind="empty" message="Bắt đầu cuộc trò chuyện bằng một tin nhắn." />}
+          ListEmptyComponent={<FeedbackState kind="empty" icon="chat-outline" message="Bắt đầu cuộc trò chuyện bằng một tin nhắn." />}
           renderItem={({ item }) => {
             const own = item.sender.id === currentUserId;
             const canDelete = own && Boolean(session) && !item.deletedAt;
@@ -274,9 +276,9 @@ export function ChatScreen() {
                   {!item.deletedAt && item.type === 'IMAGE' && item.attachments.map(attachment => (
                     <Image key={attachment.mediaAssetId}
                       source={privateImage(attachment.url, session?.accessToken)}
-                      style={[styles.messageImage, { width: Math.max(1, Math.min(220, contentWidth - 32)) }]} resizeMode="cover" />
+                      style={[styles.messageImage, { width: Math.max(1, Math.min(220, contentWidth * 0.88 - 32)) }]} resizeMode="cover" />
                   ))}
-                  {!item.deletedAt && item.type === 'ACTION' ? <Text style={styles.messageText}>Nội dung cuộc trò chuyện được chia sẻ.</Text> : null}
+                  {!item.deletedAt && item.type === 'ACTION' ? <Text style={[styles.messageText, own && styles.messageTextOwn]}>Nội dung cuộc trò chuyện được chia sẻ.</Text> : null}
                   {!item.deletedAt && item.text ? <Text style={[styles.messageText, own && styles.messageTextOwn]}>{item.text}</Text> : null}
                 </View>
                 <View style={styles.messageMeta}>
@@ -304,12 +306,12 @@ export function ChatScreen() {
             <IconButton style={styles.attachButton} icon={({ size, color }) => <Icon source="plus" size={size} color={color} />} size={16} iconColor={colors.muted}
               accessibilityLabel="Chọn ảnh để gửi" disabled={!session || upload.isPending || !!pendingImage}
               onPress={() => void chooseImage()} />
-            {pendingImage ? <View style={styles.pendingImageWrap}>
+            {pendingImage ? <Reveal style={styles.pendingImageWrap}>
               <Image source={{ uri: pendingImage.uri }} style={styles.pendingImage} />
-              <Pressable accessibilityRole="button" accessibilityLabel="Bỏ ảnh đã chọn" onPress={() => setPendingImage(null)} style={styles.removeImage}>
-                <Icon source="x" size={13} color="#FFFFFF" />
+              <Pressable accessibilityRole="button" accessibilityLabel="Bỏ ảnh đã chọn" onPress={() => setPendingImage(null)} hitSlop={12} style={styles.removeImage}>
+                <Icon source="x" size={15} color={colors.background} />
               </Pressable>
-            </View> : null}
+            </Reveal> : null}
             {pendingImage ? null : <TextInput
               accessibilityLabel="Nhập tin nhắn"
               placeholder={`Trả lời ${title}…`}
@@ -321,11 +323,11 @@ export function ChatScreen() {
               style={[styles.input, { maxHeight: compact ? 56 : 100 }]}
             />}
           </View>
-          <MotionPressable accessibilityRole="button" style={styles.sendButton}
+          <MotionPressable accessibilityRole="button" style={[styles.sendButton, sendDisabled && { backgroundColor: colors.surface }]}
             accessibilityLabel={pendingImage ? 'Gửi ảnh' : 'Gửi tin nhắn'}
-            disabled={(!pendingImage && !text.trim()) || send.isPending || !session}
+            disabled={sendDisabled} accessibilityState={{ disabled: sendDisabled, busy: send.isPending }}
             onPress={pendingImage ? sendImage : sendText}>
-            <Icon source="send" size={18} color={colors.onAccent} />
+            <Icon source="send" size={20} color={sendDisabled ? colors.muted : colors.onAccent} />
           </MotionPressable>
         </View>
       </KeyboardAvoidingView>
@@ -336,34 +338,34 @@ export function ChatScreen() {
 const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   header: { marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  backButton: { width: 38, height: 38, margin: 0 },
-  avatar: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  avatarText: { color: colors.muted, fontSize: 11, fontWeight: '600' },
+  backButton: { width: 48, height: 48, margin: 0 },
+  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  avatarText: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   headerCopy: { flex: 1, minWidth: 0, gap: 1 },
-  headerTitle: { color: colors.ink, fontSize: 13.5, fontWeight: '600' },
-  headerSubtitle: { color: colors.muted, fontSize: 10.5 },
+  headerTitle: { color: colors.ink, fontSize: 16, fontWeight: '600' },
+  headerSubtitle: { color: colors.muted, fontSize: 12 },
   context: { marginVertical: 12, paddingHorizontal: 11, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.surface, borderRadius: 12 },
-  contextText: { flex: 1, color: colors.muted, fontSize: 11.5 },
+  contextText: { flex: 1, color: colors.muted, fontSize: 13 },
   messageList: { flexGrow: 1, paddingVertical: 4, justifyContent: 'flex-end', gap: 10 },
-  dateLabel: { alignSelf: 'center', color: colors.faint, fontSize: 10 },
-  loadOlder: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 12 },
-  loadOlderText: { color: colors.accent, fontSize: 11, fontWeight: '600' },
+  dateLabel: { alignSelf: 'center', color: colors.faint, fontSize: 12 },
+  loadOlder: { minHeight: 48, justifyContent: 'center', alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 12 },
+  loadOlderText: { color: colors.accent, fontSize: 13, fontWeight: '600' },
   messageLine: { width: '100%', alignItems: 'flex-start', gap: 4 },
   messageLineOwn: { alignItems: 'flex-end' },
-  bubble: { maxWidth: '100%', paddingHorizontal: 13, paddingVertical: 10, borderRadius: 14 },
+  bubble: { maxWidth: '88%', paddingHorizontal: 13, paddingVertical: 10, borderRadius: 14 },
   messageMeta: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   bubbleOther: { backgroundColor: colors.surface, borderBottomLeftRadius: 4 },
   bubbleOwn: { backgroundColor: colors.accent, borderBottomRightRadius: 4 },
-  messageText: { color: colors.ink, fontSize: 12.5, lineHeight: 17 },
+  messageText: { color: colors.ink, fontSize: 16, lineHeight: 23 },
   messageTextOwn: { color: colors.onAccent },
   messageImage: { aspectRatio: 22 / 17, borderRadius: 10, backgroundColor: colors.line },
-  messageTime: { color: colors.faint, fontSize: 9.5 },
+  messageTime: { color: colors.faint, fontSize: 12 },
   composer: { paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  inputPill: { flex: 1, minHeight: 44, borderRadius: 22, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.surface },
-  attachButton: { width: 26, height: 40, margin: 0 },
-  input: { flex: 1, minWidth: 0, padding: 0, fontSize: 12.5, fontFamily: fontFamily.regular, color: colors.ink },
-  sendButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  inputPill: { flex: 1, minHeight: 50, borderRadius: 16, paddingLeft: 4, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.surface },
+  attachButton: { width: 48, height: 48, margin: 0 },
+  input: { flex: 1, minWidth: 0, padding: 0, fontSize: 16, fontFamily: fontFamily.regular, color: colors.ink },
+  sendButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   pendingImageWrap: { position: 'relative', width: 43, height: 43, marginHorizontal: 5 },
   pendingImage: { width: 43, height: 43, borderRadius: 8 },
-  removeImage: { position: 'absolute', top: -5, right: -5, width: 19, height: 19, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.ink },
+  removeImage: { position: 'absolute', top: -5, right: -5, width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.ink },
 });

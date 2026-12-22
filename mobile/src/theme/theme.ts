@@ -2,32 +2,43 @@ import { MD3DarkTheme, MD3LightTheme, useTheme, type MD3Theme } from 'react-nati
 
 export type ThemeMode = 'light' | 'dark';
 
-// The shared light and dark variables in pendev/untitled.pen.
 export const designColors = {
   light: {
-    background: '#FFFFFF', surface: '#F5F7F6', raised: '#FFFFFF',
-    ink: '#0E1613', muted: '#6D7A75', faint: '#9DA9A4', line: '#E7EBE9',
-    accent: '#0E7A5A', accentSoft: '#E9F5F0', onAccent: '#FFFFFF',
+    background: '#FBF6EC', surface: '#F0E9DC', raised: '#FFFCF5',
+    ink: '#172C25', muted: '#5C5A50', faint: '#706857', line: '#D9D0BF',
+    accent: '#AF3C15', accentSoft: '#FBE2CE', onAccent: '#FFFDF7',
   },
   dark: {
-    background: '#0D1211', surface: '#171E1B', raised: '#1E2723',
-    ink: '#F3F6F4', muted: '#96A39E', faint: '#6C7873', line: '#252E2A',
-    accent: '#3ED9A2', accentSoft: '#12352A', onAccent: '#06110D',
+    background: '#101C19', surface: '#1C2B26', raised: '#243730',
+    ink: '#FFF6E6', muted: '#D0C9BB', faint: '#B4B5A7', line: '#40524B',
+    accent: '#FFAA79', accentSoft: '#502D20', onAccent: '#281409',
   },
 };
 
-export const lime = '#D7F26B';
+export const apricot = '#FFD29D';
 export const fontFamily = {
-  regular: 'BeVietnamRegular',
-  medium: 'BeVietnamMedium',
-  semibold: 'BeVietnamSemiBold',
+  brand: 'Anton',
+  editorial: 'LoraItalic',
+  regular: 'JakartaRegular',
+  medium: 'JakartaMedium',
+  semibold: 'JakartaBold',
+};
+
+export const pageHeading = {
+  fontFamily: fontFamily.editorial, fontSize: 35, lineHeight: 46, letterSpacing: -0.8,
+};
+export const detailHeading = {
+  fontFamily: fontFamily.editorial, fontSize: 24, lineHeight: 32, letterSpacing: -0.45,
 };
 
 const fonts = Object.fromEntries(Object.entries(MD3LightTheme.fonts).map(([name, style]) => [
   name,
   {
     ...style,
-    fontFamily: style.fontWeight === '500' ? fontFamily.medium : fontFamily.regular,
+    fontFamily: /^(headline|title|display|labelLarge)/.test(name)
+      ? fontFamily.semibold
+      : style.fontWeight === '500' ? fontFamily.medium : fontFamily.regular,
+    letterSpacing: name.startsWith('headline') ? -0.6 : 0,
     fontWeight: 'normal',
   },
 ])) as MD3Theme['fonts'];
@@ -36,7 +47,7 @@ function createTheme(base: MD3Theme, colors: typeof designColors.light): MD3Them
   return {
     ...base,
     fonts,
-    roundness: 4,
+    roundness: 3,
     colors: {
       ...base.colors,
       primary: colors.accent,
@@ -45,7 +56,7 @@ function createTheme(base: MD3Theme, colors: typeof designColors.light): MD3Them
       onPrimaryContainer: colors.ink,
       secondary: colors.muted,
       onSecondary: colors.background,
-      secondaryContainer: colors.surface,
+      secondaryContainer: colors.accentSoft,
       onSecondaryContainer: colors.ink,
       background: colors.background,
       onBackground: colors.ink,
@@ -82,14 +93,14 @@ export function useDesignColors() {
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
 
 export const fontSize = {
-  caption: 11,
-  body: 12,
-  label: 13,
-  heading: 15,
+  caption: 12,
+  body: 14,
+  label: 14,
+  heading: 16,
   emphasis: 18,
-  title: 23,
+  title: 25,
 } as const;
 
-export const radius = { small: 8, tile: 12, control: 14, photo: 18 } as const;
+export const radius = { small: 6, tile: 10, control: 10, photo: 10 } as const;
 export const iconSize = { small: 15, regular: 18 } as const;
 export const touchTarget = 48;

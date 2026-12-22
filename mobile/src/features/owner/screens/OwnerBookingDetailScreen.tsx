@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, Icon, Snackbar, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Icon, Snackbar, Text, useTheme, type MD3Theme } from 'react-native-paper';
+import { detailHeading, fontFamily, radius, touchTarget } from '@/theme/theme';
+import { usePageLayout } from '@/theme/usePageLayout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useOwner } from '../OwnerProvider';
@@ -43,6 +45,9 @@ function formatTimelineTime(iso: string | null): string {
 export function OwnerBookingDetailScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { colors } = theme;
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { horizontalInset } = usePageLayout();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { getBookingDetail } = useOwner();
@@ -88,14 +93,14 @@ export function OwnerBookingDetailScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.surface }]}>
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) + 8 }]}>
+      <View style={[styles.header, { paddingHorizontal: horizontalInset, paddingTop: Math.max(insets.top, 12) + 8 }]}>
         <Pressable
           onPress={() => router.back()}
           style={styles.backButton}
           accessibilityRole="button"
           accessibilityLabel="Quay lại"
         >
-          <Icon source="arrow-left" size={20} color="#111827" />
+          <Icon source="arrow-left" size={20} color={colors.onSurface} />
         </Pressable>
         <Text variant="titleMedium" style={styles.headerTitle}>
           Chi tiết lượt đặt
@@ -107,19 +112,19 @@ export function OwnerBookingDetailScreen() {
 
       {loading ? (
         <View style={styles.loadingWrap}>
-          <ActivityIndicator color="#176B50" />
+          <ActivityIndicator color={colors.primary} />
         </View>
       ) : !detail ? (
         <View style={styles.loadingWrap}>
           <Text>Không tìm thấy lượt đặt.</Text>
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: horizontalInset, paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
           <View style={styles.customerCard}>
             <View style={styles.avatarCircle}>
               <Text style={styles.avatarInitials}>{initialsOf(detail.customerName)}</Text>
             </View>
-            <View style={{ flex: 1, gap: 2 }}>
+            <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 120, gap: 2 }}>
               <Text style={styles.customerName}>{detail.customerName}</Text>
               <Text style={styles.customerPhone}>{detail.customerPhone}</Text>
             </View>
@@ -129,7 +134,7 @@ export function OwnerBookingDetailScreen() {
               accessibilityRole="button"
               accessibilityLabel="Gọi điện cho khách"
             >
-              <Icon source="phone-outline" size={18} color="#176B50" />
+              <Icon source="phone-outline" size={18} color={colors.primary} />
             </Pressable>
             <Pressable
               onPress={handleSms}
@@ -137,7 +142,7 @@ export function OwnerBookingDetailScreen() {
               accessibilityRole="button"
               accessibilityLabel="Nhắn tin cho khách"
             >
-              <Icon source="message-text-outline" size={18} color="#111827" />
+              <Icon source="message-text-outline" size={18} color={colors.onSurface} />
             </Pressable>
           </View>
 
@@ -158,7 +163,7 @@ export function OwnerBookingDetailScreen() {
             </View>
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Khung giờ</Text>
-              <Text style={[styles.infoValue, { color: '#176B50' }]}>
+              <Text style={[styles.infoValue, { color: colors.primary }]}>
                 {detail.startTime} - {detail.endTime}
               </Text>
             </View>
@@ -194,7 +199,7 @@ export function OwnerBookingDetailScreen() {
           </View>
 
           <View style={styles.paymentBanner}>
-            <Icon source="check-decagram-outline" size={18} color="#176B50" />
+            <Icon source="check-decagram-outline" size={18} color={colors.primary} />
             <Text style={styles.paymentBannerText}>
               {detail.paymentStatus === 'PAID'
                 ? 'Đã thanh toán đủ — không cần thu tiền tại sân.'
@@ -216,7 +221,7 @@ export function OwnerBookingDetailScreen() {
                     : 'bell-ring-outline';
               return (
                 <View key={ev.key} style={styles.timelineRow}>
-                  <Icon source={iconName} size={16} color="#4B5563" />
+                  <Icon source={iconName} size={16} color={colors.onSurfaceVariant} />
                   <Text style={styles.timelineLabel}>{ev.label}</Text>
                   <Text style={styles.timelineTime}>{formatTimelineTime(ev.timestamp)}</Text>
                 </View>
@@ -233,7 +238,7 @@ export function OwnerBookingDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: MD3Theme['colors']) => StyleSheet.create({
   root: { flex: 1 },
   header: {
     flexDirection: 'row',
@@ -243,28 +248,30 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F3F4F6',
+    width: touchTarget,
+    height: touchTarget,
+    borderRadius: 24,
+    backgroundColor: colors.surfaceVariant,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { flex: 1, fontWeight: '700', color: '#111827', fontSize: 18 },
+  headerTitle: { ...detailHeading, flex: 1, color: colors.onSurface },
   statusPill: {
-    backgroundColor: '#E9F5EF',
+    maxWidth: '40%',
+    backgroundColor: colors.primaryContainer,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
   },
-  statusPillText: { fontSize: 11, fontWeight: '700', color: '#176B50' },
+  statusPillText: { fontSize: 12, fontFamily: fontFamily.semibold, color: colors.primary },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  content: { paddingHorizontal: 20, paddingBottom: 32, gap: 14 },
+  content: { paddingHorizontal: 20, paddingBottom: 32, gap: 16 },
   customerCard: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: colors.surfaceVariant,
     borderRadius: 16,
     padding: 14,
   },
@@ -272,28 +279,28 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarInitials: { fontSize: 15, fontWeight: '700', color: '#176B50' },
-  customerName: { fontSize: 15, fontWeight: '700', color: '#111827' },
-  customerPhone: { fontSize: 12, color: '#6B7280' },
+  avatarInitials: { fontSize: 16, fontFamily: fontFamily.semibold, color: colors.primary },
+  customerName: { fontSize: 18, fontFamily: fontFamily.semibold, color: colors.onSurface },
+  customerPhone: { fontSize: 13, color: colors.onSurfaceVariant },
   actionCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
+    width: touchTarget,
+    height: touchTarget,
+    borderRadius: 24,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   infoCard: {
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: colors.outlineVariant,
     borderRadius: 16,
     padding: 16,
     gap: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
   },
   infoRow: {
     flexDirection: 'row',
@@ -301,23 +308,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  infoLabel: { fontSize: 13, color: '#6B7280' },
-  infoValue: { fontSize: 13, fontWeight: '700', color: '#111827', textAlign: 'right' },
-  divider: { height: 1, backgroundColor: '#F3F4F6', marginVertical: 2 },
-  noteLabel: { fontSize: 12, color: '#6B7280' },
-  noteBody: { fontSize: 13, color: '#111827', lineHeight: 19 },
+  infoLabel: { fontSize: 14, color: colors.onSurfaceVariant },
+  infoValue: { flexShrink: 1, fontSize: 14, fontFamily: fontFamily.semibold, color: colors.onSurface, textAlign: 'right' },
+  divider: { height: 1, backgroundColor: colors.surfaceVariant, marginVertical: 2 },
+  noteLabel: { fontSize: 13, color: colors.onSurfaceVariant },
+  noteBody: { fontSize: 14, color: colors.onSurface, lineHeight: 19 },
   paymentBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#E9F5EF',
-    borderRadius: 14,
+    backgroundColor: colors.primaryContainer,
+    borderRadius: radius.control,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
-  paymentBannerText: { flex: 1, fontSize: 12, fontWeight: '600', color: '#176B50' },
+  paymentBannerText: { flex: 1, fontSize: 13, fontFamily: fontFamily.semibold, color: colors.primary },
   timelineCard: {
-    backgroundColor: '#F3F4F6',
+    backgroundColor: colors.surfaceVariant,
     borderRadius: 16,
     padding: 16,
     gap: 12,
@@ -327,13 +334,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  timelineHeaderTitle: { fontSize: 14, fontWeight: '700', color: '#111827' },
-  timelineHeaderCode: { fontSize: 12, color: '#6B7280' },
+  timelineHeaderTitle: { flexShrink: 1, fontSize: 14, fontFamily: fontFamily.semibold, color: colors.onSurface },
+  timelineHeaderCode: { flexShrink: 1, fontSize: 13, color: colors.onSurfaceVariant },
   timelineRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  timelineLabel: { flex: 1, fontSize: 13, color: '#374151' },
-  timelineTime: { fontSize: 12, color: '#6B7280' },
+  timelineLabel: { flex: 1, fontSize: 14, color: colors.onSurface },
+  timelineTime: { fontSize: 13, color: colors.onSurfaceVariant },
 });

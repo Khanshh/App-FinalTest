@@ -1,8 +1,9 @@
 import { router, usePathname } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
-import { Icon, Text, useTheme } from 'react-native-paper';
+import { createContext, useContext, useLayoutEffect, useRef, useState, type PropsWithChildren, type RefObject } from 'react';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Text, useTheme } from 'react-native-paper';
 
-import { MotionPressable } from '@/components/Motion';
+import { MotionPressable, ReducedMotion } from '@/components/Motion';
 import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { Icon as OutlineIcon, type IconName } from '@/features/messages/presentation';
 import { fontFamily } from '@/theme/theme';
@@ -10,12 +11,12 @@ import { usePageLayout } from '@/theme/usePageLayout';
 
 export type MainTab = 'home' | 'venues' | 'bookings' | 'messages' | 'account';
 
-const TABS: { key: MainTab; icon: string; labelKey: string; route: '/home' | '/venues' | '/messages' | '/account' | '/bookings' }[] = [
-  { key: 'home', icon: 'home-outline', labelKey: 'nav.home', route: '/home' },
-  { key: 'venues', icon: 'magnify', labelKey: 'nav.venues', route: '/venues' },
-  { key: 'bookings', icon: 'calendar-check-outline', labelKey: 'nav.bookings', route: '/bookings' },
-  { key: 'messages', icon: 'chat-outline', labelKey: 'nav.messages', route: '/messages' },
-  { key: 'account', icon: 'account-outline', labelKey: 'nav.account', route: '/account' },
+const TABS: { key: MainTab; labelKey: string; route: '/home' | '/venues' | '/messages' | '/account' | '/bookings' }[] = [
+  { key: 'home', labelKey: 'nav.home', route: '/home' },
+  { key: 'venues', labelKey: 'nav.venues', route: '/venues' },
+  { key: 'bookings', labelKey: 'nav.bookings', route: '/bookings' },
+  { key: 'messages', labelKey: 'nav.messages', route: '/messages' },
+  { key: 'account', labelKey: 'nav.account', route: '/account' },
 ];
 
 const outlineIcons: Record<MainTab, IconName> = { home: 'house', venues: 'search', bookings: 'calendar-check', messages: 'message-circle', account: 'user-round' };
@@ -28,7 +29,43 @@ export function mainTabForPath(pathname: string): MainTab | undefined {
   return TABS.find(tab => tab.key === section)?.key;
 }
 
-export function BottomNav({ isGuest = false, compact = false, outline = false, onActivePress }: {
+// Router replaces each tab screen, so keep only the visual origin above the stack.
+const PreviousTab = createContext<RefObject<number | null> | null>(null);
+
+export function TabMotionProvider({ children }: PropsWithChildren) {
+  const previousRef = useRef<number | null>(null);
+  return <PreviousTab.Provider value={previousRef}>{children}</PreviousTab.Provider>;
+}
+
+function TabCursor({ index, width }: { index: number; width: number }) {
+  const previousRef = useContext(PreviousTab);
+  const reduced = useContext(ReducedMotion);
+  const { colors } = useTheme();
+  const [position] = useState(() => new Animated.Value(index));
+  useLayoutEffect(() => {
+    const from = previousRef?.current;
+    if (previousRef) previousRef.current = index;
+    if (reduced || from == null || from === index) {
+      position.setValue(index);
+      return;
+    }
+    position.setValue(from);
+    const slide = Animated.timing(position, {
+      toValue: index, easing: Easing.out(Easing.cubic), duration: 225,
+      useNativeDriver: true, isInteraction: false,
+    });
+    slide.start();
+    return () => slide.stop();
+  }, [index, position, previousRef, reduced]);
+  const cell = width / TABS.length;
+  return <Animated.View pointerEvents="none" style={{
+    position: 'absolute', top: -1, left: cell / 2 - 16, width: 32, height: 3,
+    borderRadius: 2, backgroundColor: colors.primary,
+    transform: [{ translateX: Animated.multiply(position, cell) }],
+  }} />;
+}
+
+export function BottomNav({ isGuest = false, onActivePress }: {
   isGuest?: boolean;
   compact?: boolean;
   outline?: boolean;
@@ -36,7 +73,7 @@ export function BottomNav({ isGuest = false, compact = false, outline = false, o
 }) {
   const active = mainTabForPath(usePathname());
   const theme = useTheme();
-  const { column } = usePageLayout({ inset: 12 });
+  const { column, contentWidth, gutter } = usePageLayout({ inset: 8 });
   const { t } = useOptionalTranslation();
 
   function handlePress(tab: (typeof TABS)[number]) {
@@ -65,32 +102,32 @@ export function BottomNav({ isGuest = false, compact = false, outline = false, o
         },
       ]}
     >
-      <View style={[column, styles.row, compact && { paddingTop: 11, paddingBottom: 4 }]}>
+      <View style={[column, styles.row]}>
+        {active && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: gutter }}>
+          <TabCursor index={TABS.findIndex(tab => tab.key === active)} width={contentWidth} />
+        </View>}
         {TABS.map((tab) => {
           const isActive = tab.key === active;
           const label = t(tab.labelKey);
           return (
             <MotionPressable
               key={tab.key}
-              style={[styles.item, compact && { minHeight: 39 }]}
+              style={styles.item}
               accessibilityRole="button"
               accessibilityLabel={label}
               accessibilityHint={isActive && onActivePress ? 'Chuyển hộp thư khách hàng hoặc chủ sân' : undefined}
               accessibilityState={{ selected: isActive }}
               onPress={() => handlePress(tab)}
             >
-              {compact || outline ? <OutlineIcon source={outlineIcons[tab.key]} size={21}
-                color={isActive ? theme.colors.primary : theme.colors.onSurfaceVariant} /> : <Icon
-                source={tab.icon}
-                size={22}
-                color={isActive ? theme.colors.primary : theme.colors.onSurfaceVariant}
-              />}
+              <View style={styles.indicator}>
+                <OutlineIcon source={outlineIcons[tab.key]} size={22}
+                  color={isActive ? theme.colors.primary : theme.colors.onSurfaceVariant} />
+              </View>
               <Text
                 style={[
                   styles.label,
                   { color: isActive ? theme.colors.primary : theme.colors.onSurfaceVariant },
                   isActive && styles.activeLabel,
-                  compact && { fontSize: 9.5, lineHeight: 13, includeFontPadding: false, letterSpacing: 0 },
                 ]}
               >
                 {label}
@@ -104,9 +141,10 @@ export function BottomNav({ isGuest = false, compact = false, outline = false, o
 }
 
 const styles = StyleSheet.create({
-  wrapper: { borderTopWidth: 1 },
-  row: { flexDirection: 'row', paddingTop: 10, paddingBottom: 6 },
-  item: { flex: 1, minWidth: 0, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 5 },
-  label: { fontFamily: fontFamily.medium, fontSize: 10, textAlign: 'center' },
+  wrapper: { borderTopWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', paddingTop: 7, paddingBottom: 6 },
+  item: { flex: 1, minWidth: 0, minHeight: 48, alignItems: 'center', gap: 3 },
+  indicator: { width: 52, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  label: { paddingHorizontal: 2, fontFamily: fontFamily.medium, fontSize: 11, lineHeight: 16, textAlign: 'center' },
   activeLabel: { fontFamily: fontFamily.semibold },
 });

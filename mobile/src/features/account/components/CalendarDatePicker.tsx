@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Dialog, Icon, Portal, Text } from 'react-native-paper';
 
+import { MotionPressable as Pressable } from '@/components/Motion';
 import { fontFamily, useDesignColors } from '@/theme/theme';
 import { useOptionalTranslation } from '../PreferencesProvider';
 
@@ -108,7 +109,7 @@ export function CalendarDatePicker({
         style={[styles.dialog, { backgroundColor: colors.raised }]}
       >
         <Dialog.Title style={[styles.dialogTitle, { color: colors.ink }]}>{resolvedTitle}</Dialog.Title>
-        <Dialog.Content style={styles.content}>
+        <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.monthBar}>
             <Pressable
               onPress={prevMonth}
@@ -152,6 +153,8 @@ export function CalendarDatePicker({
                 <Pressable
                   key={iso}
                   disabled={disabled}
+                  accessibilityState={{ disabled, selected }}
+                  accessibilityLabel={iso}
                   accessibilityRole="button"
                   onPress={() => {
                     onSelect(iso);
@@ -176,7 +179,7 @@ export function CalendarDatePicker({
               );
             })}
           </View>
-        </Dialog.Content>
+        </ScrollView>
         <Dialog.Actions style={styles.actions}>
           <Button onPress={pickToday} textColor={colors.accent}>
             {t('date.today')}
@@ -193,7 +196,7 @@ export function CalendarDatePicker({
 const styles = StyleSheet.create({
   dialog: { borderRadius: 20 },
   dialogTitle: { fontFamily: fontFamily.semibold, fontSize: 17 },
-  content: { gap: 10 },
+  content: { gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
   monthBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -201,13 +204,15 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   navBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
   monthLabel: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontFamily: fontFamily.semibold,
     fontSize: 14,
   },
@@ -218,7 +223,7 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
     fontFamily: fontFamily.medium,
-    fontSize: 11.5,
+    fontSize: 12,
   },
   grid: {
     flexDirection: 'row',
@@ -226,14 +231,14 @@ const styles = StyleSheet.create({
   },
   cell: {
     width: '14.285%',
-    aspectRatio: 1,
-    borderRadius: 999,
+    minHeight: 44,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   dayText: {
     fontFamily: fontFamily.regular,
-    fontSize: 13,
+    fontSize: 15,
   },
   daySelectedText: {
     fontFamily: fontFamily.semibold,

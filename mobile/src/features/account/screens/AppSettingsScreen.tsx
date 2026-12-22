@@ -17,7 +17,7 @@ import {
 
 import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
-import { fontFamily, spacing, type ThemeMode } from '@/theme/theme';
+import { fontFamily, radius, spacing, type ThemeMode } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
 import { LANGUAGE_OPTIONS } from '../i18n';
 
@@ -52,7 +52,7 @@ export function AppSettingsScreen() {
 
   return (
     <Screen>
-      <Text variant="labelMedium" style={[styles.sectionLabel, { color: theme.colors.onSurfaceVariant }]}>
+      <Text variant="labelMedium" style={[styles.sectionLabel, { color: theme.colors.primary }]}>
         {t('settings.sectionAccount')}
       </Text>
       <Card
@@ -61,14 +61,14 @@ export function AppSettingsScreen() {
       >
         <Pressable style={styles.row} onPress={() => router.push('/account/profile')}>
           <View style={styles.rowLeft}>
-            <Icon source="account-outline" size={20} color={theme.colors.onSurfaceVariant} />
+            <Icon source="account-outline" size={22} color={theme.colors.primary} />
             <Text variant="bodyLarge">{t('profile.title')}</Text>
           </View>
-          <Icon source="chevron-right" size={20} color={theme.colors.onSurfaceVariant} />
+          <Icon source="chevron-right" size={22} color={theme.colors.primary} />
         </Pressable>
       </Card>
 
-      <Text variant="labelMedium" style={[styles.sectionLabel, { color: theme.colors.onSurfaceVariant }]}>
+      <Text variant="labelMedium" style={[styles.sectionLabel, { color: theme.colors.primary }]}>
         {t('settings.sectionApp')}
       </Text>
       <Card
@@ -77,14 +77,14 @@ export function AppSettingsScreen() {
       >
         <Pressable style={styles.row} onPress={() => router.push('/account/language')}>
           <View style={styles.rowLeft}>
-            <Icon source="translate" size={20} color={theme.colors.onSurfaceVariant} />
+            <Icon source="translate" size={22} color={theme.colors.primary} />
             <Text variant="bodyLarge">{t('settings.language')}</Text>
           </View>
           <View style={styles.rowRight}>
             <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
               {currentLangLabel}
             </Text>
-            <Icon source="chevron-right" size={20} color={theme.colors.onSurfaceVariant} />
+            <Icon source="chevron-right" size={22} color={theme.colors.primary} />
           </View>
         </Pressable>
 
@@ -92,16 +92,20 @@ export function AppSettingsScreen() {
 
         <View style={styles.blockRow}>
           <View style={styles.rowLeft}>
-            <Icon source="theme-light-dark" size={20} color={theme.colors.onSurfaceVariant} />
+            <Icon source="theme-light-dark" size={22} color={theme.colors.primary} />
             <Text variant="bodyLarge">{t('settings.theme')}</Text>
           </View>
           <SegmentedButtons
+            style={{ marginVertical: 4 }}
             value={preferences.themeMode}
             onValueChange={(value) => void setThemeMode(value as ThemeMode)}
-            density="small"
             buttons={[
-              { value: 'light', label: t('settings.themeLight'), icon: 'white-balance-sunny' },
-              { value: 'dark', label: t('settings.themeDark'), icon: 'weather-night' },
+              { value: 'light', label: t('settings.themeLight'), icon: 'white-balance-sunny',
+                style: [styles.themeOption, preferences.themeMode === 'light' && { backgroundColor: theme.colors.primary }],
+                checkedColor: theme.colors.onPrimary },
+              { value: 'dark', label: t('settings.themeDark'), icon: 'weather-night',
+                style: [styles.themeOption, preferences.themeMode === 'dark' && { backgroundColor: theme.colors.primary }],
+                checkedColor: theme.colors.onPrimary },
             ]}
           />
         </View>
@@ -110,7 +114,7 @@ export function AppSettingsScreen() {
 
         <View style={styles.row}>
           <View style={styles.rowLeft}>
-            <Icon source="bell-outline" size={20} color={theme.colors.onSurfaceVariant} />
+            <Icon source="bell-outline" size={22} color={theme.colors.primary} />
             <View style={{ flexShrink: 1 }}>
               <Text variant="bodyLarge">{t('settings.notifications')}</Text>
               <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
@@ -139,7 +143,7 @@ export function AppSettingsScreen() {
         <View style={styles.blockRow}>
           <View style={styles.rowInline}>
             <View style={styles.rowLeft}>
-              <Icon source="map-marker-outline" size={20} color={theme.colors.onSurfaceVariant} />
+              <Icon source="map-marker-outline" size={22} color={theme.colors.primary} />
               <Text variant="bodyLarge">{t('settings.location')}</Text>
             </View>
             <Text
@@ -172,7 +176,7 @@ export function AppSettingsScreen() {
         </View>
       </Card>
 
-      <Text variant="labelMedium" style={[styles.sectionLabel, { color: theme.colors.onSurfaceVariant }]}>
+      <Text variant="labelMedium" style={[styles.sectionLabel, { color: theme.colors.primary }]}>
         {t('settings.sectionOther')}
       </Text>
       <Card
@@ -181,7 +185,7 @@ export function AppSettingsScreen() {
       >
         <View style={styles.row}>
           <View style={styles.rowLeft}>
-            <Icon source="information-outline" size={20} color={theme.colors.onSurfaceVariant} />
+            <Icon source="information-outline" size={22} color={theme.colors.primary} />
             <Text variant="bodyLarge">{t('settings.version')}</Text>
           </View>
           <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
@@ -224,19 +228,22 @@ export function AppSettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  sectionLabel: { fontFamily: fontFamily.semibold, fontSize: 11, letterSpacing: 0.8, marginTop: spacing.xs },
-  card: { borderRadius: 18, overflow: 'hidden' },
+  themeOption: { minHeight: 48, justifyContent: 'center' },
+  sectionLabel: { fontFamily: fontFamily.semibold, fontSize: 13, letterSpacing: 0.6, marginTop: spacing.xs },
+  card: { borderRadius: radius.photo, overflow: 'hidden' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 15,
+    minHeight: 60,
+    gap: spacing.sm,
+    paddingVertical: 16,
     paddingHorizontal: spacing.md,
   },
   rowInline: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   blockRow: { paddingVertical: 15, paddingHorizontal: spacing.md, gap: spacing.sm },
-  rowLeft: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0, gap: spacing.md },
+  rowLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0, gap: spacing.md },
   rowRight: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: spacing.xs },
   permissionActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  logoutBtn: { borderRadius: 14, marginTop: spacing.xs },
+  logoutBtn: { borderRadius: radius.control, marginTop: spacing.xs },
 });

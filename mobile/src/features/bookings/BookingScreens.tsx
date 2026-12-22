@@ -2,8 +2,9 @@ import { focusManager, useMutation, useQuery, useQueryClient } from '@tanstack/r
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Clipboard, Linking } from 'react-native';
-import { ActivityIndicator, Button, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Icon, Text, useTheme } from 'react-native-paper';
 
+import { MotionButton as Button, Reveal } from '@/components/Motion';
 import { fetchAccountProfile } from '@/features/account/api';
 import { useSession } from '@/features/auth/SessionProvider';
 import { ApiError } from '@/lib/http';
@@ -25,6 +26,16 @@ const isForeground = () => focusManager.isFocused();
 type HoldAttempt = { key: string; price: string; people: number };
 // A failed response can leave an active hold. Keep its original payload across screen remounts.
 const unresolvedHolds = new Map<string, HoldAttempt>();
+
+function PaymentResult({ icon, title, success = false }: { icon: string; title: string; success?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <Reveal style={{ alignItems: 'center', gap: 12, paddingVertical: 24 }}>
+      <Icon source={icon} size={56} color={success ? colors.primary : colors.onSurfaceVariant} />
+      <Text variant="headlineSmall" accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>{title}</Text>
+    </Reveal>
+  );
+}
 
 function Failure({ message }: { message: string }) {
   const theme = useTheme();
@@ -259,20 +270,20 @@ function BookingPaymentContent({ bookingId }: { bookingId: string }) {
   return (
     <BookingFrame title="Thanh toán bằng QR" action={action}>
       {status === 'CONFIRMED' ? <>
-        <Text variant="titleLarge" accessibilityLiveRegion="polite">Đã xác nhận thanh toán</Text>
+        <PaymentResult icon="check-circle" title="Đã xác nhận thanh toán" success />
         <BookingOrderDetails checkout={checkout} />
         <Text>{checkout.playerCount} người · {formatVnd(checkout.quote.totalVnd)} đã thanh toán</Text>
-        <Button mode="contained" onPress={() => router.replace('/home')}>Về trang chủ</Button>
+        <Button mode="contained" contentStyle={{ minHeight: 52 }} style={{ borderRadius: 12 }} onPress={() => router.replace('/home')}>Về trang chủ</Button>
       </> : status === 'CANCELLED' ? <>
-        <Text variant="headlineSmall">Lịch đặt đã hủy</Text>
+        <PaymentResult icon="calendar-remove-outline" title="Lịch đặt đã hủy" />
         <BookingOrderDetails checkout={checkout} />
-        <Button mode="contained" onPress={() => router.replace('/bookings')}>Về lịch đặt</Button>
+        <Button mode="contained" contentStyle={{ minHeight: 52 }} style={{ borderRadius: 12 }} onPress={() => router.replace('/bookings')}>Về lịch đặt</Button>
       </> : status === 'EXPIRED' ? <>
-        <Text variant="headlineSmall">Đã hết hạn giữ chỗ</Text>
+        <PaymentResult icon="timer-off-outline" title="Đã hết hạn giữ chỗ" />
         <BookingOrderDetails checkout={checkout} />
         <Text>Nếu đã chuyển tiền, đừng chuyển lại. Hãy giữ mã giao dịch và liên hệ hỗ trợ SHUTTLE để đối soát.</Text>
         <Button onPress={() => router.push('/account/help')}>Liên hệ hỗ trợ</Button>
-        <Button mode="contained" onPress={() => {
+        <Button mode="contained" contentStyle={{ minHeight: 52 }} style={{ borderRadius: 12 }} onPress={() => {
           if (router.canGoBack()) router.back();
           else router.replace('/home');
         }}>Quay lại</Button>

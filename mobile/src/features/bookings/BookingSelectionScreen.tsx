@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, Card, Chip, HelperText, Text, TextInput } from 'react-native-paper';
+import { ActivityIndicator, Button, Chip, HelperText, Text, TextInput } from 'react-native-paper';
 import { DatePickerModal, en, registerTranslation } from 'react-native-paper-dates';
 
 import { fetchVenueDetail, venueDetailKey } from '@/features/venues/api';
@@ -98,43 +98,41 @@ function SelectionForm({ venue }: { venue: VenueDetail }) {
   if (!courts.length) return <Text>Cơ sở chưa có sân đang hoạt động.</Text>;
 
   return (
-    <Card mode="outlined">
-      <Card.Content style={styles.form}>
-        <Text variant="titleLarge">{venue.name}</Text>
-        <Text variant="bodyMedium">{venue.address}</Text>
-        <View style={styles.courts}>
-          {courts.map(court => <Chip key={court.id} selected={selectedCourt?.id === court.id}
-            disabled={pending} onPress={() => { setCourtId(court.id); setError(''); }}>
-            {court.name}
-          </Chip>)}
-        </View>
-        <Button mode="outlined" icon="calendar" disabled={pending} onPress={() => setDatePickerOpen(true)}>
-          Ngày đặt · {dateLabel(`${day}T00:00:00+07:00`)}
-        </Button>
-        {datePickerOpen && <DatePickerModal locale="vi-x-booking" mode="single" visible
-          date={new Date(`${day}T12:00:00`)} allowEditing={false}
-          validRange={{ startDate: new Date(`${vietnamDateKey(new Date())}T00:00:00`) }}
-          onDismiss={() => setDatePickerOpen(false)} onConfirm={({ date }) => {
-            if (date) { setDay(pickerDateKey(date)); setError(''); }
-            setDatePickerOpen(false);
-          }} />}
-        <Text variant="bodySmall">Giờ Việt Nam · {openingTime}–{closingTime} (HH:mm)</Text>
-        <TextInput mode="outlined" label="Giờ bắt đầu" accessibilityLabel="Giờ bắt đầu" value={start} maxLength={5} editable={!pending}
-          onChangeText={(value) => { setStart(value); setError(''); }} />
-        <TextInput mode="outlined" label="Giờ kết thúc" accessibilityLabel="Giờ kết thúc" value={end} maxLength={5} editable={!pending}
-          onChangeText={(value) => { setEnd(value); setError(''); }} />
-        <TextInput mode="outlined" label="Số người" accessibilityLabel="Số người" keyboardType="number-pad" value={players} editable={!pending}
-          onChangeText={(value) => { setPlayers(value); setError(''); }} />
-        {error && <HelperText type="error" accessibilityRole="alert">{error}</HelperText>}
-        <Button mode="contained" loading={pending} disabled={pending} onPress={() => void continueToCheckout()}>
-          Tiếp tục
-        </Button>
-      </Card.Content>
-    </Card>
+    <View style={styles.form}>
+      <Text variant="titleLarge">{venue.name}</Text>
+      <Text variant="bodyMedium">{venue.address}</Text>
+      <View style={styles.courts}>
+        {courts.map(court => <Chip textStyle={{ marginVertical: 14 }} key={court.id} selected={selectedCourt?.id === court.id}
+          disabled={pending} onPress={() => { setCourtId(court.id); setError(''); }}>
+          {court.name}
+        </Chip>)}
+      </View>
+      <Button mode="outlined" icon="calendar" disabled={pending} onPress={() => setDatePickerOpen(true)}>
+        Ngày đặt · {dateLabel(`${day}T00:00:00+07:00`)}
+      </Button>
+      {datePickerOpen && <DatePickerModal locale="vi-x-booking" mode="single" visible
+        date={new Date(`${day}T12:00:00`)} allowEditing={false}
+        validRange={{ startDate: new Date(`${vietnamDateKey(new Date())}T00:00:00`) }}
+        onDismiss={() => setDatePickerOpen(false)} onConfirm={({ date }) => {
+          if (date) { setDay(pickerDateKey(date)); setError(''); }
+          setDatePickerOpen(false);
+        }} />}
+      <Text variant="bodySmall">Giờ Việt Nam · {openingTime}–{closingTime} (HH:mm)</Text>
+      <TextInput mode="outlined" label="Giờ bắt đầu" accessibilityLabel="Giờ bắt đầu" value={start} maxLength={5} editable={!pending}
+        onChangeText={(value) => { setStart(value); setError(''); }} />
+      <TextInput mode="outlined" label="Giờ kết thúc" accessibilityLabel="Giờ kết thúc" value={end} maxLength={5} editable={!pending}
+        onChangeText={(value) => { setEnd(value); setError(''); }} />
+      <TextInput mode="outlined" label="Số người" accessibilityLabel="Số người" keyboardType="number-pad" value={players} editable={!pending}
+        onChangeText={(value) => { setPlayers(value); setError(''); }} />
+      {error && <HelperText type="error" accessibilityRole="alert">{error}</HelperText>}
+      <Button mode="contained" contentStyle={{ minHeight: 52 }} style={{ borderRadius: 12 }} loading={pending} disabled={pending} onPress={() => void continueToCheckout()}>
+        Tiếp tục
+      </Button>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  form: { gap: spacing.sm },
+  form: { gap: spacing.md },
   courts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

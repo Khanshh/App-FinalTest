@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Card, Divider, Icon, Text } from 'react-native-paper';
 
 import { Screen } from '@/components/Screen';
-import { fontFamily, spacing, useDesignColors } from '@/theme/theme';
+import { fontFamily, radius, spacing, useDesignColors } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
 import { LANGUAGE_OPTIONS } from '../i18n';
 
@@ -73,7 +73,7 @@ export function LanguageScreen() {
         </View>
       </Card>
 
-      <View style={[styles.noteBox, { backgroundColor: colors.surface }]}>
+      <View style={[styles.noteBox, { backgroundColor: colors.accentSoft }]}>
         <Text style={[styles.noteText, { color: colors.muted }]}>{t('lang.regionalNote')}</Text>
       </View>
     </Screen>
@@ -81,8 +81,8 @@ export function LanguageScreen() {
 }
 
 const styles = StyleSheet.create({
-  desc: { fontFamily: fontFamily.regular, fontSize: 13.5, lineHeight: 20 },
-  card: { borderRadius: 18, overflow: 'hidden' },
+  desc: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 23 },
+  card: { borderRadius: radius.photo, overflow: 'hidden' },
   langRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -91,24 +91,26 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 16,
   },
-  langMeta: { gap: 2 },
-  langTitle: { fontFamily: fontFamily.semibold, fontSize: 14.5 },
+  langMeta: { flex: 1, gap: 2 },
+  langTitle: { fontFamily: fontFamily.semibold, fontSize: 17 },
   langSub: { fontFamily: fontFamily.regular, fontSize: 12 },
   sectionLabel: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.8,
     marginTop: spacing.xs,
   },
   metaRow: {
+    gap: spacing.sm,
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 14,
     paddingHorizontal: 16,
   },
-  metaLabel: { fontFamily: fontFamily.regular, fontSize: 13.5 },
-  metaValue: { fontFamily: fontFamily.semibold, fontSize: 13.5 },
-  noteBox: { padding: 14, borderRadius: 14 },
-  noteText: { fontFamily: fontFamily.regular, fontSize: 12.5, lineHeight: 18 },
+  metaLabel: { fontFamily: fontFamily.regular, fontSize: 15 },
+  metaValue: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 15 },
+  noteBox: { padding: 14, borderRadius: radius.control },
+  noteText: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
 });

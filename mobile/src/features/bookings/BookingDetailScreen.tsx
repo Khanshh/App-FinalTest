@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
+import { MotionPressable as Pressable } from '@/components/Motion';
 import { Icon } from 'react-native-paper';
 import { FeedbackState } from '@/components/FeedbackState';
 import { Screen } from '@/components/Screen';
 import { formatVnd } from '@/features/venues/searchLogic';
-import { fontFamily, useDesignColors } from '@/theme/theme';
+import { detailHeading, fontFamily, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { useBookingDetail } from './useBookingDetail';
 import { dateLabel, timeLabel, vietnamDateKey } from './time';
@@ -15,7 +16,7 @@ const paymentStatuses = { PENDING: 'Chờ thanh toán', PAID: 'Đã thanh toán'
 export function BookingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const c = useDesignColors();
-  const { column } = usePageLayout();
+  const { column, compact } = usePageLayout();
   const query = useBookingDetail(id);
   const booking = query.data;
   const phone = booking?.contactPhone?.trim();
@@ -32,16 +33,17 @@ export function BookingDetailScreen() {
     ['Số tiền', booking.totalVnd ? formatVnd(booking.totalVnd) : 'Chưa cập nhật'],
     ['Thanh toán', booking.paymentStatus ? paymentStatuses[booking.paymentStatus] : 'Chưa cập nhật'],
   ] : [];
+  const canCancel = booking?.canCancel ?? booking?.status === 'CONFIRMED';
   const footer = booking && <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.line }}>
-    <View style={[column, styles.footer]}>
+    <View style={[column, styles.footer, compact && styles.stacked]}>
       {booking.canResumePayment ? (
         <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/booking/[bookingId]', params: { bookingId: id } })}
-          style={[styles.button, { borderWidth: 1, borderColor: c.line }]}>
-          <Icon source="qrcode" size={15} color={c.ink} /><Text style={[styles.value, { color: c.ink }]}>Thanh toán ngay</Text>
+          style={[styles.button, { backgroundColor: c.accent }]}>
+          <Icon source="qrcode" size={20} color={c.onAccent} /><Text style={[styles.value, { color: c.onAccent }]}>Thanh toán ngay</Text>
         </Pressable>
       ) : <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/bookings/cancel/[id]', params: { id } })}
-        disabled={!(booking.canCancel ?? booking.status === 'CONFIRMED')}
-        style={[styles.button, { borderWidth: 1, borderColor: c.line }]}>
+        disabled={!canCancel} accessibilityState={{ disabled: !canCancel }}
+        style={[styles.button, { borderWidth: 1, borderColor: c.line, opacity: canCancel ? 1 : 0.5 }]}>
         <Icon source="close" size={15} color={c.ink} /><Text style={[styles.value, { color: c.ink }]}>Hủy lịch</Text>
       </Pressable>}
       <Pressable accessibilityRole="button" disabled={!phone} onPress={contact}
@@ -85,15 +87,16 @@ export function BookingDetailScreen() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  back: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  badge: { borderRadius: 20, overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 4, fontSize: 10.5, fontFamily: fontFamily.semibold },
-  title: { fontFamily: fontFamily.semibold, fontSize: 20, letterSpacing: -0.5 },
-  heading: { fontFamily: fontFamily.semibold, fontSize: 10.5, letterSpacing: 0.6 },
-  panel: { padding: 14, borderRadius: 16, gap: 9 },
+  back: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  badge: { flexShrink: 1, borderRadius: 20, overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 4, fontSize: 12, fontFamily: fontFamily.semibold },
+  title: { ...detailHeading, flexShrink: 1 },
+  heading: { fontFamily: fontFamily.semibold, fontSize: 12, letterSpacing: 0.6 },
+  panel: { padding: 16, borderRadius: 16, gap: 9 },
   label: { fontFamily: fontFamily.regular, fontSize: 12 },
-  value: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 12.5 },
-  small: { fontFamily: fontFamily.regular, fontSize: 11.5 },
+  value: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 14 },
+  small: { fontFamily: fontFamily.regular, fontSize: 12 },
   policy: { padding: 13, gap: 7, borderRadius: 14 },
   footer: { flexDirection: 'row', gap: 10, paddingVertical: 12 },
-  button: { flex: 1, minHeight: 50, padding: 8, gap: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+  stacked: { flexDirection: 'column' },
+  button: { flexGrow: 1, flexShrink: 1, minHeight: 50, padding: 8, gap: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
 });

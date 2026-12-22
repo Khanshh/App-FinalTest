@@ -15,7 +15,7 @@ import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { useSession } from '@/features/auth/SessionProvider';
 import { uploadImage } from '@/lib/media';
 import { Screen } from '@/components/Screen';
-import { fontFamily, spacing, useDesignColors } from '@/theme/theme';
+import { fontFamily, radius, spacing, useDesignColors } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
 import { parseBirthday } from '../birthday';
 import { CalendarDatePicker, formatViDate } from '../components/CalendarDatePicker';
@@ -267,23 +267,23 @@ export function PersonalInfoScreen() {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 18 },
+  card: { borderRadius: radius.photo },
   avatarRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   avatarMeta: { flex: 1, minWidth: 0, gap: 3 },
-  avatarName: { fontFamily: fontFamily.semibold, fontSize: 16 },
-  avatarSub: { fontFamily: fontFamily.regular, fontSize: 12.5 },
+  avatarName: { fontFamily: fontFamily.semibold, fontSize: 19 },
+  avatarSub: { fontFamily: fontFamily.regular, fontSize: 14 },
   sectionLabel: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.8,
     marginTop: spacing.xs,
   },
-  formGap: { gap: spacing.sm },
+  formGap: { gap: 14 },
   softInput: { borderRadius: 12, borderTopLeftRadius: 12, borderTopRightRadius: 12, overflow: 'hidden' },
   inlineRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   flexOne: { flexGrow: 1, flexShrink: 1, flexBasis: 135 },
   pillBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
-  pillBadgeText: { fontFamily: fontFamily.semibold, fontSize: 11.5 },
+  pillBadgeText: { fontFamily: fontFamily.semibold, fontSize: 13 },
   dateRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -293,19 +293,22 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
   },
-  dateBody: { gap: 2 },
-  dateLabel: { fontFamily: fontFamily.medium, fontSize: 11 },
+  dateBody: { flexShrink: 1, gap: 4 },
+  dateLabel: { fontFamily: fontFamily.medium, fontSize: 12 },
   dateValue: { fontFamily: fontFamily.semibold, fontSize: 14 },
-  genderRow: { flexDirection: 'row', gap: 8 },
+  genderRow: { flexWrap: 'wrap', flexDirection: 'row', gap: 8 },
   genderPill: {
-    flex: 1,
+    flexBasis: 84,
+    flexGrow: 1,
+    minHeight: 48,
+    justifyContent: 'center',
     paddingVertical: 11,
     borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
   },
   genderText: { fontFamily: fontFamily.semibold, fontSize: 13 },
-  noteBox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14 },
-  noteText: { flex: 1, fontFamily: fontFamily.regular, fontSize: 12.5, lineHeight: 18 },
-  cta: { borderRadius: 14, paddingVertical: 4 },
+  noteBox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.control },
+  noteText: { flex: 1, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
+  cta: { borderRadius: radius.control, paddingVertical: 4 },
 });

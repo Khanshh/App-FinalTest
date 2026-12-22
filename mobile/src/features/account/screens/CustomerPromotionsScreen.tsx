@@ -5,7 +5,7 @@ import { Card, Icon, Text } from 'react-native-paper';
 
 import { FeedbackState } from '@/components/FeedbackState';
 import { Screen } from '@/components/Screen';
-import { fontFamily, spacing, useDesignColors } from '@/theme/theme';
+import { fontFamily, radius, spacing, useDesignColors } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
 import { formatViDate } from '../components/CalendarDatePicker';
 import type { CustomerPromotion, PromotionStatus } from '../types';
@@ -36,7 +36,7 @@ export function CustomerPromotionsScreen() {
   const query = useCustomerPromotions();
   const [tab, setTab] = useState<Exclude<PromotionStatus, 'DRAFT'>>('ACTIVE');
 
-  if (!query.isEnabled) return <Screen><FeedbackState kind="empty" message={t('promo.loginToView')} /></Screen>;
+  if (!query.isEnabled) return <Screen><FeedbackState kind="empty" icon="ticket-percent-outline" message={t('promo.loginToView')} /></Screen>;
   if (query.isPending) return <Screen><FeedbackState kind="loading" /></Screen>;
   if (query.isError) {
     return (
@@ -149,26 +149,28 @@ export function CustomerPromotionsScreen() {
 const styles = StyleSheet.create({
   tabRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tabPill: {
+    minHeight: 48,
+    justifyContent: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.control,
     borderWidth: 1,
   },
-  tabText: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
+  tabText: { fontFamily: fontFamily.semibold, fontSize: 14 },
   listGap: { gap: spacing.sm },
-  card: { borderRadius: 18, overflow: 'hidden' },
+  card: { borderRadius: radius.photo, overflow: 'hidden' },
   emptyBox: { alignItems: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
   emptyText: { fontFamily: fontFamily.regular, fontSize: 13, textAlign: 'center' },
   voucherCard: { padding: 16, gap: 8 },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  topRow: { flexWrap: 'wrap', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   discountPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  discountPillText: { fontFamily: fontFamily.semibold, fontSize: 11.5 },
+  discountPillText: { fontFamily: fontFamily.semibold, fontSize: 15 },
   remainText: { fontFamily: fontFamily.medium, fontSize: 12 },
-  title: { fontFamily: fontFamily.semibold, fontSize: 15 },
-  sub: { fontFamily: fontFamily.regular, fontSize: 12.5 },
+  title: { fontFamily: fontFamily.semibold, fontSize: 18 },
+  sub: { fontFamily: fontFamily.regular, fontSize: 14 },
   divider: { height: 1, marginVertical: 2 },
   footerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  meta: { fontFamily: fontFamily.regular, fontSize: 11.5, flex: 1 },
+  meta: { fontFamily: fontFamily.regular, fontSize: 13, flex: 1 },
   detailLink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  detailLinkText: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
+  detailLinkText: { fontFamily: fontFamily.semibold, fontSize: 14 },
 });

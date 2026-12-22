@@ -58,7 +58,7 @@ export function CourtImages({ venueId, court }: { venueId: string; court: OwnerC
         <View key={uri + i}>
           <Image style={styles.image} accessibilityLabel={'Ảnh sân ' + (i + 1)}
             source={privateImage(uri, session?.accessToken) ?? { uri }} />
-          <IconButton icon="close" size={14} style={styles.remove} containerColor="white" iconColor="#122019"
+          <IconButton icon="close" size={18} hitSlop={6} style={styles.remove} containerColor="white" iconColor="#122019"
             accessibilityLabel={'Gỡ ảnh ' + (i + 1)} disabled={working}
             onPress={() => setDraft(images.filter((_, index) => index !== i))} />
         </View>
@@ -78,8 +78,8 @@ export function CourtImages({ venueId, court }: { venueId: string; court: OwnerC
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 12, gap: 8 },
+  wrap: { paddingVertical: 12, gap: 12 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
-  image: { width: 82, height: 82, borderRadius: 12 },
+  image: { width: 92, height: 92, borderRadius: 12 },
   remove: { position: 'absolute', right: -4, top: -4 },
 });

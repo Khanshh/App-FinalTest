@@ -11,6 +11,8 @@ import {
   TouchableRipple,
 } from 'react-native-paper';
 
+import { PrintWindow, usePrintScroll } from '@/components/CourtPrint';
+import { Reveal } from '@/components/Motion';
 import { Screen } from '@/components/Screen';
 import { ScreenActionBar } from '@/components/ScreenActionBar';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -35,7 +37,8 @@ const amenityIcons: Record<string, string> = {
 export function VenueDetailScreen() {
   const { id, date } = useLocalSearchParams<{ id: string; date?: string }>();
   const colors = useDesignColors();
-  const { compact } = usePageLayout();
+  const { compact, contentWidth } = usePageLayout();
+  const { onScroll, offset } = usePrintScroll();
   const detail = useQuery({
     queryKey: venueDetailKey(id),
     queryFn: ({ signal }) => fetchVenueDetail(id, signal),
@@ -105,7 +108,7 @@ export function VenueDetailScreen() {
   ];
 
   return (
-    <Screen safeTop spacing={11} footer={
+    <Screen safeTop onScroll={onScroll} spacing={11} footer={
       <ScreenActionBar
         label="Chọn khung giờ"
         onPress={() => router.push({ pathname: '/venues/[id]/availability', params: { id: venue.id, ...(date && { date }) } })}
@@ -113,7 +116,7 @@ export function VenueDetailScreen() {
           <View>
             <Text style={[styles.note, { color: colors.muted }]}>Từ</Text>
             <View style={styles.priceLine}>
-              <Text style={[styles.price, { color: colors.ink }]}>{formatVnd(venue.minPriceVnd)}</Text>
+              <Text style={[styles.price, { color: colors.accent }]}>{formatVnd(venue.minPriceVnd)}</Text>
               <Text style={[styles.note, { color: colors.muted }]}>/giờ</Text>
             </View>
           </View>
@@ -161,7 +164,13 @@ export function VenueDetailScreen() {
       </View>
       {openChat.error ? <Text accessibilityRole="alert">{openChat.error.message}</Text> : null}
 
-      {photos.length === 1 && <CourtPhoto {...photos[0]} wide />}
+      {photos.length <= 1 && (
+        <View style={{ borderRadius: radius.photo, overflow: 'hidden' }}>
+          <PrintWindow offset={offset} height={Math.round(contentWidth / 1.8)}>
+            <CourtPhoto {...(photos[0] ?? { name: venue.name, url: venue.coverUrl })} wide />
+          </PrintWindow>
+        </View>
+      )}
       {photos.length > 1 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
           {photos.map(photo => <View key={photo.url} style={{ gap: 4 }}>
@@ -170,13 +179,13 @@ export function VenueDetailScreen() {
           </View>)}
         </ScrollView>
       )}
-      <View style={styles.titleBlock}>
+      <Reveal order={1} style={styles.titleBlock}>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{venue.name}</Text>
         <View style={styles.row}>
           <Icon source="map-marker-outline" size={iconSize.small} color={colors.muted} />
           <Text style={[styles.address, { color: colors.muted }]}>{address}</Text>
         </View>
-      </View>
+      </Reveal>
       <View style={styles.tags}>
         {tags.map(tag => (
           <View key={tag} style={[styles.tag, { backgroundColor: colors.surface }]}>
@@ -188,7 +197,7 @@ export function VenueDetailScreen() {
         {mapUrl ? (
           <TouchableRipple
             accessibilityRole="button"
-            style={styles.contactAction}
+            style={[styles.contactAction, { backgroundColor: colors.accentSoft }]}
             onPress={() => {
               void Linking.openURL(mapUrl).catch(() => {
                 Alert.alert('Không thể mở Google Maps', 'Vui lòng thử lại hoặc tìm sân theo địa chỉ.');
@@ -204,7 +213,7 @@ export function VenueDetailScreen() {
         {venue.contactPhone ? (
           <TouchableRipple
             accessibilityRole="button"
-            style={styles.contactAction}
+            style={[styles.contactAction, { backgroundColor: colors.accentSoft }]}
             onPress={() => {
               void Linking.openURL(`tel:${venue.contactPhone.replace(/\s+/g, '')}`)
                 .catch(() => Alert.alert('Không thể gọi sân'));
@@ -226,7 +235,7 @@ export function VenueDetailScreen() {
           <View style={styles.amenities}>
             {venue.amenities.map(amenity => (
               <View key={amenity} style={[styles.amenity, compact && styles.amenityCompact]}>
-                <View style={[styles.amenityIcon, { backgroundColor: colors.surface }]}>
+                <View style={[styles.amenityIcon, { backgroundColor: colors.accentSoft }]}>
                   <Icon source={amenityIcons[amenity.toLocaleLowerCase('vi')] ?? 'check-circle-outline'} size={iconSize.regular} color={colors.ink} />
                 </View>
                 <Text style={[styles.amenityLabel, { color: colors.muted }]}>{amenity}</Text>
@@ -241,7 +250,7 @@ export function VenueDetailScreen() {
           <Text style={[styles.note, { color: colors.muted }]}>Theo giờ</Text>
         </View>
         {venue.courts.map(court => (
-          <View key={court.id} style={[styles.header, compact && styles.priceRowCompact]}>
+          <View key={court.id} style={[styles.header, styles.rateRow, { borderColor: colors.line }, compact && styles.priceRowCompact]}>
             <View style={compact ? undefined : styles.flexOne}>
               <Text style={[styles.addressText, { color: colors.muted }]}>{court.name}</Text>
               {court.description ? (
@@ -291,8 +300,9 @@ const styles = StyleSheet.create({
   address: { flex: 1, minWidth: 0, fontSize: fontSize.body },
   addressText: { fontSize: fontSize.body },
   note: { flexShrink: 1, fontSize: fontSize.caption },
-  title: { fontSize: fontSize.title, fontFamily: fontFamily.semibold },
-  sectionTitle: { flexShrink: 1, fontSize: fontSize.label, fontFamily: fontFamily.semibold },
+  title: { letterSpacing: -0.6, fontSize: 29, fontFamily: fontFamily.editorial },
+  sectionTitle: { flexShrink: 1, fontSize: fontSize.emphasis, fontFamily: fontFamily.semibold },
+  rateRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: spacing.sm },
   priceRow: { flexShrink: 1, fontSize: fontSize.label, fontFamily: fontFamily.semibold },
   priceRowCompact: { flexDirection: 'column', alignItems: 'flex-start', gap: spacing.xs },
   priceLine: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: spacing.xs },

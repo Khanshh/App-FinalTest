@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import {
   Button,
@@ -13,10 +13,11 @@ import {
   TextInput,
 } from 'react-native-paper';
 
+import { MotionPressable as Pressable } from '@/components/Motion';
 import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
 import { messagesApi } from '@/features/messages/api';
-import { fontFamily, spacing, useDesignColors } from '@/theme/theme';
+import { fontFamily, radius, spacing, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { useAccount } from '../AccountProvider';
 import { submitSupportTicket } from '../api';
@@ -148,12 +149,12 @@ export function HelpSupportScreen() {
         <Pressable
           style={[
             styles.quickCard,
-            { width: cardWidth, backgroundColor: colors.raised, borderColor: colors.line },
+            { width: cardWidth, backgroundColor: colors.accentSoft, borderColor: colors.accentSoft },
           ]}
           onPress={openChat}
           disabled={openingChat}
         >
-          <View style={[styles.quickIcon, { backgroundColor: colors.accentSoft }]}>
+          <View style={styles.quickIcon}>
             <Icon source="chat-outline" size={20} color={colors.accent} />
           </View>
           <Text style={[styles.quickTitle, { color: colors.ink }]}>{t('help.quickChat')}</Text>
@@ -163,11 +164,11 @@ export function HelpSupportScreen() {
         <Pressable
           style={[
             styles.quickCard,
-            { width: cardWidth, backgroundColor: colors.raised, borderColor: colors.line },
+            { width: cardWidth, backgroundColor: colors.accentSoft, borderColor: colors.accentSoft },
           ]}
           onPress={callHotline}
         >
-          <View style={[styles.quickIcon, { backgroundColor: colors.accentSoft }]}>
+          <View style={styles.quickIcon}>
             <Icon source="phone-outline" size={20} color={colors.accent} />
           </View>
           <Text style={[styles.quickTitle, { color: colors.ink }]}>{t('help.quickHotline')}</Text>
@@ -181,7 +182,7 @@ export function HelpSupportScreen() {
           ]}
           onPress={() => setQuery('')}
         >
-          <View style={[styles.quickIcon, { backgroundColor: colors.accentSoft }]}>
+          <View style={styles.quickIcon}>
             <Icon source="help-circle-outline" size={20} color={colors.accent} />
           </View>
           <Text style={[styles.quickTitle, { color: colors.ink }]}>{t('help.quickFaq')}</Text>
@@ -195,7 +196,7 @@ export function HelpSupportScreen() {
           ]}
           onPress={() => setCategory('COURT_ISSUE')}
         >
-          <View style={[styles.quickIcon, { backgroundColor: colors.accentSoft }]}>
+          <View style={styles.quickIcon}>
             <Icon source="flag-outline" size={20} color={colors.accent} />
           </View>
           <Text style={[styles.quickTitle, { color: colors.ink }]}>{t('help.quickReport')}</Text>
@@ -316,7 +317,7 @@ export function HelpSupportScreen() {
 }
 
 const styles = StyleSheet.create({
-  searchbar: { borderRadius: 14, elevation: 0 },
+  searchbar: { borderRadius: radius.control, elevation: 0 },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   quickCard: {
     borderRadius: 16,
@@ -324,27 +325,20 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 6,
   },
-  quickIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 2,
-  },
-  quickTitle: { fontFamily: fontFamily.semibold, fontSize: 13.5 },
-  quickSub: { fontFamily: fontFamily.regular, fontSize: 11.5 },
-  sectionTitle: { fontFamily: fontFamily.semibold, fontSize: 15, marginTop: spacing.xs },
-  card: { borderRadius: 18, overflow: 'hidden' },
+  quickIcon: { alignSelf: 'flex-start', marginBottom: 4 },
+  quickTitle: { fontFamily: fontFamily.semibold, fontSize: 15 },
+  quickSub: { fontFamily: fontFamily.regular, fontSize: 13 },
+  sectionTitle: { fontFamily: fontFamily.semibold, fontSize: 18, marginTop: spacing.sm },
+  card: { borderRadius: radius.photo, overflow: 'hidden' },
   faqAnswer: { paddingHorizontal: 16, paddingBottom: 14 },
-  faqAnswerText: { fontFamily: fontFamily.regular, fontSize: 12.5, lineHeight: 19 },
-  formGap: { gap: spacing.sm },
+  faqAnswerText: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
+  formGap: { gap: 14 },
   categoryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  catPill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
+  catPill: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
   catPillText: { fontFamily: fontFamily.semibold, fontSize: 12 },
   softInput: { borderRadius: 12, borderTopLeftRadius: 12, borderTopRightRadius: 12, overflow: 'hidden' },
-  submitBtn: { borderRadius: 14, paddingVertical: 3 },
-  noteBox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14 },
+  submitBtn: { borderRadius: radius.control, paddingVertical: 3 },
+  noteBox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.control },
   noteText: { flex: 1, fontFamily: fontFamily.semibold, fontSize: 13 },
   hotlineBanner: {
     flexDirection: 'row',
@@ -358,6 +352,6 @@ const styles = StyleSheet.create({
   hotlineTextWrap: { flex: 1, gap: 2 },
   hotlineTitle: { fontFamily: fontFamily.semibold, fontSize: 14 },
   hotlineSub: { fontFamily: fontFamily.regular, fontSize: 12 },
-  hotlineBtn: { paddingHorizontal: 18, paddingVertical: 9, borderRadius: 999 },
+  hotlineBtn: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 9, borderRadius: 999 },
   hotlineBtnText: { fontFamily: fontFamily.semibold, fontSize: 13 },
 });
