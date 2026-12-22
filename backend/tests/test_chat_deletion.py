@@ -95,6 +95,20 @@ def test_chat_deletion_preserves_other_member_and_recalls_only_sender_message(
                 sent = client.post(history, json=payload, headers=customer_headers)
                 assert sent.status_code == 201
                 sent_item = sent.json()
+                owner_inbox = client.get(
+                    CONVERSATIONS, params={"box": "owner"}, headers=owner_headers
+                )
+                assert owner_inbox.status_code == 200
+                (owner_item,) = owner_inbox.json()["items"]
+                assert owner_item["id"] == opened.json()["id"]
+                assert owner_item["lastMessage"]["id"] == sent_item["id"]
+                assert owner_item["needsReply"] is True
+                for headers in (customer_headers, actor(outsider)):
+                    wrong_inbox = client.get(
+                        CONVERSATIONS, params={"box": "owner"}, headers=headers
+                    )
+                    assert wrong_inbox.status_code == 200
+                    assert wrong_inbox.json()["items"] == []
                 item_url = f"{history}/{sent_item['id']}"
                 cutoff = {"throughSequence": sent_item["sequence"]}
                 assert client.get(asset, headers=owner_headers).status_code == 200
