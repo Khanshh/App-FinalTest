@@ -70,6 +70,7 @@ describe('VenueSearchScreen', () => {
     await renderSearch();
 
     expect(await screen.findByText('Không thể tải danh sách sân. Vui lòng thử lại.')).toBeTruthy();
+    expect(screen.queryByText('0 cơ sở phù hợp')).toBeNull();
     expect(screen.getByText('Thử lại')).toBeTruthy();
   });
 });

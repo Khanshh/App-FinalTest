@@ -1,3 +1,4 @@
+import { SectionTitle } from '@/components/CourtDetails';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Card, Divider, Icon, Text } from 'react-native-paper';
 
@@ -32,6 +33,9 @@ export function LanguageScreen() {
                 accessibilityRole="radio"
                 accessibilityState={{ checked: selected }}
               >
+                <Text style={{ fontFamily: fontFamily.semibold, color: selected ? colors.onAccent : colors.ink,
+                  backgroundColor: selected ? colors.accent : colors.surface, borderRadius: 10, padding: 10,
+                  marginRight: 8, overflow: 'hidden' }}>{option.code.toUpperCase()}</Text>
                 <View style={styles.langMeta}>
                   <Text style={[styles.langTitle, { color: selected ? colors.accent : colors.ink }]}>
                     {option.nativeName}
@@ -50,9 +54,7 @@ export function LanguageScreen() {
         })}
       </Card>
 
-      <Text style={[styles.sectionLabel, { color: colors.muted }]}>
-        {t('lang.regionalSection').toUpperCase()}
-      </Text>
+      <SectionTitle>{t('lang.regionalSection')}</SectionTitle>
       <Card
         mode="outlined"
         style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.line }]}
@@ -94,12 +96,6 @@ const styles = StyleSheet.create({
   langMeta: { flex: 1, gap: 2 },
   langTitle: { fontFamily: fontFamily.semibold, fontSize: 17 },
   langSub: { fontFamily: fontFamily.regular, fontSize: 12 },
-  sectionLabel: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 12,
-    letterSpacing: 0.8,
-    marginTop: spacing.xs,
-  },
   metaRow: {
     gap: spacing.sm,
     flexWrap: 'wrap',

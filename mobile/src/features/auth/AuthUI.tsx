@@ -1,11 +1,12 @@
+import { FirstServe } from '@/components/rally/FirstServe';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState, type ComponentProps, type PropsWithChildren } from 'react';
-import { Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Icon, IconButton, Text, useTheme } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { CourtPrint, usePrintScroll, Wordmark } from '@/components/CourtPrint';
+import { Wordmark } from '@/components/CourtPrint';
 import { MotionButton as Button, MotionPressable, Reveal } from '@/components/Motion';
 import { fontFamily, radius } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
@@ -19,16 +20,15 @@ export function Welcome({ onLogin, onRegister, onGuest }: {
 }) {
   const { column, contentWidth, effectiveContentWidth, height, compact } = usePageLayout({ inset: 22 });
   const { colors, dark } = useTheme();
-  const { offset, onScroll } = usePrintScroll();
-  const titleSize = Math.min(46, Math.max(29, effectiveContentWidth / 8.6));
+
+  const titleSize = Math.min(38, Math.max(26, effectiveContentWidth / 9.5));
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ headerShown: false }} />
       <StatusBar style={dark ? 'light' : 'dark'} />
-      <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false}
+      <ScrollView showsVerticalScrollIndicator={false}
         contentContainerStyle={[column, styles.coverContent]}>
-        <Wordmark width={contentWidth} />
-        <CourtPrint offset={offset} height={Math.round(contentWidth * 2 / 3)} />
+        <FirstServe width={contentWidth} height={Math.max(220, Math.min(height * 0.47, contentWidth * 1.13))} />
         <Reveal style={styles.welcomeCopy} order={2}>
           <Text accessibilityRole="header" style={{ fontFamily: fontFamily.semibold, fontSize: titleSize,
             lineHeight: Math.ceil(titleSize * 1.22), letterSpacing: -1.25, color: colors.onBackground }}>
@@ -36,7 +36,7 @@ export function Welcome({ onLogin, onRegister, onGuest }: {
           </Text>
           <Text style={[styles.subtitle, { color: colors.onSurfaceVariant }]}>Đặt sân dễ dàng, tận hưởng từng trận cầu.</Text>
         </Reveal>
-        <Reveal order={3} style={{ gap: 6, paddingTop: height > 750 ? 16 : 4 }}>
+        <Reveal order={3} style={{ gap: 6, paddingTop: height > 750 ? 12 : 4 }}>
           <View style={[styles.welcomeActions, compact && { flexDirection: 'column' }]}>
             <Button mode="contained" onPress={onLogin} style={[styles.button, !compact && styles.flex]}
               contentStyle={styles.touch}>Đăng nhập</Button>
@@ -49,7 +49,7 @@ export function Welcome({ onLogin, onRegister, onGuest }: {
             <Icon source="arrow-right" color={colors.primary} size={18} />
           </MotionPressable>
         </Reveal>
-      </Animated.ScrollView>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -97,10 +97,10 @@ export function AuthPage({ title, subtitle, onBack, backLabel, progress, childre
 
 type FieldProps = {
   label: string; value: string; onChangeText: (value: string) => void;
-  email?: boolean; secure?: boolean;
+  email?: boolean; secure?: boolean; newPassword?: boolean;
 };
 
-export function Field({ label, value, onChangeText, email, secure }: FieldProps) {
+export function Field({ label, value, onChangeText, email, secure, newPassword }: FieldProps) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -118,11 +118,11 @@ export function Field({ label, value, onChangeText, email, secure }: FieldProps)
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
           keyboardType={email ? 'email-address' : 'default'}
           autoCapitalize="none" autoCorrect={false}
-          autoComplete={email ? 'email' : 'password'}
-          textContentType={email ? 'emailAddress' : 'password'}
+          autoComplete={email ? 'email' : newPassword ? 'new-password' : 'password'}
+          textContentType={email ? 'emailAddress' : newPassword ? 'newPassword' : 'password'}
           style={[styles.input, { color: colors.onSurface }]} />
         {secure && <IconButton icon={visible ? 'eye-off-outline' : 'eye-outline'}
-          accessibilityLabel={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} size={20}
+          accessibilityLabel={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} size={20} style={{ margin: 0, width: 48, height: 48 }}
           onPress={() => setVisible(!visible)} />}
       </View>
     </View>
@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
   header: { gap: 6, paddingTop: 12 },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   back: { margin: 0, height: 48, width: 48 },
-  title: { fontFamily: fontFamily.editorial, fontSize: 39, lineHeight: 51, letterSpacing: -1 },
+  title: { fontFamily: fontFamily.editorial, fontSize: 30, lineHeight: 40, letterSpacing: -1 },
   subtitle: { fontSize: 15, lineHeight: 23 },
   form: { flexGrow: 1, paddingTop: 10, paddingBottom: 26 },
   field: { gap: 8 },
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   progress: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5 },
   step: { fontFamily: fontFamily.semibold, fontSize: 13, marginRight: 4 },
   segment: { flex: 1, height: 4, borderRadius: 2 },
-  button: { borderRadius: 28 },
+  button: { borderRadius: radius.control },
   touch: { minHeight: 56 },
   coverContent: { flexGrow: 1, justifyContent: 'space-between', paddingTop: 6, paddingBottom: 8, gap: 14 },
   welcomeCopy: { gap: 10 },

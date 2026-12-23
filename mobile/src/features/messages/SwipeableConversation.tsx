@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
   foreground: { overflow: 'hidden', zIndex: 1 },
   actionSlot: { width: swipeWidth, paddingLeft: deleteGap, paddingVertical: 4 },
   deleteAction: {
-    flex: 1, width: deleteWidth, borderRadius: 11, backgroundColor: '#E5484D',
+    flex: 1, width: deleteWidth, borderRadius: 11, backgroundColor: '#B5243C',
     alignItems: 'center', justifyContent: 'center', gap: 4,
   },
   deleteLabel: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },

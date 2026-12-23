@@ -1,3 +1,4 @@
+import { SectionTitle } from '@/components/CourtDetails';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -122,7 +123,7 @@ export function OwnerApplicationStatusScreen() {
       </View>
 
       <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: horizontalInset }]} showsVerticalScrollIndicator={false}>
-        <View style={[styles.statusCard, isApproved && styles.statusCardApproved]}>
+        <View style={[styles.statusCard, isRejected && { borderLeftColor: colors.error }, isApproved && styles.statusCardApproved]}>
           <View style={styles.statusIconCircle}>
               <Icon
                 source={statusIcon}
@@ -147,6 +148,7 @@ export function OwnerApplicationStatusScreen() {
           </View>
         ) : null}
 
+        <SectionTitle>Tiến trình xét duyệt</SectionTitle>
         <View style={styles.timelineCard}>
           <View style={styles.timelineRow}>
             <View style={styles.timelineTrack}>
@@ -214,6 +216,7 @@ export function OwnerApplicationStatusScreen() {
           </View>
         </View>
 
+        <SectionTitle>Thông tin đã gửi</SectionTitle>
         <View style={styles.summaryCard}>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>Tên cơ sở</Text>
@@ -331,9 +334,11 @@ const makeStyles = (colors: MD3Theme['colors']) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { ...detailHeading },
-  content: { paddingHorizontal: 20, paddingBottom: 24, gap: 14 },
+  headerTitle: { ...detailHeading, flexShrink: 1 },
+  content: { paddingHorizontal: 20, paddingBottom: 24, gap: 16 },
   statusCard: {
+    borderLeftWidth: 4,
+    borderLeftColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -352,7 +357,7 @@ const makeStyles = (colors: MD3Theme['colors']) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  statusTitle: { fontFamily: fontFamily.semibold, fontSize: 19, color: colors.onSurface },
+  statusTitle: { fontFamily: fontFamily.semibold, fontSize: 21, color: colors.onSurface },
   statusSubtitle: { fontSize: 13, color: colors.onSurfaceVariant },
   rejectionBox: {
     flexDirection: 'row',
@@ -386,6 +391,7 @@ const makeStyles = (colors: MD3Theme['colors']) => StyleSheet.create({
     gap: 12,
   },
   summaryRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',

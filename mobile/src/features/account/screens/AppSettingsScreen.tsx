@@ -1,3 +1,4 @@
+import { SectionTitle } from '@/components/CourtDetails';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
@@ -17,7 +18,7 @@ import {
 
 import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
-import { fontFamily, radius, spacing, type ThemeMode } from '@/theme/theme';
+import { radius, spacing, type ThemeMode } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
 import { LANGUAGE_OPTIONS } from '../i18n';
 
@@ -52,9 +53,7 @@ export function AppSettingsScreen() {
 
   return (
     <Screen>
-      <Text variant="labelMedium" style={[styles.sectionLabel, { color: theme.colors.primary }]}>
-        {t('settings.sectionAccount')}
-      </Text>
+      <SectionTitle>{t('settings.sectionAccount')}</SectionTitle>
       <Card
         mode="outlined"
         style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
@@ -68,9 +67,7 @@ export function AppSettingsScreen() {
         </Pressable>
       </Card>
 
-      <Text variant="labelMedium" style={[styles.sectionLabel, { color: theme.colors.primary }]}>
-        {t('settings.sectionApp')}
-      </Text>
+      <SectionTitle>{t('settings.sectionApp')}</SectionTitle>
       <Card
         mode="outlined"
         style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
@@ -176,9 +173,7 @@ export function AppSettingsScreen() {
         </View>
       </Card>
 
-      <Text variant="labelMedium" style={[styles.sectionLabel, { color: theme.colors.primary }]}>
-        {t('settings.sectionOther')}
-      </Text>
+      <SectionTitle>{t('settings.sectionOther')}</SectionTitle>
       <Card
         mode="outlined"
         style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
@@ -229,7 +224,6 @@ export function AppSettingsScreen() {
 
 const styles = StyleSheet.create({
   themeOption: { minHeight: 48, justifyContent: 'center' },
-  sectionLabel: { fontFamily: fontFamily.semibold, fontSize: 13, letterSpacing: 0.6, marginTop: spacing.xs },
   card: { borderRadius: radius.photo, overflow: 'hidden' },
   row: {
     flexDirection: 'row',
@@ -241,7 +235,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   rowInline: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
-  blockRow: { paddingVertical: 15, paddingHorizontal: spacing.md, gap: spacing.sm },
+  blockRow: { paddingVertical: 16, paddingHorizontal: spacing.md, gap: spacing.sm },
   rowLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0, gap: spacing.md },
   rowRight: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: spacing.xs },
   permissionActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },

@@ -182,7 +182,7 @@ function RegisterScreen({ booking }: { booking: BookingReturn }) {
     subtitle={step === 'details' ? 'Dùng Gmail và mật khẩu có ít nhất 8 ký tự.' : `Nhập mã 6 số đã gửi đến ${email}.`}>
     {step === 'details' ? <>
       <Field label="Gmail" value={email} onChangeText={setEmail} email />
-      <Field label="Mật khẩu" value={password} onChangeText={setPassword} secure />
+      <Field label="Mật khẩu" value={password} onChangeText={setPassword} secure newPassword />
       <ErrorMessage value={error} />
       <PrimaryButton disabled={busy} loading={busy} onPress={send}>Gửi mã OTP</PrimaryButton>
       <TouchableRipple accessibilityRole="button" accessibilityLabel="Đặt mật khẩu cho tài khoản cũ"
@@ -300,7 +300,7 @@ function ForgotPasswordScreen({ booking }: { booking: BookingReturn }) {
       </Button>
     </>}
     {step === 'password' && <>
-      <Field label="Mật khẩu mới" value={newPassword} onChangeText={setNewPassword} secure />
+      <Field label="Mật khẩu mới" value={newPassword} onChangeText={setNewPassword} secure newPassword />
       <ErrorMessage value={error} />
       <PrimaryButton disabled={busy} loading={busy} onPress={complete}>Lưu mật khẩu mới</PrimaryButton>
       {resetExpired && <Button onPress={resetToEmail}>Gửi lại mã mới</Button>}

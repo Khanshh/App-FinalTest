@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { Alert, Pressable, SectionList, StyleSheet, View } from 'react-native';
+import { Alert, SectionList, StyleSheet, View } from 'react-native';
 import { Icon, IconButton, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { MotionButton as Button } from '@/components/Motion';
+import { SectionTitle } from '@/components/CourtDetails';
+import { MotionPressable, MotionButton as Button } from '@/components/Motion';
 import { FeedbackState } from '@/components/FeedbackState';
 import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -130,14 +131,14 @@ export function NotificationsScreen() {
           <SectionList
             sections={sections} keyExtractor={item => item.id} stickySectionHeadersEnabled={false}
             contentContainerStyle={[column, styles.content]}
-            renderSectionHeader={({ section }) => <Text style={styles.group}>{section.title}</Text>}
+            renderSectionHeader={({ section }) => <View style={styles.group}><SectionTitle>{section.title}</SectionTitle></View>}
             renderItem={({ item }) => {
               const unread = item.readAt === null;
               const target = bookingTarget(item);
               const time = timeLabel(item.createdAt, today);
               return (
                 <View style={[styles.row, { padding: gap }, unread && styles.unreadRow]}>
-                <Pressable accessibilityRole="button" disabled={(!unread && !target) || mark.isPending || remove.isPending}
+                <MotionPressable accessibilityRole="button" disabled={(!unread && !target) || mark.isPending || remove.isPending}
                   accessibilityLabel={`${item.title}, ${unread ? 'chưa đọc' : 'đã đọc'}, ${item.body}, ${time}`}
                   onPress={() => {
                     if (unread) mark.mutate(item.id);
@@ -155,8 +156,8 @@ export function NotificationsScreen() {
                       {unread && <View style={styles.dot} />}
                     </View>
                   </View>
-                </Pressable>
-                <IconButton icon="delete-outline" size={20} accessibilityLabel={`Xóa ${item.title}`}
+                </MotionPressable>
+                <IconButton icon="delete-outline" size={20} style={styles.back} iconColor={colors.muted} accessibilityLabel={`Xóa ${item.title}`}
                   disabled={mark.isPending || remove.isPending} onPress={() => confirmDelete(item)} />
                 </View>
               );
@@ -178,13 +179,12 @@ const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.cr
   back: { margin: 0, width: 48, height: 48 },
   title: { ...detailHeading, flex: 1, flexBasis: 100, color: colors.ink },
   content: { flexGrow: 1, paddingBottom: spacing.lg },
-  group: { color: colors.muted, fontSize: 12, fontFamily: fontFamily.semibold, letterSpacing: 1,
-    marginVertical: 10 },
-  row: { flexDirection: 'row', gap: 10, marginBottom: 6, borderBottomWidth: StyleSheet.hairlineWidth,
+  group: { marginBottom: 12 },
+  row: { flexDirection: 'row', gap: 4, marginBottom: 8, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line, alignItems: 'center' },
   notification: { flex: 1, minWidth: 0, flexDirection: 'row', gap: 10 },
-  unreadRow: { borderRadius: 12, backgroundColor: colors.surface, borderColor: colors.surface },
-  tile: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
+  unreadRow: { backgroundColor: colors.raised, borderLeftWidth: 3, borderLeftColor: colors.accent },
+  tile: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
     backgroundColor: colors.surface },
   unreadTile: { backgroundColor: colors.accentSoft },
   copy: { flex: 1, minWidth: 0, gap: 3 },

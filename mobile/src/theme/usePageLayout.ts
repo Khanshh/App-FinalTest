@@ -1,14 +1,14 @@
 import { useWindowDimensions, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export function usePageLayout({ inset = 20, spacing = 13 } = {}) {
+export function usePageLayout({ inset = 20, spacing = 16 } = {}) {
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const safeWidth = width - insets.left - insets.right;
   const pageWidth = Math.min(520, safeWidth);
-  // Scale only the surrounding whitespace against the 390 dp Pen frame.
-  const gutter = Math.min(inset + 8, Math.max(12, Math.round(pageWidth * inset / 390)));
-  const gap = Math.min(spacing + 4, Math.max(8, Math.round(pageWidth * spacing / 390)));
+  // Reserve extra space on wide devices without shrinking interactive targets.
+  const gutter = Math.max(8, inset + (pageWidth < 360 ? -4 : pageWidth >= 430 ? 4 : 0));
+  const gap = Math.max(8, Math.round(spacing / 4) * 4);
   const contentWidth = pageWidth - 2 * gutter;
   const effectiveContentWidth = contentWidth / fontScale;
   const column: ViewStyle = {

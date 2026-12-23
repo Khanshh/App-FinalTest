@@ -2,7 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Picker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useState } from 'react';
+import { FeatherBloom } from '@/components/rally/FeatherBloom';
+import { useTransitions } from '@/components/rally/Transitions';
+import { buzz, useQuiet } from '@/components/rally/Flight';
+import { useRef, useState } from 'react';
 import { Image, StyleSheet, TextInput, View } from 'react-native';
 import { MotionPressable as Pressable, MotionModal as Modal } from '@/components/Motion';
 import { ActivityIndicator, Button, Icon, IconButton } from 'react-native-paper';
@@ -35,6 +38,9 @@ export function ReviewScreen() {
   const key = ['bookings', session?.userId];
   const reviewKey = [...key, 'review', params.bookingId];
   const [readOnly, setReadOnly] = useState(params.mode === 'read');
+  const plume = useRef<React.ComponentRef<typeof View>>(null);
+  const quiet = useQuiet();
+  const transitions = useTransitions();
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [anonymous, setAnonymous] = useState(false);
@@ -67,6 +73,7 @@ export function ReviewScreen() {
   const send = useMutation({
     mutationFn: () => bookingsApi.submit(token, params.bookingId, { rating, comment, isAnonymous: anonymous, tagIds, mediaIds: media.map(m => m.id) }),
     onSuccess: data => {
+      transitions?.finish('review', plume.current);
       client.setQueryData(reviewKey, data);
       void client.invalidateQueries({ queryKey: key });
       if (router.canGoBack()) router.back(); else router.replace('/bookings');
@@ -105,18 +112,19 @@ export function ReviewScreen() {
   </View>;
   return <Screen safeTop spacing={12} footer={footer}>
     {header}
-    <View style={[styles.summary, { backgroundColor: c.surface }]}>
+    <View style={[styles.summary, { backgroundColor: c.raised }]}>
       <View style={[styles.thumb, { backgroundColor: c.accentSoft }]}><Icon source="storefront-outline" color={c.accent} size={17} /></View>
       <View style={styles.detail}><Text style={[styles.venue, { color: c.ink }]}>{params.venue}</Text>
         <Text style={[styles.hint, { color: c.muted }]}>{params.court}{params.start && params.end ? ' · ' + time(params.start) + ' – ' + time(params.end) + ' · ' + new Date(params.start).toLocaleDateString('vi-VN') : ''}</Text></View>
       {score > 0 && <View style={styles.miniStars}><Text style={[styles.score, { color: c.accent }]}>{score.toFixed(1)}</Text>
         {[1, 2, 3, 4, 5].map(i => <Icon key={i} source="star-outline" size={10} color={i <= score ? c.accent : c.faint} />)}</View>}
     </View>
-    <View style={[styles.scoreBox, { borderColor: c.line }]}>
+    <View style={[styles.scoreBox, { borderColor: c.line, backgroundColor: c.raised }]}>
+      <View ref={plume} collapsable={false}><FeatherBloom score={score} /></View>
       <Text style={[styles.quality, { color: c.muted }]}>Chất lượng sân</Text>
       <View style={styles.stars}>{labels.slice(1).map((label, i) => <Pressable key={label} disabled={locked} accessibilityRole="radio"
         accessibilityLabel={(i + 1) + ' sao'} accessibilityState={{ checked: score === i + 1 }} hitSlop={4}
-        style={styles.starTarget} onPress={() => setRating(i + 1)}>
+        style={styles.starTarget} onPress={() => { if (!quiet) buzz(); setRating(i + 1); }}>
         <Icon source={score > i ? "star" : "star-outline"} color={score > i ? c.accent : c.faint} size={Math.min(34, (contentWidth - 76) / 5)} />
       </Pressable>)}</View>
       <View style={styles.word}>{!!score && <Text style={[styles.score, { color: c.ink }]}>{labels[score]}</Text>}
@@ -169,7 +177,7 @@ export function ReviewScreen() {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   back: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  title: { ...detailHeading },
+  title: { ...detailHeading, flex: 1 },
   summary: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, paddingVertical: 11, paddingHorizontal: 12 },
   thumb: { height: 40, width: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   detail: { flex: 1, minWidth: 0, gap: 2 },
@@ -184,7 +192,7 @@ const styles = StyleSheet.create({
   starTarget: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   word: { alignItems: 'center', gap: 3 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  chip: { borderRadius: 12, borderWidth: 1, minHeight: 44, justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 10 },
+  chip: { borderRadius: 12, borderWidth: 1, minHeight: 48, justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 10 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   tile: { height: 70, width: 70, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: 2 },
   remove: { position: 'absolute', right: -2, top: -2, width: 36, height: 36, margin: 0 },

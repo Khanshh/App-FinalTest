@@ -131,7 +131,7 @@ export function Booker({ name, phone }: { name: string; phone?: string }) {
   );
 }
 
-export function CheckoutDetails({ onQr }: { onQr: () => void }) {
+export function CheckoutDetails({ onQr, disabled }: { onQr: () => void; disabled: boolean }) {
   const colors = useDesignColors();
   return (
     <>
@@ -140,18 +140,17 @@ export function CheckoutDetails({ onQr }: { onQr: () => void }) {
         <View style={[styles.voucherIcon, { backgroundColor: colors.accentSoft }]}>
           <Icon source="ticket-percent-outline" size={15} color={colors.accent} />
         </View>
-        <BookingText tone="muted" size={13} style={styles.grow}>Thêm mã ưu đãi</BookingText>
-        <Icon source="chevron-right" size={16} color={colors.faint} />
+        <BookingText tone="muted" size={13} style={styles.grow}>Ưu đãi · Chưa khả dụng</BookingText>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Mã QR thanh toán" onPress={onQr}
+      <Pressable disabled={disabled} accessibilityState={{ disabled }} accessibilityHint="Xác nhận giữ chỗ để mở QR sau khi đăng nhập" accessibilityRole="button" accessibilityLabel="Mã QR thanh toán" onPress={onQr}
         style={[styles.qrPreview, { backgroundColor: colors.surface }]}>
         <View style={styles.qrThumbnail}>
           <Icon source="qrcode" size={36} color="#0E1613" />
         </View>
         <View style={styles.grow}>
-          <BookingText strong size={15}>Mã QR thanh toán</BookingText>
+          <BookingText strong size={15}>Xác nhận giữ chỗ và mở QR</BookingText>
           <BookingText tone="muted" size={12} style={styles.subtitle}>
-            Tự động xác nhận khi nhận tiền trong 10 phút giữ chỗ
+            Giữ chỗ 10 phút. Đơn được xác nhận khi nhận tiền.
           </BookingText>
         </View>
         <Icon source="chevron-right" size={16} color={colors.faint} />
@@ -313,7 +312,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 10 },
   voucherIcon: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   qrPreview: { borderRadius: 16, padding: 12, gap: 12, flexDirection: 'row', alignItems: 'center' },
-  qrThumbnail: { width: 64, height: 64, borderRadius: 10, backgroundColor: '#FFFFFF',
+  qrThumbnail: { width: 64, height: 64, borderRadius: 14, backgroundColor: '#FFFFFF',
     alignItems: 'center', justifyContent: 'center' },
   footer: { borderTopWidth: StyleSheet.hairlineWidth },
   footerRow: { minHeight: 76, paddingTop: 12, paddingBottom: 12, flexDirection: 'row', gap: 12,

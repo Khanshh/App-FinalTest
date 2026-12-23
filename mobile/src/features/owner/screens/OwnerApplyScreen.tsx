@@ -1,3 +1,4 @@
+import { SectionTitle } from '@/components/CourtDetails';
 import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -226,17 +227,18 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
             <Icon source="storefront-outline" size={22} color={colors.primary} />
           </View>
           <View style={styles.bannerTextWrap}>
-            <Text style={styles.bannerTitle}>Trở thành đối tác của Shuttle</Text>
+            <Text style={styles.bannerTitle}>Trở thành đối tác của SHUTTLE</Text>
             <Text style={styles.bannerSubtitle}>
               Điền thông tin cơ sở, admin sẽ xét duyệt trong 24 giờ và gửi thông báo khi hoàn tất.
             </Text>
           </View>
         </View>
 
+        <SectionTitle index="01">Liên hệ</SectionTitle>
         <View style={styles.fieldGroup}>
           <Text style={styles.fieldLabel}>Họ tên chủ đăng ký</Text>
           <View style={styles.inputBox}>
-            <TextInput
+            <TextInput accessibilityLabel="Họ tên chủ đăng ký"
               value={applicantName}
               onChangeText={setApplicantName}
               placeholder="Nhập họ tên"
@@ -249,7 +251,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
         <View style={styles.fieldGroup}>
           <Text style={styles.fieldLabel}>Số điện thoại liên hệ</Text>
           <View style={styles.inputBox}>
-            <TextInput
+            <TextInput accessibilityLabel="Số điện thoại liên hệ"
               value={contactPhone}
               onChangeText={setPhoneDraft}
               keyboardType="phone-pad"
@@ -264,10 +266,11 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
           )}
         </View>
 
+        <SectionTitle index="02">Thông tin cơ sở</SectionTitle>
         <View style={styles.fieldGroup}>
           <Text style={styles.fieldLabel}>Tên cơ sở</Text>
           <View style={styles.inputBox}>
-            <TextInput
+            <TextInput accessibilityLabel="Tên cơ sở"
               value={venueName}
               onChangeText={setVenueName}
               placeholder="Nhập tên cơ sở"
@@ -280,7 +283,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
         <View style={styles.fieldGroup}>
           <Text style={styles.fieldLabel}>Giá sân</Text>
           <View style={styles.inputBoxRow}>
-            <TextInput
+            <TextInput accessibilityLabel="Giá sân"
               value={hourlyPrice}
               onChangeText={(text) => setHourlyPrice(formatVndInput(text))}
               keyboardType="numeric"
@@ -295,7 +298,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
         <View style={styles.fieldGroup}>
           <Text style={styles.fieldLabel}>Địa chỉ cơ sở</Text>
           <View style={styles.inputBox}>
-            <TextInput
+            <TextInput accessibilityLabel="Địa chỉ cơ sở"
               value={address}
               onChangeText={setAddress}
               placeholder="Nhập địa chỉ cơ sở"
@@ -306,6 +309,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
           </View>
         </View>
 
+        <SectionTitle index="03">Ảnh và giấy tờ</SectionTitle>
         <Pressable
           onPress={() => setPickerModalOpen(true)}
           style={styles.attachmentCard}
@@ -317,7 +321,6 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
               styles.attachmentText,
               { color: attachments.length > 0 ? colors.primary : colors.error },
             ]}
-            numberOfLines={1}
           >
             {attachments.length > 0
               ? `Đã đính kèm ${attachments.length}/${MAX_ATTACHMENTS} ảnh & tài liệu`
@@ -478,7 +481,7 @@ const makeStyles = (colors: MD3Theme['colors']) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { ...detailHeading, color: colors.onSurface },
+  headerTitle: { ...detailHeading, flexShrink: 1, color: colors.onSurface },
   content: {
     paddingHorizontal: 20,
     paddingBottom: 24,
@@ -503,22 +506,25 @@ const makeStyles = (colors: MD3Theme['colors']) => StyleSheet.create({
   bannerTextWrap: { flex: 1, gap: 3 },
   bannerTitle: { fontFamily: fontFamily.semibold, fontSize: 14, color: colors.onSurface },
   bannerSubtitle: { fontSize: 13, lineHeight: 17, color: colors.onSurfaceVariant },
-  fieldGroup: { gap: 6 },
+  fieldGroup: { gap: 8 },
   fieldLabel: { fontSize: 14, fontFamily: fontFamily.semibold, color: colors.onSurface },
   inputBox: {
+    minHeight: 56,
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: colors.outlineVariant,
-    backgroundColor: colors.surfaceVariant,
+    backgroundColor: colors.surface,
     borderRadius: radius.control,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   inputBoxRow: {
+    minHeight: 56,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surfaceVariant,
+    backgroundColor: colors.surface,
     borderRadius: radius.control,
     paddingHorizontal: 14,
     paddingVertical: 12,

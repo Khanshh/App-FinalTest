@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useTransitions } from '@/components/rally/Transitions';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MotionPressable as Pressable, MotionModal as Modal } from '@/components/Motion';
@@ -24,6 +25,7 @@ export function BookingCancellationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session } = useSession();
   const client = useQueryClient();
+  const transitions = useTransitions();
   const query = useBookingDetail(id);
   const booking = query.data;
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -40,6 +42,7 @@ export function BookingCancellationScreen() {
         client.invalidateQueries({ queryKey: ['booking-detail', session?.userId, id] }),
         client.invalidateQueries({ queryKey: ['court-availability'] }),
       ]);
+      transitions?.finish('cancel');
       setConfirmOpen(false);
       router.replace('/bookings');
     },
@@ -115,13 +118,13 @@ export function BookingCancellationScreen() {
             <Pressable accessibilityRole="button" disabled={cancelMutation.isPending}
               onPress={() => setConfirmOpen(false)}
               style={[styles.dialogBtn, { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }]}>
-              <Text style={[styles.strong, ink]}>Không</Text>
+              <Text style={[styles.strong, ink]}>Giữ lịch của tôi</Text>
             </Pressable>
             <Pressable accessibilityRole="button" disabled={cancelMutation.isPending}
               onPress={() => cancelMutation.mutate()}
               style={[styles.dialogBtn, { backgroundColor: colors.error, opacity: cancelMutation.isPending ? 0.7 : 1 }]}>
               {cancelMutation.isPending ? <ActivityIndicator size={18} color={colors.onError} /> :
-                <Text style={[styles.strong, { color: colors.onError }]}>Có</Text>}
+                <Text style={[styles.strong, { color: colors.onError }]}>Xác nhận hủy</Text>}
             </Pressable>
           </View>
         </View>
@@ -148,6 +151,6 @@ const styles = StyleSheet.create({
   badge: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   dialogTitle: { fontFamily: fontFamily.semibold, fontSize: 18, textAlign: 'center', letterSpacing: -0.3 },
   dialogCopy: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 20, textAlign: 'center' },
-  dialogActions: { flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 6 },
-  dialogBtn: { flex: 1, minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  dialogActions: { flexDirection: 'column', gap: 10, alignSelf: 'stretch', marginTop: 6 },
+  dialogBtn: { minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });

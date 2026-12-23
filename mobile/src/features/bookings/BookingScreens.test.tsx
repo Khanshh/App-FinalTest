@@ -1,5 +1,6 @@
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { notificationAsync, NotificationFeedbackType } from 'expo-haptics';
 import { router } from 'expo-router';
 import type { PropsWithChildren, ReactElement } from 'react';
 import { Clipboard } from 'react-native';
@@ -265,11 +266,14 @@ it('rechecks when returning to the foreground and stops polling on confirmation'
     await act(() => focusManager.setFocused(false));
     await act(async () => { await jest.advanceTimersByTimeAsync(7000); });
     expect(readCheckout).toHaveBeenCalledTimes(1);
+    expect(notificationAsync).not.toHaveBeenCalled();
     await act(() => focusManager.setFocused(true));
     expect(await screen.findByText('Đã xác nhận thanh toán')).toBeTruthy();
     expect(screen.getByText('Về trang chủ')).toBeTruthy();
     await act(async () => { await jest.advanceTimersByTimeAsync(7000); });
     expect(readCheckout).toHaveBeenCalledTimes(2);
+    expect(notificationAsync).toHaveBeenCalledTimes(1);
+    expect(notificationAsync).toHaveBeenCalledWith(NotificationFeedbackType.Success);
     await view.unmount();
   } finally {
     jest.useRealTimers();
@@ -289,6 +293,7 @@ it('hides QR and verifies expiry with the backend at the payment deadline', asyn
     await act(async () => { await jest.advanceTimersByTimeAsync(1500); });
     expect(screen.queryByLabelText('Mã QR thanh toán')).toBeNull();
     expect(await screen.findByText('Đã hết hạn giữ chỗ')).toBeTruthy();
+    expect(notificationAsync).not.toHaveBeenCalled();
     expect(readCheckout).toHaveBeenCalledTimes(2);
     await view.unmount();
   } finally {

@@ -1,3 +1,4 @@
+import { SectionTitle } from '@/components/CourtDetails';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -92,7 +93,7 @@ export function OwnerBookingDetailScreen() {
           : detail ? 'Hoàn thành' : '';
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.surface }]}>
+    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
       <View style={[styles.header, { paddingHorizontal: horizontalInset, paddingTop: Math.max(insets.top, 12) + 8 }]}>
         <Pressable
           onPress={() => router.back()}
@@ -120,7 +121,7 @@ export function OwnerBookingDetailScreen() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: horizontalInset, paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
-          <View style={styles.customerCard}>
+          <View style={[styles.customerCard, { backgroundColor: colors.primaryContainer }]}>
             <View style={styles.avatarCircle}>
               <Text style={styles.avatarInitials}>{initialsOf(detail.customerName)}</Text>
             </View>
@@ -146,6 +147,7 @@ export function OwnerBookingDetailScreen() {
             </Pressable>
           </View>
 
+          <SectionTitle>Thông tin đặt sân</SectionTitle>
           <View style={styles.infoCard}>
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Cơ sở</Text>
@@ -163,7 +165,7 @@ export function OwnerBookingDetailScreen() {
             </View>
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Khung giờ</Text>
-              <Text style={[styles.infoValue, { color: colors.primary }]}>
+              <Text style={[styles.infoValue, { color: colors.primary, fontSize: 18, fontVariant: ['tabular-nums'] }]}>
                 {detail.startTime} - {detail.endTime}
               </Text>
             </View>
@@ -257,7 +259,7 @@ const makeStyles = (colors: MD3Theme['colors']) => StyleSheet.create({
   },
   headerTitle: { ...detailHeading, flex: 1, color: colors.onSurface },
   statusPill: {
-    maxWidth: '40%',
+    maxWidth: '36%',
     backgroundColor: colors.primaryContainer,
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -285,7 +287,7 @@ const makeStyles = (colors: MD3Theme['colors']) => StyleSheet.create({
   },
   avatarInitials: { fontSize: 16, fontFamily: fontFamily.semibold, color: colors.primary },
   customerName: { fontSize: 18, fontFamily: fontFamily.semibold, color: colors.onSurface },
-  customerPhone: { fontSize: 13, color: colors.onSurfaceVariant },
+  customerPhone: { fontSize: 15, color: colors.onSurfaceVariant },
   actionCircle: {
     width: touchTarget,
     height: touchTarget,
@@ -303,6 +305,7 @@ const makeStyles = (colors: MD3Theme['colors']) => StyleSheet.create({
     backgroundColor: colors.surface,
   },
   infoRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -330,6 +333,7 @@ const makeStyles = (colors: MD3Theme['colors']) => StyleSheet.create({
     gap: 12,
   },
   timelineHeader: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',

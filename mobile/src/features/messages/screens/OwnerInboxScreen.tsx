@@ -106,7 +106,11 @@ export function OwnerInboxScreen() {
         ListHeaderComponent={(
           <>
             <View style={styles.header}>
-              <Text accessibilityRole="header" style={styles.title}>Tin nhắn</Text>
+              <Text accessibilityRole="header" style={styles.title}>Hộp thư chủ sân</Text>
+              <MotionPressable accessibilityRole="button" onPress={openCustomerInbox}
+                style={{ minHeight: 48, justifyContent: 'center', maxWidth: '45%' }}>
+                <Text style={styles.noticeTitle}>Hộp thư khách →</Text>
+              </MotionPressable>
             </View>
 
             <View style={styles.replyNotice}>
@@ -215,7 +219,7 @@ const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.cr
   list: { flex: 1 },
   listContent: { flexGrow: 1, paddingBottom: spacing.md },
   row: { minHeight: 78, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  avatar: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
   avatarText: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   rowCopy: { flex: 1, minWidth: 0, gap: 3 },
   rowHeading: { flexDirection: 'row', alignItems: 'center', gap: 6 },

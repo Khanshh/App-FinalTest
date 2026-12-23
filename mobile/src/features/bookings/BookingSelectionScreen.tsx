@@ -7,7 +7,9 @@ import { DatePickerModal, en, registerTranslation } from 'react-native-paper-dat
 
 import { fetchVenueDetail, venueDetailKey } from '@/features/venues/api';
 import type { VenueDetail } from '@/features/venues/types';
-import { spacing } from '@/theme/theme';
+import { SectionTitle } from '@/components/CourtDetails';
+import { usePageLayout } from '@/theme/usePageLayout';
+import { spacing, useDesignColors } from '@/theme/theme';
 import { getBookingQuote } from './api';
 import { BookingFrame } from './BookingLayout';
 import { bookingRangeInUtc, dateLabel, vietnamDateKey } from './time';
@@ -44,6 +46,8 @@ function pickerDateKey(date: Date) {
 }
 
 function SelectionForm({ venue }: { venue: VenueDetail }) {
+  const c = useDesignColors();
+  const { compact } = usePageLayout();
   const courts = venue.courts.filter(court => court.venueId === venue.id);
   const [courtId, setCourtId] = useState('');
   const selectedCourt = courts.find(court => court.id === courtId) ?? (courts.length === 1 ? courts[0] : undefined);
@@ -99,15 +103,19 @@ function SelectionForm({ venue }: { venue: VenueDetail }) {
 
   return (
     <View style={styles.form}>
+      <View style={{ padding: 16, backgroundColor: c.accentSoft, gap: 6, borderRadius: 16 }}>
       <Text variant="titleLarge">{venue.name}</Text>
       <Text variant="bodyMedium">{venue.address}</Text>
+      </View>
+      <SectionTitle>Chọn sân</SectionTitle>
       <View style={styles.courts}>
         {courts.map(court => <Chip textStyle={{ marginVertical: 14 }} key={court.id} selected={selectedCourt?.id === court.id}
           disabled={pending} onPress={() => { setCourtId(court.id); setError(''); }}>
           {court.name}
         </Chip>)}
       </View>
-      <Button mode="outlined" icon="calendar" disabled={pending} onPress={() => setDatePickerOpen(true)}>
+      <SectionTitle>Ngày và giờ chơi</SectionTitle>
+      <Button contentStyle={{ minHeight: 52 }} mode="outlined" icon="calendar" disabled={pending} onPress={() => setDatePickerOpen(true)}>
         Ngày đặt · {dateLabel(`${day}T00:00:00+07:00`)}
       </Button>
       {datePickerOpen && <DatePickerModal locale="vi-x-booking" mode="single" visible
@@ -118,10 +126,12 @@ function SelectionForm({ venue }: { venue: VenueDetail }) {
           setDatePickerOpen(false);
         }} />}
       <Text variant="bodySmall">Giờ Việt Nam · {openingTime}–{closingTime} (HH:mm)</Text>
-      <TextInput mode="outlined" label="Giờ bắt đầu" accessibilityLabel="Giờ bắt đầu" value={start} maxLength={5} editable={!pending}
+      <View style={{ flexDirection: compact ? 'column' : 'row', gap: 12 }}>
+      <TextInput style={!compact && { flex: 1 }} mode="outlined" label="Giờ bắt đầu" accessibilityLabel="Giờ bắt đầu" value={start} maxLength={5} editable={!pending}
         onChangeText={(value) => { setStart(value); setError(''); }} />
-      <TextInput mode="outlined" label="Giờ kết thúc" accessibilityLabel="Giờ kết thúc" value={end} maxLength={5} editable={!pending}
+      <TextInput style={!compact && { flex: 1 }} mode="outlined" label="Giờ kết thúc" accessibilityLabel="Giờ kết thúc" value={end} maxLength={5} editable={!pending}
         onChangeText={(value) => { setEnd(value); setError(''); }} />
+      </View>
       <TextInput mode="outlined" label="Số người" accessibilityLabel="Số người" keyboardType="number-pad" value={players} editable={!pending}
         onChangeText={(value) => { setPlayers(value); setError(''); }} />
       {error && <HelperText type="error" accessibilityRole="alert">{error}</HelperText>}

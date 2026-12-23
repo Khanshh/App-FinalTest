@@ -8,6 +8,7 @@ import { updateAccountProfile } from '@/features/account/api';
 import { parseBirthday } from '@/features/account/birthday';
 import type { Gender } from '@/features/account/types';
 import type { LoginSession } from './api';
+import { Wordmark } from '@/components/CourtPrint';
 import { designColors, fontFamily } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 
@@ -72,6 +73,7 @@ export function RegistrationProfile({ session, onComplete, onSignOut }: {
     <StatusBar style={theme.dark ? 'light' : 'dark'} />
     <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
       contentContainerStyle={[column, styles.body, { gap, paddingBottom: gutter }]}>
+      <Wordmark width={92} />
       <View style={styles.field}>
         <Text accessibilityRole="header" style={styles.title}>Hoàn thiện hồ sơ</Text>
         <Text style={styles.sub}>Chủ sân dùng thông tin này để xác nhận lượt đặt và gọi cho bạn khi cần.</Text>
@@ -139,7 +141,7 @@ export function RegistrationProfile({ session, onComplete, onSignOut }: {
 const makeStyles = (colors: typeof designColors.light) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
   body: { flexGrow: 1, paddingTop: 10 },
-  title: { fontSize: 32, fontFamily: fontFamily.semibold, letterSpacing: -0.9, color: colors.ink },
+  title: { fontSize: 30, lineHeight: 40, fontFamily: fontFamily.editorial, letterSpacing: -0.9, color: colors.ink },
   sub: { color: colors.muted, fontSize: 14, lineHeight: 21 },
   field: { gap: 8 },
   labels: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignItems: 'center', justifyContent: 'space-between' },

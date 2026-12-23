@@ -3,8 +3,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, Card, Divider, Text } from 'react-native-paper';
 
 import { FeedbackState } from '@/components/FeedbackState';
+import { Perforation } from '@/components/CourtDetails';
 import { Screen } from '@/components/Screen';
-import { fontFamily, radius, apricot, spacing, useDesignColors } from '@/theme/theme';
+import { fontFamily, radius, courtMint, spacing, useDesignColors } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
 import { formatViDate } from '../components/CalendarDatePicker';
 import type { CustomerPromotion } from '../types';
@@ -84,7 +85,7 @@ export function PromotionDetailScreen() {
 
   return (
     <Screen>
-      <View style={[styles.heroCard, { backgroundColor: apricot }]}>
+      <View style={[styles.heroCard, { backgroundColor: courtMint }]}>
         <View style={styles.heroTop}>
           <View style={styles.heroBadge}>
             <Text style={styles.heroBadgeText}>{formatDiscountLabel(promo, isVi)}</Text>
@@ -93,6 +94,7 @@ export function PromotionDetailScreen() {
             <Text style={styles.heroStatusText}>{statusLabel(promo.status, t)}</Text>
           </View>
         </View>
+        <Perforation />
         <Text style={styles.heroTitle}>{promo.title}</Text>
         {promo.description ? <Text style={styles.heroDesc}>{promo.description}</Text> : null}
       </View>
@@ -133,7 +135,7 @@ export function PromotionDetailScreen() {
 
 const styles = StyleSheet.create({
   heroCard: {
-    borderRadius: 20,
+    borderRadius: 16,
     padding: 20,
     gap: 10,
   },
@@ -144,7 +146,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 999,
   },
-  heroBadgeText: { fontFamily: fontFamily.semibold, fontSize: 12, color: apricot },
+  heroBadgeText: { fontFamily: fontFamily.semibold, fontSize: 12, color: courtMint },
   heroStatus: {
     backgroundColor: 'rgba(14, 22, 19, 0.1)',
     paddingHorizontal: 10,
@@ -158,12 +160,13 @@ const styles = StyleSheet.create({
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
     alignItems: 'center',
     paddingVertical: 14,
     paddingHorizontal: 16,
     gap: 12,
   },
-  infoLabel: { fontFamily: fontFamily.regular, fontSize: 13 },
+  infoLabel: { fontFamily: fontFamily.regular, fontSize: 14 },
   infoValue: { fontFamily: fontFamily.semibold, fontSize: 15, textAlign: 'right', flexShrink: 1 },
   emptyBox: { alignItems: 'center', paddingVertical: spacing.lg, gap: spacing.md },
   emptyTitle: { fontFamily: fontFamily.semibold, fontSize: 16 },

@@ -1,12 +1,15 @@
+import { PhotoAnchor, useTransitions } from '@/components/rally/Transitions';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Animated, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Icon, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CourtMark } from '@/components/CourtDetails';
 import { BottomNav } from '@/components/BottomNav';
-import { CourtPrint, usePrintScroll } from '@/components/CourtPrint';
+import { StringTension } from '@/components/rally/StringTension';
+import { buzz, useQuiet } from '@/components/rally/Flight';
 import { MotionPressable, Reveal } from '@/components/Motion';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
@@ -19,7 +22,7 @@ import { CourtPhoto } from '@/features/venues/CourtPhoto';
 import { searchVenues } from '@/features/venues/api';
 import { formatVnd } from '@/features/venues/searchLogic';
 import { DEFAULT_VENUE_FILTERS } from '@/features/venues/types';
-import { fontFamily, apricot, useDesignColors } from '@/theme/theme';
+import { fontFamily, court, courtMint, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 
 type Props = { fullName?: string; avatarUrl?: string | null; onGuestLogin?: () => void };
@@ -40,8 +43,9 @@ function dateOptions(today: string, language: string, todayLabel: string) {
 export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
   const { column, gap, compact, contentWidth, effectiveContentWidth } = usePageLayout({ spacing: 16 });
   const colors = useDesignColors();
-  const { offset, onScroll } = usePrintScroll();
+  const quiet = useQuiet();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const transitions = useTransitions();
   const { session } = useSession();
   const { t, language } = useOptionalTranslation();
   const signedIn = Boolean(session?.accessToken && !onGuestLogin);
@@ -75,6 +79,7 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
     pathname: '/venues/[id]/availability', params: { id: first.id, date: selected.key },
   }) : openSearch();
   async function refresh() {
+    if (refreshing) return;
     setNow(new Date());
     setRefreshing(true);
     try {
@@ -90,8 +95,7 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={[column, styles.content, { gap }]} showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}>
+      <StringTension width={contentWidth} refreshing={refreshing} refresh={refresh} scrollEventThrottle={16} contentContainerStyle={[column, styles.content, { gap }]} showsVerticalScrollIndicator={false}>
         <View style={styles.row}>
           <MotionPressable style={styles.user} accessibilityRole="button"
             accessibilityLabel={onGuestLogin ? t('home.login') : t('profile.title')}
@@ -107,16 +111,16 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
           </MotionPressable> : <NotificationBell />}
         </View>
 
+        <MotionPressable accessibilityRole="button" onPress={openSearch} style={styles.search}>
+          <Icon source="magnify" size={20} color={colors.muted} />
+          <Text style={styles.searchText}>{t('home.searchPlaceholder')}</Text>
+          <View style={styles.filter}><Icon source="arrow-right" size={17} color={colors.accent} /></View>
+        </MotionPressable>
+
         <MotionPressable accessibilityRole="button" style={styles.hero} disabled={checking}
           onPress={next ? () => router.push({ pathname: '/bookings/detail/[id]', params: { id: next.id } })
             : bookingError ? () => void upcoming.refetch() : openSearch}>
-          {!next && <View style={styles.print}>
-            <CourtPrint banner offset={offset} height={Math.round(contentWidth / 3)} />
-            <View style={styles.stamp}>
-              <Text allowFontScaling={false} style={[styles.brand, { fontSize: contentWidth * 0.116 }]}>SHUTTLE</Text>
-              <Text allowFontScaling={false} style={styles.issue}>{t('home.schedule')}</Text>
-            </View>
-          </View>}
+          <CourtMark />
           {next && <View style={[styles.row, styles.heroTop]}>
             <Text style={styles.eyebrow}>{t('home.soon')}</Text>
             <View style={styles.pill}>
@@ -133,22 +137,17 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
                 : checking ? t('home.checkingBookings') : bookingError ? t('home.tapRetry')
                   : onGuestLogin ? t('home.guestHint') : t('home.findCourt')}</Text>
             </View>
-            <View style={styles.arrow}><Icon source={bookingError ? 'refresh' : 'arrow-right'} size={18} color={colors.onAccent} /></View>
+            <View style={styles.arrow}><Icon source={bookingError ? 'refresh' : 'arrow-right'} size={18} color={court.deep} /></View>
           </Reveal>
         </MotionPressable>
 
-        <MotionPressable accessibilityRole="button" onPress={openSearch} style={styles.search}>
-          <Icon source="magnify" size={20} color={colors.muted} />
-          <Text style={styles.searchText}>{t('home.searchPlaceholder')}</Text>
-          <View style={styles.filter}><Icon source="tune-variant" size={17} color={colors.accent} /></View>
-        </MotionPressable>
-
+        <Text style={styles.small}>{language === 'en' ? 'Schedule date' : 'Ngày xem lịch sân'}</Text>
         <ScrollView style={styles.dateRail} horizontal scrollEnabled={wideDates} showsHorizontalScrollIndicator={false}
           contentContainerStyle={[styles.dates, !wideDates && styles.flex]}>
           {days.map(day => {
             const active = selected.key === day.key;
             return <MotionPressable key={day.key} accessibilityRole="button" accessibilityState={{ selected: active }}
-              accessibilityLabel={t('home.selectDate') + ' ' + day.short} onPress={() => setSelection(day.key)}
+              accessibilityLabel={t('home.selectDate') + ' ' + day.short} onPress={() => { if (!quiet) buzz(); setSelection(day.key); }}
               style={[styles.date, wideDates && styles.scrollDate, active && styles.selected]}>
               <Text style={[styles.weekday, active && styles.selectedDay]}>{day.label}</Text>
               <Text style={[styles.number, active && styles.selectedNumber]}>{day.short}</Text>
@@ -164,9 +163,12 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
         </View>
         {venues.isLoading && <ActivityIndicator accessibilityLabel={t('home.loadingVenues')} />}
         {venues.data?.map(venue => (
-          <MotionPressable key={venue.id} accessibilityRole="button" style={styles.row}
-            onPress={() => router.push({ pathname: '/venues/[id]', params: { id: venue.id, ...dateParam } })}>
-            <CourtPhoto url={venue.coverUrl} name={venue.name} size={compact ? 72 : 88} />
+          <MotionPressable key={venue.id} accessibilityRole="button" style={styles.venue}
+            onPress={() => {
+              transitions?.start({ id: venue.id, name: venue.name, url: venue.coverUrl });
+              router.push({ pathname: '/venues/[id]', params: { id: venue.id, ...dateParam } });
+            }}>
+            <PhotoAnchor id={venue.id}><CourtPhoto url={venue.coverUrl} name={venue.name} size={compact ? 68 : 88} /></PhotoAnchor>
             <View style={styles.copy}>
               <Text style={styles.venueName} numberOfLines={2}>{venue.name}</Text>
               <Text style={styles.small} numberOfLines={2}>{venue.address}</Text>
@@ -201,10 +203,10 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
           </View>
           <View style={styles.action}>
             <Text style={styles.actionText}>{promo ? t('home.details') : !first && onGuestLogin ? t('home.login') : t('home.viewSchedule')}</Text>
-            <Icon source="arrow-right" color="#FFFFFF" size={15} />
+            <Icon source="arrow-right" color={colors.onAccent} size={18} />
           </View>
         </MotionPressable>
-      </Animated.ScrollView>
+      </StringTension>
       <BottomNav isGuest={Boolean(onGuestLogin)} />
     </SafeAreaView>
   );
@@ -221,25 +223,21 @@ const makeStyles = (c: ReturnType<typeof useDesignColors>) => StyleSheet.create(
   small: { color: c.muted, fontSize: 13 },
   loginLabel: { textAlign: 'center' },
   signIn: { maxWidth: '45%', paddingVertical: 8, paddingHorizontal: 12, minHeight: 48, justifyContent: 'center', borderWidth: 1, borderColor: c.line, borderRadius: 24 },
-  search: { flexDirection: 'row', alignItems: 'center', minHeight: 52, borderRadius: 26,
-    backgroundColor: c.surface, paddingHorizontal: 14, paddingVertical: 8, gap: 10 },
+  search: { flexDirection: 'row', alignItems: 'center', minHeight: 56, borderRadius: 16, borderWidth: 1, borderColor: c.line,
+    backgroundColor: c.raised, paddingHorizontal: 14, paddingVertical: 8, gap: 10 },
   searchText: { flex: 1, color: c.muted, fontSize: 15 },
   filter: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
   heroTop: { flexWrap: 'wrap', rowGap: 6 },
-  hero: { gap: 12 },
-  print: { overflow: 'hidden', borderRadius: 8 },
-  stamp: { position: 'absolute', left: '5%', top: 0, bottom: 0, justifyContent: 'center' },
-  brand: { fontFamily: fontFamily.brand, color: '#FFF1D8', includeFontPadding: false },
-  issue: { fontFamily: fontFamily.semibold, color: apricot, fontSize: 11, letterSpacing: 2 },
-  eyebrow: { color: c.accent, fontSize: 12, letterSpacing: 1.5, fontFamily: fontFamily.semibold },
+  hero: { gap: 12, padding: 18, backgroundColor: court.deep, borderRadius: 18, overflow: 'hidden' },
+  eyebrow: { color: court.mint, fontSize: 12, letterSpacing: 1.5, fontFamily: fontFamily.semibold },
   section: { fontFamily: fontFamily.semibold, fontSize: 21, letterSpacing: -0.6, color: c.ink },
   dateRail: { flexGrow: 0, borderBottomColor: c.line, borderBottomWidth: 1, paddingBottom: 14 },
   pill: { backgroundColor: '#1C2A24', gap: 5, alignItems: 'center', flexDirection: 'row', borderRadius: 20, paddingVertical: 4, paddingHorizontal: 9 },
-  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: apricot },
-  status: { color: apricot, fontSize: 12, fontFamily: fontFamily.medium },
-  heroTitle: { fontFamily: fontFamily.editorial, fontSize: 27, letterSpacing: -0.7, color: c.ink },
-  heroSub: { color: c.muted, fontSize: 14, lineHeight: 20 },
-  arrow: { width: 42, height: 42, borderRadius: 21, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: courtMint },
+  status: { color: courtMint, fontSize: 12, fontFamily: fontFamily.medium },
+  heroTitle: { fontFamily: fontFamily.editorial, fontSize: 22, letterSpacing: -0.7, color: court.white },
+  heroSub: { color: court.line, fontSize: 14, lineHeight: 20 },
+  arrow: { width: 42, height: 42, borderRadius: 21, backgroundColor: court.mint, alignItems: 'center', justifyContent: 'center' },
   dates: { flexDirection: 'row', gap: 6 },
   date: { flex: 1, borderRadius: 10, minHeight: 62, paddingVertical: 8, gap: 5, alignItems: 'center', justifyContent: 'center' },
   scrollDate: { flex: 0, minWidth: 72, paddingHorizontal: 8 },
@@ -249,16 +247,18 @@ const makeStyles = (c: ReturnType<typeof useDesignColors>) => StyleSheet.create(
   number: { fontFamily: fontFamily.semibold, fontSize: 14, fontVariant: ['tabular-nums'], color: c.ink },
   selectedNumber: { color: c.onAccent },
   all: { flexDirection: 'row', gap: 2, alignItems: 'center', minHeight: 36 },
+  venue: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.raised, padding: 12,
+    borderRadius: 16, borderWidth: 1, borderColor: c.line },
   venueName: { fontFamily: fontFamily.semibold, fontSize: 16, color: c.ink },
   meta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 4, alignItems: 'center' },
   rating: { fontSize: 13, fontFamily: fontFamily.semibold, color: c.ink },
   price: { fontSize: 14, fontFamily: fontFamily.semibold, color: c.accent },
   empty: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
-  promo: { flexDirection: 'row', gap: 12, padding: 17, alignItems: 'center', borderRadius: 8, minHeight: 96, backgroundColor: c.surface },
+  promo: { flexDirection: 'row', gap: 12, padding: 17, alignItems: 'center', borderRadius: 16, minHeight: 96, backgroundColor: c.surface },
   stacked: { flexDirection: 'column', alignItems: 'flex-start' },
   stretch: { alignSelf: 'stretch', gap: 4 },
   promoTitle: { fontSize: 16, fontFamily: fontFamily.semibold, color: c.ink },
   promoSub: { fontSize: 13, color: c.muted },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#15352D', borderRadius: 24, paddingVertical: 12, paddingHorizontal: 14 },
-  actionText: { fontFamily: fontFamily.semibold, fontSize: 13, color: '#FFFFFF' },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: c.accent, borderRadius: 24, paddingVertical: 12, paddingHorizontal: 14 },
+  actionText: { fontFamily: fontFamily.semibold, fontSize: 13, color: c.onAccent },
 });

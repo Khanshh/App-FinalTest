@@ -43,10 +43,10 @@ it('opens confirmation for the selected booking, cancels it and returns to upcom
   await fireEvent.press(screen.getByRole('button', { name: 'Hủy lịch' }));
   expect(cancel).not.toHaveBeenCalled();
   expect(await screen.findByText('Xác nhận hủy lịch?')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: 'Không' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Giữ lịch của tôi' }));
   expect(cancel).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('button', { name: 'Hủy lịch' }));
-  await fireEvent.press(await screen.findByRole('button', { name: 'Có' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Xác nhận hủy' }));
   expect(cancel).toHaveBeenCalledWith('token', 'booking-1');
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/bookings'));
   expect(client.getQueryState(availabilityKey)?.isInvalidated).toBe(true);

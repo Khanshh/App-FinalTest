@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { FeedbackState } from '@/components/FeedbackState';
 import { BottomNav } from '@/components/BottomNav';
 import { ApiError } from '@/lib/http';
+import { useOptionalAccount } from '@/features/account/AccountProvider';
 import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useSession } from '@/features/auth/SessionProvider';
 import { MotionPressable } from '@/components/Motion';
@@ -63,6 +64,7 @@ export function CustomerInboxScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { session } = useSession();
   const { t } = useOptionalTranslation();
+  const account = useOptionalAccount();
   const client = useQueryClient();
   const navigation = useNavigation();
   const deletion = useInboxDeletion();
@@ -163,6 +165,10 @@ export function CustomerInboxScreen() {
               />
             </View>
 
+            {account?.profile.isOwner && <MotionPressable accessibilityRole="button" onPress={openOwnerInbox}
+              style={{ minHeight: 48, justifyContent: 'center', marginBottom: 8 }}>
+              <Text style={styles.previewUnread}>{t('account.switchToOwner')} →</Text>
+            </MotionPressable>}
             <View style={styles.search}>
               <Icon source="search" size={15} color={colors.muted} />
               <TextInput
@@ -210,8 +216,8 @@ export function CustomerInboxScreen() {
             )}
           </>
         )}
-        renderItem={({ item, index }) => {
-          const row = <ConversationRow styles={styles} tinted={index < 4} item={item} onPress={() => openConversation(item)} />;
+        renderItem={({ item }) => {
+          const row = <ConversationRow styles={styles} tinted={item.unreadCount > 0} item={item} onPress={() => openConversation(item)} />;
           return session?.accessToken ? (
             <SwipeableConversation disabled={deletion.isPending} onSwipe={deletion.onSwipe} onDelete={() => deletion.confirm(item)}>
               {row}
@@ -278,7 +284,7 @@ const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.cr
   composeButton: { margin: 0, width: 48, height: 48 },
   search: {
     minHeight: 52, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center',
-    gap: 9, backgroundColor: colors.surface, borderRadius: 12,
+    gap: 9, backgroundColor: colors.raised, borderRadius: 14,
   },
   searchInput: { flex: 1, minWidth: 0, minHeight: 52, padding: 0, color: colors.ink, fontFamily: fontFamily.regular, fontSize: 16 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 14 },

@@ -82,7 +82,7 @@ export function OwnerPromotionsScreen() {
 
   return (
     <Screen>
-      <View style={[styles.statsStrip, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+      <View style={[styles.statsStrip, { backgroundColor: colors.raised, borderColor: colors.line }]}>
         <View style={styles.statBox}>
           <Text style={[styles.statNum, { color: colors.ink }]}>{totalUsed}</Text>
           <Text style={[styles.statLabel, { color: colors.muted }]}>{t('promo.statUsed')}</Text>
@@ -94,7 +94,7 @@ export function OwnerPromotionsScreen() {
         </View>
         <View style={[styles.statSep, { backgroundColor: colors.line }]} />
         <View style={styles.statBox}>
-          <Text style={[styles.statNum, { color: colors.ink }]} numberOfLines={1}>
+          <Text style={[styles.statNum, { color: colors.ink }]}>
             {formatVnd(totalDiscountVnd)}
           </Text>
           <Text style={[styles.statLabel, { color: colors.muted }]}>{t('promo.statTotalDiscount')}</Text>
@@ -217,14 +217,12 @@ export function OwnerPromotionsScreen() {
 
 const styles = StyleSheet.create({
   statsStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
     borderRadius: 18,
     borderWidth: 1,
     paddingVertical: 14,
   },
-  statBox: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingHorizontal: 6 },
-  statSep: { width: 1, height: 32 },
+  statBox: { flexDirection: 'row-reverse', justifyContent: 'space-between', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingHorizontal: 16 },
+  statSep: { height: 1, margin: 10 },
   statNum: { fontVariant: ['tabular-nums'], fontFamily: fontFamily.semibold, fontSize: 18 },
   statLabel: { fontFamily: fontFamily.regular, fontSize: 12, textAlign: 'center' },
   tabRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -247,14 +245,14 @@ const styles = StyleSheet.create({
   statusText: { fontFamily: fontFamily.medium, fontSize: 12 },
   cardTitle: { fontFamily: fontFamily.semibold, fontSize: 18 },
   cardSub: { fontFamily: fontFamily.regular, fontSize: 14 },
-  progress: { height: 6, borderRadius: 999, marginVertical: 2 },
+  progress: { height: 8, borderRadius: 4, marginVertical: 2 },
   cardFooter: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   footerMeta: { fontFamily: fontFamily.regular, fontSize: 13, flex: 1 },
-  editPill: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, borderWidth: 1 },
+  editPill: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, borderWidth: 1 },
   editText: { fontFamily: fontFamily.semibold, fontSize: 12 },
   emptyBox: { paddingVertical: 28, alignItems: 'center', gap: 8 },
   emptyText: { fontFamily: fontFamily.regular, fontSize: 13, textAlign: 'center' },
   noteBox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.control },
   noteText: { flex: 1, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
-  cta: { borderRadius: radius.control, paddingVertical: 4 },
+  cta: { borderRadius: radius.control, minHeight: 52, justifyContent: 'center', paddingVertical: 4 },
 });

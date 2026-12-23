@@ -15,12 +15,13 @@ import {
   useTheme,
 } from 'react-native-paper';
 
+import { CourtMark } from '@/components/CourtDetails';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { BottomNav } from '@/components/BottomNav';
 import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
 import { useOptionalOwner } from '@/features/owner/OwnerProvider';
-import { pageHeading, fontFamily, apricot, spacing } from '@/theme/theme';
+import { pageHeading, fontFamily, court, courtMint, spacing } from '@/theme/theme';
 import { fetchBookingStats } from '../api';
 import { useAccount } from '../AccountProvider';
 import type { AccountRoleView } from '../types';
@@ -106,6 +107,7 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
         <View style={styles.topActions}>
           {profile.isOwner && !forcedRole ? (
             <Chip
+              textStyle={{ marginVertical: 14 }}
               compact
               mode="outlined"
               onPress={() => setRoleView(isOwnerView ? 'CUSTOMER' : 'OWNER')}
@@ -130,43 +132,44 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
           ? router.push('/account/profile')
           : router.push({ pathname: '/', params: { screen: 'login' } })}
       >
+        <CourtMark />
         <Card.Content style={styles.profileRow}>
           <ProfileAvatar name={profile.fullName} url={profile.avatarUrl} token={session?.accessToken} />
           <View style={styles.profileInfo}>
             <Text variant="titleLarge" style={[styles.bold, styles.profileName]}>
               {profile.fullName || profile.email || t('common.guest')}
             </Text>
-            {(profile.phone || session?.email || profile.email) ? <Text variant="bodySmall" style={{ color: '#DBEBE5' }}>
+            {(profile.phone || session?.email || profile.email) ? <Text variant="bodySmall" style={{ color: court.line }}>
               {profile.phone || session?.email || profile.email}
             </Text> : null}
             {session && <View style={styles.badgeRow}>
               <View
-                style={[styles.roleBadge, { backgroundColor: apricot }]}
+                style={[styles.roleBadge, { backgroundColor: courtMint }]}
               >
-                <Text variant="labelSmall" style={{ color: '#09221B' }}>
+                <Text variant="labelMedium" style={{ color: court.deep }}>
                   {isOwnerView ? t('account.roleOwner') : t('account.roleCustomer')}
                 </Text>
               </View>
-              <Text variant="labelSmall" style={{ color: '#DBEBE5' }}>
+              <Text variant="labelMedium" style={{ color: court.line }}>
                 {t('common.loggedIn')}
               </Text>
             </View>}
           </View>
-          <Icon source="chevron-right" size={22} color="#DBEBE5" />
+          <Icon source="chevron-right" size={22} color={court.line} />
         </Card.Content>
       </Card>
 
       {stats ? (
-        <View style={[styles.statsRow, { backgroundColor: theme.colors.surfaceVariant }]}>
+        <View style={[styles.statsRow, { backgroundColor: theme.colors.surface }]}>
           <View style={[styles.statBox, statDivider]}>
             <Text variant="titleLarge" style={styles.bold}>{stats.bookings}</Text>
-            <Text variant="labelSmall">{t(isOwnerView ? 'account.statOwnerBookings' : 'account.statBookings')}</Text>
+            <Text variant="labelMedium">{t(isOwnerView ? 'account.statOwnerBookings' : 'account.statBookings')}</Text>
           </View>
           <View style={styles.statBox}>
             <Text variant="titleLarge" style={styles.bold}>
               {stats.value}
             </Text>
-            <Text variant="labelSmall">{t(isOwnerView ? 'account.statOwnerRevenue' : 'account.statHours')}</Text>
+            <Text variant="labelMedium">{t(isOwnerView ? 'account.statOwnerRevenue' : 'account.statHours')}</Text>
           </View>
         </View>
       ) : null}
@@ -306,14 +309,14 @@ const styles = StyleSheet.create({
   iconButton: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   heading: { ...pageHeading, flexShrink: 1 },
   bold: { fontFamily: fontFamily.semibold },
-  card: { borderRadius: 9, overflow: 'hidden' },
-  profileName: { fontSize: 21, lineHeight: 29, color: '#FFFFFF' },
-  profileCard: { backgroundColor: '#0A3328', borderRadius: 9, borderWidth: 0 },
+  card: { borderRadius: 16, overflow: 'hidden' },
+  profileName: { fontSize: 21, lineHeight: 29, color: court.white },
+  profileCard: { backgroundColor: court.deep, overflow: 'hidden', borderRadius: 20, borderWidth: 0 },
   profileRow: { paddingVertical: 20, flexDirection: 'row', alignItems: 'center', gap: 12 },
   profileInfo: { flex: 1, minWidth: 0, gap: 3 },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, marginTop: 4 },
   roleBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  statsRow: { flexDirection: 'row', borderRadius: 9, paddingVertical: 14 },
+  statsRow: { flexDirection: 'row', borderRadius: 16, paddingVertical: 14 },
   statBox: {
     flex: 1,
     minWidth: 0,
@@ -321,16 +324,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
   },
-  highlightCard: { borderRadius: 9 },
+  highlightCard: { borderRadius: 16 },
   highlightRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 15,
+    paddingVertical: 18,
     paddingHorizontal: spacing.md,
   },
   menuLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1, minWidth: 0 },
   menuTextGroup: { flex: 1, minWidth: 0, gap: 2 },
-  logoutBtn: { borderRadius: 9, marginTop: spacing.xs },
+  logoutBtn: { borderRadius: 16, marginTop: spacing.xs },
 });

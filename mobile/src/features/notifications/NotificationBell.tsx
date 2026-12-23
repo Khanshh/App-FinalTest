@@ -14,16 +14,16 @@ export function NotificationBell() {
   const count = data?.unreadCount ?? 0;
   return (
     <View>
-      <IconButton icon="bell-outline" size={23} containerColor={colors.surface} style={styles.button}
+      <IconButton icon="bell-outline" size={23} containerColor={colors.raised} style={styles.button}
         iconColor={colors.ink}
         accessibilityLabel={count > 0 ? `Thông báo, ${count} chưa đọc` : 'Thông báo'}
         onPress={() => router.push('/notifications')} />
-      {count > 0 && <View pointerEvents="none" style={[styles.dot, { backgroundColor: colors.accent, borderColor: colors.surface }]} />}
+      {count > 0 && <View pointerEvents="none" style={[styles.dot, { backgroundColor: colors.accent, borderColor: colors.raised }]} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   button: { margin: 0, width: 48, height: 48 },
-  dot: { position: 'absolute', right: 8, top: 6, width: 10, height: 10, borderRadius: 5, borderWidth: 1 },
+  dot: { position: 'absolute', right: 8, top: 6, width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
 });

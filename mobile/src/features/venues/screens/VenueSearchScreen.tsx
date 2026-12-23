@@ -1,3 +1,4 @@
+import { PhotoAnchor, useTransitions } from '@/components/rally/Transitions';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState, type ComponentProps } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -7,10 +8,8 @@ import {
   Button,
   Card,
   Chip,
-  Dialog,
   Divider,
   Icon,
-  Portal,
   Searchbar,
   Switch,
   Text,
@@ -19,6 +18,7 @@ import {
 
 import { BottomNav } from '@/components/BottomNav';
 import { MotionPressable } from '@/components/Motion';
+import { FilterSheet } from '@/components/FilterSheet';
 import { Screen } from '@/components/Screen';
 import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -87,9 +87,10 @@ function ChoiceChip({ selected, ...props }: ComponentProps<typeof Chip>) {
 }
 
 export function VenueSearchScreen() {
-  const { height, compact } = usePageLayout();
+  const { compact } = usePageLayout();
   const router = useRouter();
   const theme = useTheme();
+  const transitions = useTransitions();
   const { session } = useSession();
   const { t } = useOptionalTranslation();
 
@@ -198,9 +199,9 @@ export function VenueSearchScreen() {
       </ScrollView>
 
       <View style={styles.summaryRow}>
-        <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+        {(!search.isError || search.isFetching) && <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
           {search.isFetching ? t('venues.searching') : `${venues.length} ${t('venues.matchedSuffix')}`}
-        </Text>
+        </Text>}
         {activeFilterCount > 0 || filters.query.trim().length > 0 ? (
           <Button mode="text" compact onPress={resetAllFilters}>
             {t('venues.resetFilters')}
@@ -255,11 +256,15 @@ export function VenueSearchScreen() {
               key={venue.id}
               mode="outlined"
               style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
-              onPress={() => router.push({ pathname: '/venues/[id]', params: { id: venue.id } })}
+              onPress={() => {
+                transitions?.start({ id: venue.id, name: venue.name, url: venue.coverUrl });
+                router.push({ pathname: '/venues/[id]', params: { id: venue.id } });
+              }}
             >
+              <PhotoAnchor id={venue.id}><CourtPhoto name={venue.name} url={venue.coverUrl} wide /></PhotoAnchor>
               <Card.Content style={styles.cardContent}>
                 <View style={[styles.venueTopRow, compact && { flexDirection: 'column' }]}>
-                  <CourtPhoto name={venue.name} url={venue.coverUrl} size={compact ? 60 : 80} />
+
                   <View style={compact ? { width: '100%' } : styles.flexOne}>
                     <Text variant="titleMedium" style={[styles.bold, styles.venueName]}>
                       {venue.name}
@@ -275,7 +280,7 @@ export function VenueSearchScreen() {
                       </Text>
                     </View>
 
-                    <Text variant="labelSmall" style={{ color: theme.colors.primary, marginTop: 2 }}>
+                    <Text variant="labelMedium" style={{ color: theme.colors.primary, marginTop: 2 }}>
                       {venue.distanceKm > 0 ? `${venue.distanceKm.toFixed(1)} km · ` : ''}{courtTypeLabel(venue.courtType, t)}
                     </Text>
                   </View>
@@ -288,7 +293,7 @@ export function VenueSearchScreen() {
                       <Text variant="labelMedium" style={styles.bold}>
                         {venue.rating.toFixed(1)}
                       </Text>
-                      <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                      <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
                         ({venue.reviewCount})
                       </Text>
                     </View>
@@ -310,7 +315,7 @@ export function VenueSearchScreen() {
                 </View>
 
                 {venue.matchedCourtNames.length > 0 ? (
-                  <Text variant="labelSmall" style={{ color: theme.colors.primary }}>
+                  <Text variant="labelMedium" style={{ color: theme.colors.primary }}>
                     Khớp sân: {venue.matchedCourtNames.join(', ')}
                   </Text>
                 ) : null}
@@ -329,7 +334,7 @@ export function VenueSearchScreen() {
 
                 <View style={styles.rowBetween}>
                   <View style={styles.rate}>
-                    <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                    <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
                       {venue.activeCourtCount} sân · {venue.openingTime} – {venue.closingTime}
                     </Text>
                     <Text variant="titleMedium" style={[styles.bold, { color: theme.colors.primary }]}>
@@ -340,7 +345,10 @@ export function VenueSearchScreen() {
                     mode="contained-tonal"
                     contentStyle={styles.action}
                     compact
-                    onPress={() => router.push({ pathname: '/venues/[id]', params: { id: venue.id } })}
+                    onPress={() => {
+                transitions?.start({ id: venue.id, name: venue.name, url: venue.coverUrl });
+                router.push({ pathname: '/venues/[id]', params: { id: venue.id } });
+              }}
                   >
                     Xem sân
                   </Button>
@@ -351,11 +359,8 @@ export function VenueSearchScreen() {
         </View>
       )}
 
-      <Portal>
-        <Dialog style={{ borderRadius: 20, marginHorizontal: 16, backgroundColor: theme.colors.surface }} visible={filterModalOpen} onDismiss={() => setFilterModalOpen(false)}>
-          <Dialog.Title>Bộ lọc tìm sân</Dialog.Title>
-          <Dialog.ScrollArea style={{ maxHeight: Math.min(530, height * 0.62), flexShrink: 1 }}>
-            <ScrollView contentContainerStyle={styles.dialogBody}>
+      {filterModalOpen && <FilterSheet close={() => setFilterModalOpen(false)}
+        reset={resetAllFilters} apply={applyDraftFilters}>
               <Text variant="titleMedium" style={styles.bold}>
                 Khoảng cách
               </Text>
@@ -442,16 +447,7 @@ export function VenueSearchScreen() {
                   }
                 />
               </View>
-            </ScrollView>
-          </Dialog.ScrollArea>
-          <Dialog.Actions>
-            <Button contentStyle={styles.action} onPress={resetAllFilters}>Đặt lại</Button>
-            <Button mode="contained" contentStyle={styles.action} onPress={applyDraftFilters}>
-              Áp dụng
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
+      </FilterSheet>}
     </Screen>
   );
 }
@@ -487,8 +483,8 @@ const styles = StyleSheet.create({
   summaryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   centerState: { alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
   listGap: { gap: spacing.md },
-  card: { borderRadius: 10 },
-  cardContent: { gap: 9 },
+  card: { borderRadius: 16, overflow: 'hidden' },
+  cardContent: { gap: 12, paddingTop: 16 },
   venueTopRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   rowBetween: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -496,11 +492,10 @@ const styles = StyleSheet.create({
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
   flexOne: { flex: 1, minWidth: 0 },
   rate: { flexGrow: 1, flexShrink: 1, flexBasis: 155, gap: 4 },
-  venueName: { fontSize: 17, lineHeight: 23, marginBottom: 5 },
+  venueName: { fontSize: 20, lineHeight: 28, marginBottom: 5 },
   bold: { fontFamily: fontFamily.semibold },
   retry: { borderRadius: 12, marginTop: 6 },
   action: { minHeight: 48, paddingHorizontal: 8 },
-  dialogBody: { gap: 14, paddingVertical: spacing.sm },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   switchRow: {
     flexDirection: 'row',

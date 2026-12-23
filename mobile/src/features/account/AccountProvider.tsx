@@ -51,8 +51,12 @@ interface AccountContextValue {
 
 const AccountContext = createContext<AccountContextValue | null>(null);
 
+export function useOptionalAccount() {
+  return useContext(AccountContext);
+}
+
 export function useAccount() {
-  const ctx = useContext(AccountContext);
+  const ctx = useOptionalAccount();
   if (!ctx) throw new Error('AccountProvider is required');
   return ctx;
 }

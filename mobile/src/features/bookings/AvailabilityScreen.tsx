@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { NetCrossing, PerfectLine } from '@/components/rally/CourtLines';
+import { buzz, useQuiet } from '@/components/rally/Flight';
+import { type LayoutRectangle, ScrollView, StyleSheet, View } from 'react-native';
 import { MotionPressable as Pressable } from '@/components/Motion';
 import { Button, Dialog, IconButton, Portal, Text } from 'react-native-paper';
 import { DatePickerModal } from 'react-native-paper-dates';
@@ -90,6 +92,10 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
   const [date, setDate] = useState(initial);
   const [firstDate, setFirstDate] = useState(today);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const quiet = useQuiet();
+  const [tiles, setTiles] = useState<Record<string, LayoutRectangle>>({});
+  const [obstruction, setObstruction] = useState<string>();
+  const [changed, setChanged] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
   const [checkingSelection, setCheckingSelection] = useState(false);
@@ -112,10 +118,14 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
   function clearSelection() {
     setSelected([]);
     setNotice('');
+    setObstruction(undefined);
+    setChanged(false);
     setShowReview(false);
   }
 
   function selectDate(nextDay: string) {
+    if (!quiet) buzz();
+    if (nextDay !== day) setTiles({});
     setDate(nextDay);
     clearSelection();
   }
@@ -133,6 +143,9 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
 
   function pickSlot(slot: AvailabilitySlot, index: number) {
     setNotice('');
+    setObstruction(undefined);
+    setChanged(false);
+    if (!quiet && (!ready || selected.includes(slot.startAt))) buzz();
     if (selected.includes(slot.startAt)) {
       setSelected(picked.filter(item => item.startAt < slot.startAt).map(item => item.startAt));
       return;
@@ -145,10 +158,14 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
     const start = Math.min(index, slots.indexOf(first));
     const end = Math.max(index, slots.indexOf(last));
     const range = slots.slice(start, end + 1);
-    if (range.some(item => !item.available)) {
+    const blocked = range.find(item => !item.available);
+    if (blocked) {
+      setObstruction(blocked.startAt);
+      if (!quiet) buzz('warn');
       setNotice('Chỉ có thể chọn các khung giờ trống liền nhau.');
       return;
     }
+    if (!quiet) buzz();
     setSelected(range.map(item => item.startAt));
   }
 
@@ -159,10 +176,13 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
       if (result.isError) return;
       const availableStarts = new Set(result.data?.slots.filter(slot => slot.available).map(slot => slot.startAt));
       if (!selected.every(start => availableStarts.has(start))) {
+        setChanged(true);
+        if (!quiet) buzz('warn');
         setSelected([]);
         setNotice('Lịch trống vừa thay đổi. Hãy chọn lại khung giờ.');
         return;
       }
+      if (!quiet) buzz('hit');
       setShowReview(true);
     } finally {
       setCheckingSelection(false);
@@ -173,7 +193,7 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
     const dayDate = followingDay(firstVisibleDay, index);
     const key = dateKey.format(dayDate);
     const active = key === day;
-    const textColor = active ? colors.background : colors.ink;
+    const textColor = active ? colors.onAccent : colors.ink;
     return (
       <Pressable
         key={key}
@@ -261,9 +281,9 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
       </ScrollView>
       <View style={styles.legend}>
         {[
-          { label: 'Còn trống', color: colors.surface },
+          { label: 'Còn trống', color: colors.raised },
           { label: 'Đang chọn', color: colors.accent },
-          { label: 'Không khả dụng', color: colors.line },
+          { label: 'Không khả dụng', color: colors.surface },
         ].map(({ label, color }) => (
           <View key={label} style={styles.legendItem}>
             <View style={[styles.dot, { backgroundColor: color, borderColor: colors.line }]} />
@@ -278,7 +298,8 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
       {availability.isSuccess && !slots.some(slot => slot.available) ? (
         <FeedbackState kind="empty" message="Sân này không còn khung trống trong ngày đã chọn." />
       ) : null}
-      {notice ? <Text accessibilityLiveRegion="polite" style={{ color: colors.ink }}>{notice}</Text> : null}
+      {changed && <NetCrossing failed />}
+      {notice ? <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>{notice}</Text> : null}
       {!availability.isError ? (
         <View style={styles.slots}>
           {slots.map((slot, index) => {
@@ -288,6 +309,14 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
             return (
               <Pressable
                 key={slot.startAt}
+                onLayout={quiet ? undefined : ({ nativeEvent: { layout } }) => {
+                  setTiles(previous => {
+                    const before = previous[slot.startAt];
+                    if (before && before.x === layout.x && before.y === layout.y &&
+                        before.width === layout.width && before.height === layout.height) return previous;
+                    return { ...previous, [slot.startAt]: layout };
+                  });
+                }}
                 accessibilityRole="button"
                 accessibilityLabel={`${label}, ${slot.available ? 'còn trống' : 'không khả dụng'}`}
                 accessibilityState={{ selected: active, disabled: !slot.available || checkingSelection }}
@@ -297,13 +326,13 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
                   styles.slot,
                   {
                     width: slotWidth,
-                    backgroundColor: active ? colors.accent : slot.available ? colors.surface : colors.background,
+                    backgroundColor: active ? colors.accent : slot.available ? colors.raised : colors.surface,
                     borderColor: active ? colors.accent : colors.line,
                   },
                 ]}
               >
                 <Text style={[styles.slotTime, !slot.available && styles.unavailable, { color: active ? colors.onAccent : slot.available ? colors.ink : colors.muted }]}>
-                  {slotTime(slot.startAt)}
+                  {active ? '✓ ' : ''}{slotTime(slot.startAt)}
                 </Text>
                 <Text style={[styles.slotCaption, { color: active ? colors.onAccent : colors.muted }]}>
                   {slot.available ? hourlyRate : unavailableLabel}
@@ -311,6 +340,7 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
               </Pressable>
             );
           })}
+          <PerfectLine tiles={tiles} selection={selected} obstruction={obstruction} />
         </View>
       ) : null}
 
@@ -332,7 +362,8 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
       <Portal>
         <Dialog visible={showReview} onDismiss={() => setShowReview(false)}>
           <Dialog.Title>Xem lại khung giờ</Dialog.Title>
-          <Dialog.Content style={styles.dialog}>
+          <Dialog.ScrollArea style={{ paddingHorizontal: 0 }}><ScrollView contentContainerStyle={styles.dialog}>
+            <NetCrossing />
             <Text variant="titleMedium">{venue.name} · {court.name}</Text>
             <Text>{dayLabel.format(followingDay(day, 0))}</Text>
             {ready && first && last ? (
@@ -342,7 +373,7 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
             )}
             <Text>Giá sân: {hourlyRate}</Text>
             <Text style={{ color: colors.muted }}>Khung giờ chưa được giữ chỗ.</Text>
-          </Dialog.Content>
+          </ScrollView></Dialog.ScrollArea>
           <Dialog.Actions>
             <Button onPress={() => setShowReview(false)}>Đóng</Button>
             {ready && first && last ? (
@@ -384,12 +415,12 @@ const styles = StyleSheet.create({
   legendLabel: { flexShrink: 1, fontSize: fontSize.caption },
   slots: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   slot: {
-    minHeight: 66, padding: spacing.xs, gap: spacing.xs, alignItems: 'center',
+    minHeight: 76, padding: spacing.xs, gap: spacing.xs, alignItems: 'center',
     justifyContent: 'center', borderWidth: 1, borderRadius: radius.tile,
   },
   unavailable: { textDecorationLine: 'line-through' },
   slotTime: { fontVariant: ['tabular-nums'], fontSize: fontSize.heading, fontFamily: fontFamily.semibold },
   slotCaption: { fontSize: fontSize.caption, textAlign: 'center' },
   rate: { fontSize: fontSize.emphasis, fontFamily: fontFamily.semibold },
-  dialog: { gap: spacing.xs },
+  dialog: { gap: spacing.sm, padding: spacing.md },
 });

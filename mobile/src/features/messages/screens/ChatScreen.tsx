@@ -6,6 +6,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteD
 import { IconButton } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ShuttlePost, type Delivery } from '@/components/rally/ShuttlePost';
 import { FeedbackState } from '@/components/FeedbackState';
 import { MotionPressable, ReducedMotion, Reveal } from '@/components/Motion';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -47,6 +48,12 @@ function initials(name: string) {
 }
 
 export function ChatScreen() {
+  const sendOrigin = useRef<React.ComponentRef<typeof View>>(null);
+  const screen = useRef<React.ComponentRef<typeof View>>(null);
+  const destination = useRef<React.ComponentRef<typeof View>>(null);
+  const [delivered, setDelivered] = useState<string>();
+  const [flight, setFlight] = useState<Delivery>();
+  const lastFlight = useRef(0);
   const [availableHeight, setAvailableHeight] = useState(0);
   const compact = availableHeight > 0 && availableHeight < 440;
   const { contentWidth, horizontalInset: gutter } = usePageLayout({ spacing: 12 });
@@ -153,6 +160,7 @@ export function ChatScreen() {
     mutationFn: (body: { clientMessageId: string; type: 'TEXT' | 'IMAGE'; text?: string; mediaAssetIds?: string[] }) =>
       messagesApi.send(session!.accessToken, id!, body),
     onSuccess: async message => {
+      if (!reduced) setDelivered(message.id);
       client.setQueryData<InfiniteData<MessageHistory>>(historyKey, previous => previous
         ? { ...previous, pages: previous.pages.map((page, index) => index === 0
           ? { ...page, items: mergeMessages(page.items, [message]) }
@@ -187,6 +195,31 @@ export function ChatScreen() {
     const frame = requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: !reduced }));
     return () => cancelAnimationFrame(frame);
   }, [latestVisibleSequence, reduced]);
+
+  useEffect(() => {
+    if (!delivered || reduced) return;
+    const timer = setTimeout(() => {
+      screen.current?.measureInWindow((left, top) => {
+        sendOrigin.current?.measureInWindow((sx, sy, w, h) => {
+          destination.current?.measureInWindow((ex, ey, ew, eh) => {
+            if (!w || !ew) return;
+            const now = Date.now();
+            const x = sx+w/2-left;
+            const y = sy+h/2-top;
+            setFlight({ x, y, endX: ex+ew-8-left, endY: Math.max(y-155, Math.min(y-60, ey+eh-top-4)),
+              rapid: now-lastFlight.current < 550 });
+            lastFlight.current = now;
+          });
+        });
+      });
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [delivered, reduced]);
+  useEffect(() => {
+    if (!flight) return;
+    const timeout = setTimeout(() => setFlight(undefined), 290);
+    return () => clearTimeout(timeout);
+  }, [flight]);
 
   function sendText() {
     const value = text.trim();
@@ -229,6 +262,7 @@ export function ChatScreen() {
   );
 
   return (
+    <View ref={screen} collapsable={false} style={styles.screen}>
     <SafeAreaView onLayout={event => setAvailableHeight(event.nativeEvent.layout.height)} style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
       <View style={[styles.header, { paddingHorizontal: gutter }]}>
         <IconButton style={styles.backButton} containerColor={colors.surface} icon={({ size, color }) => <Icon source="arrow-left" size={size} color={color} />} size={17} iconColor={colors.ink} accessibilityLabel="Quay lại hộp thư"
@@ -271,7 +305,7 @@ export function ChatScreen() {
             const canDelete = own && Boolean(session) && !item.deletedAt;
             return (
               <View style={[styles.messageLine, own && styles.messageLineOwn]}>
-                <View style={[styles.bubble, own ? styles.bubbleOwn : styles.bubbleOther]}>
+                <View ref={item.id === delivered ? destination : undefined} collapsable={false} style={[styles.bubble, own ? styles.bubbleOwn : styles.bubbleOther]}>
                   {item.deletedAt && <Text style={[styles.messageText, own && styles.messageTextOwn]}>Tin nhắn đã được thu hồi</Text>}
                   {!item.deletedAt && item.type === 'IMAGE' && item.attachments.map(attachment => (
                     <Image key={attachment.mediaAssetId}
@@ -323,21 +357,25 @@ export function ChatScreen() {
               style={[styles.input, { maxHeight: compact ? 56 : 100 }]}
             />}
           </View>
+          <View ref={sendOrigin} collapsable={false}>
           <MotionPressable accessibilityRole="button" style={[styles.sendButton, sendDisabled && { backgroundColor: colors.surface }]}
             accessibilityLabel={pendingImage ? 'Gửi ảnh' : 'Gửi tin nhắn'}
             disabled={sendDisabled} accessibilityState={{ disabled: sendDisabled, busy: send.isPending }}
             onPress={pendingImage ? sendImage : sendText}>
-            <Icon source="send" size={20} color={sendDisabled ? colors.muted : colors.onAccent} />
+            <Icon source="send" size={22} color={sendDisabled ? colors.muted : colors.onAccent} />
           </MotionPressable>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
+    {flight && !reduced && <ShuttlePost delivery={flight} />}
+    </View>
   );
 }
 
 const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  header: { marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  header: { paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: 10 },
   backButton: { width: 48, height: 48, margin: 0 },
   avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   avatarText: { color: colors.muted, fontSize: 13, fontWeight: '600' },
@@ -352,15 +390,15 @@ const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.cr
   loadOlderText: { color: colors.accent, fontSize: 13, fontWeight: '600' },
   messageLine: { width: '100%', alignItems: 'flex-start', gap: 4 },
   messageLineOwn: { alignItems: 'flex-end' },
-  bubble: { maxWidth: '88%', paddingHorizontal: 13, paddingVertical: 10, borderRadius: 14 },
+  bubble: { maxWidth: '88%', paddingHorizontal: 13, paddingVertical: 10, borderRadius: 18 },
   messageMeta: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  bubbleOther: { backgroundColor: colors.surface, borderBottomLeftRadius: 4 },
+  bubbleOther: { backgroundColor: colors.raised, borderBottomLeftRadius: 4 },
   bubbleOwn: { backgroundColor: colors.accent, borderBottomRightRadius: 4 },
   messageText: { color: colors.ink, fontSize: 16, lineHeight: 23 },
   messageTextOwn: { color: colors.onAccent },
   messageImage: { aspectRatio: 22 / 17, borderRadius: 10, backgroundColor: colors.line },
   messageTime: { color: colors.faint, fontSize: 12 },
-  composer: { paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  composer: { backgroundColor: colors.raised, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
   inputPill: { flex: 1, minHeight: 50, borderRadius: 16, paddingLeft: 4, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.surface },
   attachButton: { width: 48, height: 48, margin: 0 },
   input: { flex: 1, minWidth: 0, padding: 0, fontSize: 16, fontFamily: fontFamily.regular, color: colors.ink },

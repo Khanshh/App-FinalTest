@@ -1,6 +1,9 @@
 import { router, usePathname } from 'expo-router';
-import { createContext, useContext, useLayoutEffect, useRef, useState, type PropsWithChildren, type RefObject } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { createContext, useContext, useLayoutEffect, type PropsWithChildren } from 'react';
+import { Canvas, Path } from '@shopify/react-native-skia';
+import { Easing, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
+import { buzz, Shuttle, unit } from './rally/Flight';
+import { StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 
 import { MotionPressable, ReducedMotion } from '@/components/Motion';
@@ -29,40 +32,57 @@ export function mainTabForPath(pathname: string): MainTab | undefined {
   return TABS.find(tab => tab.key === section)?.key;
 }
 
-// Router replaces each tab screen, so keep only the visual origin above the stack.
-const PreviousTab = createContext<RefObject<number | null> | null>(null);
-
+// A tab route is replaced on every switch. Keep the live flight above the stack.
+function useFlight() {
+  const position = useSharedValue(-1);
+  const progress = useSharedValue(1);
+  const origin = useSharedValue(0);
+  const target = useSharedValue(-1);
+  return { position, progress, origin, target };
+}
+const TabFlight = createContext<ReturnType<typeof useFlight> | null>(null);
 export function TabMotionProvider({ children }: PropsWithChildren) {
-  const previousRef = useRef<number | null>(null);
-  return <PreviousTab.Provider value={previousRef}>{children}</PreviousTab.Provider>;
+  return <TabFlight.Provider value={useFlight()}>{children}</TabFlight.Provider>;
 }
 
 function TabCursor({ index, width }: { index: number; width: number }) {
-  const previousRef = useContext(PreviousTab);
+  const flight = useContext(TabFlight);
   const reduced = useContext(ReducedMotion);
   const { colors } = useTheme();
-  const [position] = useState(() => new Animated.Value(index));
-  useLayoutEffect(() => {
-    const from = previousRef?.current;
-    if (previousRef) previousRef.current = index;
-    if (reduced || from == null || from === index) {
-      position.setValue(index);
-      return;
-    }
-    position.setValue(from);
-    const slide = Animated.timing(position, {
-      toValue: index, easing: Easing.out(Easing.cubic), duration: 225,
-      useNativeDriver: true, isInteraction: false,
-    });
-    slide.start();
-    return () => slide.stop();
-  }, [index, position, previousRef, reduced]);
+  const local = useFlight();
+  const { position, progress, origin, target } = flight ?? local;
   const cell = width / TABS.length;
-  return <Animated.View pointerEvents="none" style={{
-    position: 'absolute', top: -1, left: cell / 2 - 16, width: 32, height: 3,
-    borderRadius: 2, backgroundColor: colors.primary,
-    transform: [{ translateX: Animated.multiply(position, cell) }],
-  }} />;
+  useLayoutEffect(() => {
+    const distance = Math.abs(position.value-index);
+    if (position.value < 0 || reduced) {
+      progress.set(1);
+      position.set(index);
+      target.set(index);
+    } else if (target.value !== index) {
+      origin.set(position.value);
+      target.set(index);
+      const config = { duration: 175+distance*30, easing: Easing.out(Easing.quad) };
+      progress.set(0);
+      progress.set(withTiming(1, config));
+      position.set(withTiming(index, config));
+    }
+  }, [index, reduced, position, progress, target, origin]);
+  const ball = useDerivedValue(() => {
+    const dx = target.value-origin.value;
+    const height = 6+Math.abs(dx)*2.5;
+    const t = progress.value;
+    return { x: (position.value+.5)*cell, y: 21-4*height*t*(1-t),
+      angle: Math.atan2(4*height*(2*t-1), dx*cell), size: .53*unit((1-t)*9)*unit(t*10) };
+  });
+  const bar = useDerivedValue(() => {
+    const x = (position.value+.5)*cell;
+    const w = 16*unit((progress.value-.8)*5);
+    return 'M'+(x-w)+' 21H'+(x+w);
+  });
+  return <Canvas style={{ width, height: 26, marginTop: -19 }}>
+    <Shuttle pose={ball} color={colors.primary} />
+    <Path path={bar} color={colors.primary} style="stroke" strokeCap="round" strokeWidth={3} />
+  </Canvas>;
 }
 
 export function BottomNav({ isGuest = false, onActivePress }: {
@@ -71,6 +91,7 @@ export function BottomNav({ isGuest = false, onActivePress }: {
   outline?: boolean;
   onActivePress?: () => void;
 }) {
+  const quiet = useContext(ReducedMotion);
   const active = mainTabForPath(usePathname());
   const theme = useTheme();
   const { column, contentWidth, gutter } = usePageLayout({ inset: 8 });
@@ -81,6 +102,7 @@ export function BottomNav({ isGuest = false, onActivePress }: {
       onActivePress?.();
       return;
     }
+    if (!quiet) buzz();
     if (tab.key === 'home' && isGuest) {
       router.replace({ pathname: '/', params: { screen: 'guest' } });
       return;
@@ -97,7 +119,7 @@ export function BottomNav({ isGuest = false, onActivePress }: {
       style={[
         styles.wrapper,
         {
-          backgroundColor: theme.colors.background,
+          backgroundColor: theme.colors.surface,
           borderTopColor: theme.colors.outlineVariant,
         },
       ]}
@@ -142,9 +164,9 @@ export function BottomNav({ isGuest = false, onActivePress }: {
 
 const styles = StyleSheet.create({
   wrapper: { borderTopWidth: StyleSheet.hairlineWidth },
-  row: { flexDirection: 'row', paddingTop: 7, paddingBottom: 6 },
+  row: { flexDirection: 'row', paddingTop: 10, paddingBottom: 8 },
   item: { flex: 1, minWidth: 0, minHeight: 48, alignItems: 'center', gap: 3 },
   indicator: { width: 52, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  label: { paddingHorizontal: 2, fontFamily: fontFamily.medium, fontSize: 11, lineHeight: 16, textAlign: 'center' },
+  label: { paddingHorizontal: 2, fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 16, textAlign: 'center' },
   activeLabel: { fontFamily: fontFamily.semibold },
 });

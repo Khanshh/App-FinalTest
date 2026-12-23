@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { Card, Icon, Text } from 'react-native-paper';
 
 import { FeedbackState } from '@/components/FeedbackState';
+import { Perforation } from '@/components/CourtDetails';
 import { Screen } from '@/components/Screen';
 import { fontFamily, radius, spacing, useDesignColors } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
@@ -119,14 +120,14 @@ export function CustomerPromotionsScreen() {
                   </Text>
                 </View>
 
-                <Text style={[styles.title, { color: colors.ink }]} numberOfLines={2}>
+                <Text style={[styles.title, { color: colors.ink }]} numberOfLines={3}>
                   {promo.title}
                 </Text>
                 <Text style={[styles.sub, { color: colors.muted }]} numberOfLines={1}>
                   {promo.venueName} · {promo.timeWindow}
                 </Text>
 
-                <View style={[styles.divider, { backgroundColor: colors.line }]} />
+                <Perforation />
 
                 <View style={styles.footerRow}>
                   <Text style={[styles.meta, { color: colors.muted }]}>
@@ -157,18 +158,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   tabText: { fontFamily: fontFamily.semibold, fontSize: 14 },
-  listGap: { gap: spacing.sm },
+  listGap: { gap: spacing.md },
   card: { borderRadius: radius.photo, overflow: 'hidden' },
   emptyBox: { alignItems: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
   emptyText: { fontFamily: fontFamily.regular, fontSize: 13, textAlign: 'center' },
   voucherCard: { padding: 16, gap: 8 },
   topRow: { flexWrap: 'wrap', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   discountPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  discountPillText: { fontFamily: fontFamily.semibold, fontSize: 15 },
+  discountPillText: { fontFamily: fontFamily.semibold, fontSize: 20 },
   remainText: { fontFamily: fontFamily.medium, fontSize: 12 },
   title: { fontFamily: fontFamily.semibold, fontSize: 18 },
   sub: { fontFamily: fontFamily.regular, fontSize: 14 },
-  divider: { height: 1, marginVertical: 2 },
   footerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   meta: { fontFamily: fontFamily.regular, fontSize: 13, flex: 1 },
   detailLink: { flexDirection: 'row', alignItems: 'center', gap: 2 },

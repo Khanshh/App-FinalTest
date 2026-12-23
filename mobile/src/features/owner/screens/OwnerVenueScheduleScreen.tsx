@@ -1,3 +1,4 @@
+import { SectionTitle } from '@/components/CourtDetails';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import { MotionModal as Modal, MotionPressable } from '@/components/Motion';
@@ -109,7 +110,7 @@ export function OwnerVenueScheduleScreen() {
     schedule?.venue ?? venues.find((v) => v.id === activeVenueId) ?? venues[0];
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.surface }]}>
+    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
       <View style={[styles.header, { paddingHorizontal: horizontalInset, paddingTop: Math.max(insets.top, 12) + 8 }]}>
         <Pressable
           onPress={() => router.back()}
@@ -127,12 +128,12 @@ export function OwnerVenueScheduleScreen() {
           accessibilityLabel="Chuyển cơ sở"
         >
           <View style={styles.venueTitleRow}>
-            <Text style={styles.venueTitle} numberOfLines={1}>
+            <Text style={styles.venueTitle} numberOfLines={2}>
               {currentVenue?.name ?? 'Cơ sở của tôi'}
             </Text>
             <Icon source="chevron-down" size={18} color={colors.onSurface} />
           </View>
-          <Text style={styles.venueSubtitle} numberOfLines={1}>
+          <Text style={styles.venueSubtitle} numberOfLines={2}>
             {currentVenue
               ? `${currentVenue.courtCount} sân · ${currentVenue.district} · ${
                   currentVenue.isActive ? 'Đang hoạt động' : 'Tạm ngưng'
@@ -168,25 +169,7 @@ export function OwnerVenueScheduleScreen() {
           })}
         </ScrollView>
 
-        <View style={[styles.kpiCard, compact && styles.stackedKpis]}>
-          <View style={compact ? styles.kpiRow : styles.kpiCol}>
-            <Text style={styles.kpiValue}>{schedule?.stats.bookingsCount ?? '—'}</Text>
-            <Text style={styles.kpiLabel}>Lượt đặt</Text>
-          </View>
-          <View style={compact ? styles.kpiRule : styles.kpiDivider} />
-          <View style={compact ? styles.kpiRow : styles.kpiCol}>
-            <Text style={styles.kpiValue}>
-              {schedule ? formatK(schedule.stats.averageRevenueVnd) : '—'}
-            </Text>
-            <Text style={styles.kpiLabel}>Trung bình</Text>
-          </View>
-          <View style={compact ? styles.kpiRule : styles.kpiDivider} />
-          <View style={compact ? styles.kpiRow : styles.kpiCol}>
-            <Text style={styles.kpiValue}>{schedule ? schedule.stats.occupancyPercent + '%' : '—'}</Text>
-            <Text style={styles.kpiLabel}>Lấp đầy</Text>
-          </View>
-        </View>
-
+        <SectionTitle>Lịch theo sân</SectionTitle>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -209,10 +192,6 @@ export function OwnerVenueScheduleScreen() {
             );
           })}
         </ScrollView>
-
-        {currentCourt && activeVenueId && (
-          <CourtImages key={currentCourt.id} court={currentCourt} venueId={activeVenueId} />
-        )}
 
         <View style={styles.legendRow}>
           <View style={styles.legendItem}>
@@ -248,23 +227,24 @@ export function OwnerVenueScheduleScreen() {
                     isBooked && styles.slotTileBooked,
                     isSelected && styles.slotTileSelected,
                   ]}
+                  accessibilityLabel={slot.time + (isBooked ? ' · Đã đặt · ' + (slot.customerShortName ?? '') : ' · Còn trống · ' + formatK(slot.priceVnd))}
                   accessibilityState={{ selected: isSelected }}
                   accessibilityRole="button"
                 >
                   <Text
                     style={[
                       styles.slotTime,
-                      (isBooked || isSelected) && styles.slotTimeLight,
+                      isBooked && styles.slotTimeLight, isSelected && { color: colors.surface },
                     ]}
                   >
-                    {slot.time}
+                    {isBooked ? '✓ ' : ''}{slot.time}
                   </Text>
                   <Text
                     style={[
                       styles.slotMeta,
-                      (isBooked || isSelected) && styles.slotMetaLight,
+                      isBooked && styles.slotMetaLight, isSelected && { color: colors.surface },
                     ]}
-                    numberOfLines={1}
+                    numberOfLines={2}
                   >
                     {isBooked ? slot.customerShortName || 'Đã đặt' : formatK(slot.priceVnd)}
                   </Text>
@@ -273,6 +253,30 @@ export function OwnerVenueScheduleScreen() {
             })}
           </View>
         )}
+        <SectionTitle>Thống kê trong ngày</SectionTitle>
+        <View style={[styles.kpiCard, compact && styles.stackedKpis]}>
+          <View style={compact ? styles.kpiRow : styles.kpiCol}>
+            <Text style={styles.kpiValue}>{schedule?.stats.bookingsCount ?? '—'}</Text>
+            <Text style={styles.kpiLabel}>Lượt đặt</Text>
+          </View>
+          <View style={compact ? styles.kpiRule : styles.kpiDivider} />
+          <View style={compact ? styles.kpiRow : styles.kpiCol}>
+            <Text style={styles.kpiValue}>
+              {schedule ? formatK(schedule.stats.averageRevenueVnd) : '—'}
+            </Text>
+            <Text style={styles.kpiLabel}>Trung bình</Text>
+          </View>
+          <View style={compact ? styles.kpiRule : styles.kpiDivider} />
+          <View style={compact ? styles.kpiRow : styles.kpiCol}>
+            <Text style={styles.kpiValue}>{schedule ? schedule.stats.occupancyPercent + '%' : '—'}</Text>
+            <Text style={styles.kpiLabel}>Lấp đầy</Text>
+          </View>
+        </View>
+
+        {currentCourt && activeVenueId && (
+          <CourtImages key={currentCourt.id} court={currentCourt} venueId={activeVenueId} />
+        )}
+
       </ScrollView>
 
       <View style={[styles.footer, { paddingHorizontal: horizontalInset, paddingBottom: Math.max(insets.bottom, 16) }]}>
@@ -362,9 +366,10 @@ const makeStyles = (colors: MD3Theme['colors']) => StyleSheet.create({
   venueTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   venueTitle: { ...detailHeading, flexShrink: 1, color: colors.onSurface },
   venueSubtitle: { fontSize: 13, color: colors.onSurfaceVariant, marginTop: 1 },
-  content: { paddingHorizontal: 20, paddingBottom: 24, gap: 14 },
+  content: { paddingHorizontal: 20, paddingBottom: 24, gap: 16 },
   dateStrip: { gap: 8, paddingVertical: 2 },
   datePill: {
+    minHeight: 64,
     minWidth: 54,
     paddingHorizontal: 8,
     paddingVertical: 10,
@@ -414,6 +419,8 @@ const makeStyles = (colors: MD3Theme['colors']) => StyleSheet.create({
     gap: 10,
   },
   slotTile: {
+    minHeight: 76,
+    justifyContent: 'center',
     width: '31%',
     borderRadius: radius.control,
     backgroundColor: colors.surfaceVariant,
@@ -425,7 +432,7 @@ const makeStyles = (colors: MD3Theme['colors']) => StyleSheet.create({
   compactTile: { width: '47%' },
   slotTileBooked: { backgroundColor: colors.primary },
   slotTileSelected: { backgroundColor: colors.onSurface },
-  slotTime: { fontVariant: ['tabular-nums'], fontSize: 14, fontFamily: fontFamily.semibold, color: colors.onSurface },
+  slotTime: { fontVariant: ['tabular-nums'], fontSize: 16, fontFamily: fontFamily.semibold, color: colors.onSurface },
   slotTimeLight: { color: colors.onPrimary },
   slotMeta: { fontSize: 12, color: colors.onSurfaceVariant, fontFamily: fontFamily.medium },
   slotMetaLight: { color: colors.onPrimary },

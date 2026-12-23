@@ -4,7 +4,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { courtImage } from '@/lib/media';
 import { fontFamily } from '@/theme/theme';
 
-const ink = ['#154538', '#9B3D1D', '#39464B', '#68452C', '#475432'];
+const ink = ['#005C49', '#104F53', '#173D36', '#205340', '#225F53'];
 
 function CourtMonogram({ name, size }: { name: string; size: number }) {
   const words = name.trim().replace(/^(?:clb|sân)?\s*(?:cầu lông|badminton)\s*/i, '').match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -39,13 +39,13 @@ export function CourtPhoto({ url, name, size = 74, wide = false }: {
 }
 
 const styles = StyleSheet.create({
-  tile: { borderRadius: 8, overflow: 'hidden', backgroundColor: '#125746' },
+  tile: { borderRadius: 14, overflow: 'hidden', backgroundColor: '#125746' },
   wide: { width: '100%', aspectRatio: 1.8 },
   art: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  sun: { position: 'absolute', right: '10%', top: '10%', width: '13%', aspectRatio: 1, borderRadius: 99, backgroundColor: '#FFAB61' },
-  initials: { fontFamily: fontFamily.brand, color: '#FFF1D8', includeFontPadding: false },
+  sun: { position: 'absolute', right: '10%', top: '10%', width: '13%', aspectRatio: 1, borderRadius: 99, backgroundColor: '#6DE9C0' },
+  initials: { fontFamily: fontFamily.brand, color: '#F5FFFA', includeFontPadding: false },
   field: { position: 'absolute', width: '85%', height: '150%', borderWidth: 2,
-    borderColor: '#FFEDC535', transform: [{ rotate: '28deg' }], justifyContent: 'space-evenly' },
-  line: { height: 1, backgroundColor: '#FFEDC535' },
-  net: { height: 2, backgroundColor: '#FFEDC535' },
+    borderColor: '#B8F6DC68', transform: [{ rotate: '28deg' }], justifyContent: 'space-evenly' },
+  line: { height: 1, backgroundColor: '#B8F6DC68' },
+  net: { height: 2, backgroundColor: '#B8F6DC68' },
 });

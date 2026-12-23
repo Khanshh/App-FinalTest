@@ -1,3 +1,4 @@
+import { CourtIcon } from '@/components/CourtIcon';
 import { StyleSheet, Text as NativeText, type TextProps } from 'react-native';
 
 import { fontFamily } from '@/theme/theme';
@@ -9,27 +10,9 @@ export function Text({ style, ...props }: TextProps) {
   return <NativeText {...props} style={[style, { fontFamily: flat?.fontFamily ?? family, fontWeight: 'normal', includeFontPadding: false }]} />;
 }
 
-const glyphs = {
-  'house': '\ue0f8',
-  'search': '\ue154',
-  'calendar-check': '\ue2b6',
-  'message-circle': '\ue119',
-  'user-round': '\ue46c',
-  'clock-alert': '\ue62e',
-  'send': '\ue155',
-  'arrow-left': '\ue04c',
-  'plus': '\ue140',
-  'square-pen': '\ue175',
-  'x': '\ue1b1',
-} as const;
-
-export type IconName = keyof typeof glyphs;
+export type IconName = 'house' | 'search' | 'calendar-check' | 'message-circle' | 'user-round' | 'clock-alert'
+  | 'send' | 'arrow-left' | 'plus' | 'square-pen' | 'x';
 
 export function Icon({ source, size, color }: { source: IconName; size: number; color: string }) {
-  return (
-    <NativeText accessible={false} allowFontScaling={false}
-      style={{ fontFamily: 'LucideMessages', color, fontSize: size, includeFontPadding: false }}>
-      {glyphs[source]}
-    </NativeText>
-  );
+  return <CourtIcon name={source} size={size} color={color} />;
 }

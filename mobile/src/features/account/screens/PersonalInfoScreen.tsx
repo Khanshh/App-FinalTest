@@ -1,3 +1,4 @@
+import { SectionTitle } from '@/components/CourtDetails';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import {
@@ -114,9 +115,7 @@ export function PersonalInfoScreen() {
         </Card.Content>
       </Card>
 
-      <Text style={[styles.sectionLabel, { color: colors.muted }]}>
-        {t('profile.sectionInfo').toUpperCase()}
-      </Text>
+      <SectionTitle>{t('profile.sectionInfo')}</SectionTitle>
       <Card
         mode="outlined"
         style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.line }]}
@@ -197,9 +196,7 @@ export function PersonalInfoScreen() {
         </Card.Content>
       </Card>
 
-      <Text style={[styles.sectionLabel, { color: colors.muted }]}>
-        {t('profile.genderSection').toUpperCase()}
-      </Text>
+      <SectionTitle>{t('profile.genderSection')}</SectionTitle>
       <View style={styles.genderRow}>
         {([
           { value: 'MALE', label: t('profile.genderMale') },
@@ -238,7 +235,7 @@ export function PersonalInfoScreen() {
         <Text style={[styles.noteText, { color: colors.ink }]}>{t('profile.securityNote')}</Text>
       </View>
 
-      {error ? <HelperText type="error">{error}</HelperText> : null}
+      {error ? <HelperText type="error" accessibilityRole="alert">{error}</HelperText> : null}
 
       <Button
         mode="contained"
@@ -268,17 +265,11 @@ export function PersonalInfoScreen() {
 
 const styles = StyleSheet.create({
   card: { borderRadius: radius.photo },
-  avatarRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  avatarMeta: { flex: 1, minWidth: 0, gap: 3 },
-  avatarName: { fontFamily: fontFamily.semibold, fontSize: 19 },
+  avatarRow: { alignItems: 'center', gap: spacing.md },
+  avatarMeta: { alignItems: 'center', minWidth: 0, gap: 6 },
+  avatarName: { fontFamily: fontFamily.semibold, fontSize: 21, textAlign: 'center' },
   avatarSub: { fontFamily: fontFamily.regular, fontSize: 14 },
-  sectionLabel: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 12,
-    letterSpacing: 0.8,
-    marginTop: spacing.xs,
-  },
-  formGap: { gap: 14 },
+  formGap: { gap: 16 },
   softInput: { borderRadius: 12, borderTopLeftRadius: 12, borderTopRightRadius: 12, overflow: 'hidden' },
   inlineRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   flexOne: { flexGrow: 1, flexShrink: 1, flexBasis: 135 },

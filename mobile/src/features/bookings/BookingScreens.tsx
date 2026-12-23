@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { Clipboard, Linking } from 'react-native';
 import { ActivityIndicator, Icon, Text, useTheme } from 'react-native-paper';
 
+import { MatchPoint } from '@/components/rally/CourtLines';
 import { MotionButton as Button, Reveal } from '@/components/Motion';
 import { fetchAccountProfile } from '@/features/account/api';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -27,11 +28,11 @@ type HoldAttempt = { key: string; price: string; people: number };
 // A failed response can leave an active hold. Keep its original payload across screen remounts.
 const unresolvedHolds = new Map<string, HoldAttempt>();
 
-function PaymentResult({ icon, title, success = false }: { icon: string; title: string; success?: boolean }) {
+function PaymentResult({ icon, title, success = false, celebrate = false }: { icon: string; title: string; success?: boolean; celebrate?: boolean }) {
   const { colors } = useTheme();
   return (
     <Reveal style={{ alignItems: 'center', gap: 12, paddingVertical: 24 }}>
-      <Icon source={icon} size={56} color={success ? colors.primary : colors.onSurfaceVariant} />
+      {success ? <MatchPoint celebrate={celebrate} /> : <Icon source={icon} size={56} color={colors.onSurfaceVariant} />}
       <Text variant="headlineSmall" accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>{title}</Text>
     </Reveal>
   );
@@ -169,7 +170,7 @@ function ConfirmBookingContent({ params }: { params: BookingConfirmParams }) {
         <BookingSummary quote={quote} players={pending ? String(pending.people) : playerCount} onPlayersChange={setPlayerCount}
           busy={create.isPending || Boolean(pending)} />
         <Booker name={profile.data?.fullName || session?.email || 'Khách'} phone={profile.data?.phone} />
-        <CheckoutDetails onQr={() => { if (!disabled) void viewQr(); }} />
+        <CheckoutDetails disabled={disabled} onQr={() => { if (!disabled) void viewQr(); }} />
       </>}
     </BookingFrame>
   );
@@ -210,6 +211,8 @@ function BookingPaymentContent({ bookingId }: { bookingId: string }) {
   const { refetch } = query;
   const checkout = query.data;
   const status = checkout?.status;
+  const [watched, setWatched] = useState(false);
+  if (!watched && visible && status === 'HELD') setWatched(true);
   const payment = checkout?.payment;
   const deadline = checkout ? Math.min(Date.parse(checkout.holdExpiresAt),
     payment ? Date.parse(payment.expiresAt) : Infinity) : 0;
@@ -270,7 +273,7 @@ function BookingPaymentContent({ bookingId }: { bookingId: string }) {
   return (
     <BookingFrame title="Thanh toán bằng QR" action={action}>
       {status === 'CONFIRMED' ? <>
-        <PaymentResult icon="check-circle" title="Đã xác nhận thanh toán" success />
+        <PaymentResult icon="check-circle" title="Đã xác nhận thanh toán" success celebrate={watched} />
         <BookingOrderDetails checkout={checkout} />
         <Text>{checkout.playerCount} người · {formatVnd(checkout.quote.totalVnd)} đã thanh toán</Text>
         <Button mode="contained" contentStyle={{ minHeight: 52 }} style={{ borderRadius: 12 }} onPress={() => router.replace('/home')}>Về trang chủ</Button>

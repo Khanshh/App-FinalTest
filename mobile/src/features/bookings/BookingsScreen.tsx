@@ -5,6 +5,7 @@ import { FlatList, StyleSheet, Text as NativeText, View } from 'react-native';
 import { MotionPressable as Pressable } from '@/components/Motion';
 import { Button, Icon, Text, useTheme } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { CourtPass } from '@/components/rally/CourtPass';
 import { BottomNav } from '@/components/BottomNav';
 import { FeedbackState } from '@/components/FeedbackState';
 import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
@@ -33,7 +34,8 @@ function ScheduleCard({ item }: { item: Booking }) {
   const now = new Date();
   const cancelled = item.status === 'CANCELLED';
   const theme = useTheme();
-  const badgeColor = cancelled ? (theme.dark ? theme.colors.error : '#AB200E') : c.accent;
+  const badgeColor = cancelled ? theme.colors.error : item.status === 'PENDING_PAYMENT' ? c.warning : c.accent;
+  const { compact } = usePageLayout();
   const localDay = vietnamDateKey(date);
   const days = (Date.parse(localDay) - Date.parse(vietnamDateKey(now))) / 86_400_000;
   const weekDay = new Date(localDay).getUTCDay();
@@ -44,7 +46,7 @@ function ScheduleCard({ item }: { item: Booking }) {
   let note = timing;
   if (cancelled) note = item.cancelledAt ? relative(item.cancelledAt, false) : '';
   else if (item.status === 'PENDING_PAYMENT') note = item.canResumePayment ? t('bookings.payNow') : '';
-  return <Pressable accessibilityRole="button"
+  return <CourtPass><Pressable accessibilityRole="button"
     accessibilityLabel={item.canResumePayment ? `${t('bookings.payNow')} · ${item.venueName} · ${item.courtName}` : undefined}
     onPress={() => {
       if (item.canResumePayment) {
@@ -53,24 +55,24 @@ function ScheduleCard({ item }: { item: Booking }) {
         router.push({ pathname: '/bookings/detail/[id]', params: { id: item.id } });
       }
     }}
-    style={[styles.scheduleCard, { backgroundColor: c.surface }]}>
-    <View style={styles.times}>
+    style={[styles.scheduleCard, compact && styles.stacked]}>
+    <View style={[styles.times, compact && styles.wrap]}>
       <NativeText style={[styles.start, { color: c.ink }]}>{timeLabel(item.startAt)}</NativeText>
       <NativeText style={[styles.small, { color: c.faint }]}>{timeLabel(item.endAt)}</NativeText>
     </View>
-    <View style={[styles.divider, { backgroundColor: c.line }]} />
-    <View style={styles.scheduleDetails}>
+    <View style={{ alignSelf: 'stretch', borderColor: c.line, borderStyle: 'dashed', borderWidth: 1 }} />
+    <View style={compact ? { gap: 6 } : styles.scheduleDetails}>
       <NativeText style={[styles.venue, { color: c.ink }]}>{item.venueName}</NativeText>
       <NativeText style={[styles.small, { color: c.muted }]}>{when} · {item.courtName}</NativeText>
       <View style={styles.wrap}>
-        <View style={[styles.pill, { backgroundColor: c.raised }]}>
+        <View style={[styles.pill, { backgroundColor: c.surface }]}>
           <NativeText style={[styles.statusText, { color: badgeColor }]}>{t(statusKeys[item.status])}</NativeText>
         </View>
         <NativeText style={[styles.extra, { color: c.faint }]}>{note}</NativeText>
       </View>
     </View>
-    <Icon source="chevron-right" size={15} color={c.faint} />
-  </Pressable>;
+    {!compact && <Icon source="chevron-right" size={20} color={c.faint} />}
+  </Pressable></CourtPass>;
 }
 
 function PastCard({ item }: { item: Booking }) {
@@ -86,11 +88,11 @@ function PastCard({ item }: { item: Booking }) {
     router.push({ pathname: '/bookings/[bookingId]', params: { bookingId: item.id,
       venue: item.venueName, court: item.courtName, start: item.startAt, end: item.endAt, mode: review ? 'read' : 'write' } });
   }
-  return <View style={[styles.card, { backgroundColor: c.surface, gap: 11 }]}>
+  return <View style={[styles.card, { backgroundColor: c.raised, gap: 12 }]}>
     <Pressable accessibilityRole="button"
       onPress={() => router.push({ pathname: '/bookings/detail/[id]', params: { id: item.id } })}
       style={[styles.row, { gap: 12 }]}>
-      <View style={styles.times}>
+      <View style={[styles.times, compact && styles.wrap]}>
         <NativeText style={[styles.start, { color: c.ink }]}>{timeLabel(item.startAt)}</NativeText>
         <NativeText style={[styles.small, { color: c.faint }]}>{timeLabel(item.endAt)}</NativeText>
       </View>
@@ -171,7 +173,7 @@ const styles = StyleSheet.create({
   times: { minWidth: 46, gap: 1 },
   divider: { width: 1, height: 46 },
   scheduleDetails: { flex: 1, minWidth: 0, gap: 4 },
-  start: { fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 23, fontVariant: ['tabular-nums'], letterSpacing: -0.3, includeFontPadding: false },
+  start: { fontFamily: fontFamily.semibold, fontSize: 20, lineHeight: 28, fontVariant: ['tabular-nums'], letterSpacing: -0.3, includeFontPadding: false },
   small: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 17, includeFontPadding: false },
   venue: { fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, letterSpacing: -0.2, includeFontPadding: false },
   pill: { borderRadius: 6, paddingVertical: 4, paddingHorizontal: 8 },
@@ -187,7 +189,7 @@ const styles = StyleSheet.create({
   stacked: { flexDirection: 'column', alignItems: 'stretch' },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   stars: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  reviewButton: { minHeight: 44, justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 9, paddingHorizontal: 13, paddingVertical: 7 },
+  reviewButton: { minHeight: 48, justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 9, paddingHorizontal: 13, paddingVertical: 7 },
   actionLabel: { fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 18, includeFontPadding: false },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 13, paddingHorizontal: 13, paddingVertical: 11 },
   bannerText: { flex: 1, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 19, includeFontPadding: false },

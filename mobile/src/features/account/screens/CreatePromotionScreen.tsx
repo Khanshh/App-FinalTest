@@ -1,3 +1,4 @@
+import { SectionTitle } from '@/components/CourtDetails';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -328,9 +329,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
 
   return (
     <Screen>
-      <Text style={[styles.sectionLabel, { color: colors.muted }]}>
-        {t('promo.sectionInfo').toUpperCase()}
-      </Text>
+      <SectionTitle index="01">{t('promo.sectionInfo')}</SectionTitle>
       <Card
         mode="outlined"
         style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.line }]}
@@ -416,9 +415,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
         </Card.Content>
       </Card>
 
-      <Text style={[styles.sectionLabel, { color: colors.muted }]}>
-        {t('promo.sectionScope').toUpperCase()}
-      </Text>
+      <SectionTitle index="02">{t('promo.sectionScope')}</SectionTitle>
       <Card
         mode="outlined"
         style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.line }]}
@@ -472,9 +469,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
         </Card.Content>
       </Card>
 
-      <Text style={[styles.sectionLabel, { color: colors.muted }]}>
-        {t('promo.sectionLimit').toUpperCase()}
-      </Text>
+      <SectionTitle index="03">{t('promo.sectionLimit')}</SectionTitle>
       <Card
         mode="outlined"
         style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.line }]}
@@ -607,7 +602,7 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
         </Text>
       </View>
 
-      {error ? <HelperText type="error">{error}</HelperText> : null}
+      {error ? <HelperText type="error" accessibilityRole="alert">{error}</HelperText> : null}
 
       <View style={styles.footerActions}>
         <Button
@@ -706,14 +701,8 @@ function PromotionForm({ existing }: { existing?: OwnerPromotion }) {
 }
 
 const styles = StyleSheet.create({
-  sectionLabel: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 12,
-    letterSpacing: 0.8,
-    marginTop: spacing.xs,
-  },
   card: { borderRadius: radius.photo },
-  formGap: { gap: 14 },
+  formGap: { gap: 16 },
   softInput: {
     borderRadius: 12,
     borderTopLeftRadius: 12,
@@ -774,7 +763,7 @@ const styles = StyleSheet.create({
   },
   rowTitle: { fontFamily: fontFamily.semibold, fontSize: 14 },
   rowSub: { fontFamily: fontFamily.regular, fontSize: 13 },
-  stepperControls: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  stepperControls: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', gap: 4 },
   qtyText: { minWidth: 54, textAlign: 'center', fontFamily: fontFamily.semibold, fontSize: 14 },
   dateBox: {
     borderRadius: radius.control,

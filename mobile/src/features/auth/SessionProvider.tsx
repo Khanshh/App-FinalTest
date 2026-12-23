@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { AppState } from 'react-native';
 import { Button } from 'react-native-paper';
 import { FeedbackState } from '@/components/FeedbackState';
+import { Wordmark } from '@/components/CourtPrint';
 import { Screen } from '@/components/Screen';
 import { ApiError } from '@/lib/http';
 import { queryClient } from '@/lib/queryClient';
@@ -112,8 +113,9 @@ export function SessionProvider({ children }: PropsWithChildren) {
   if (loading) return <Screen safeTop><FeedbackState kind="loading" message="Đang tải phiên" /></Screen>;
   if (error) return (
     <Screen safeTop>
+      <Wordmark width={108} />
       <FeedbackState kind="error" message={error} />
-      <Button mode="contained" contentStyle={{ minHeight: 52 }} onPress={restore}>Thử khôi phục phiên</Button>
+      <Button mode="contained" style={{ borderRadius: 14 }} contentStyle={{ minHeight: 52 }} onPress={restore}>Thử khôi phục phiên</Button>
       <Button onPress={signOut}>Thử đăng xuất</Button>
     </Screen>
   );

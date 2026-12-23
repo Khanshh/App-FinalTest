@@ -4,31 +4,34 @@ export type ThemeMode = 'light' | 'dark';
 
 export const designColors = {
   light: {
-    background: '#FBF6EC', surface: '#F0E9DC', raised: '#FFFCF5',
-    ink: '#172C25', muted: '#5C5A50', faint: '#706857', line: '#D9D0BF',
-    accent: '#AF3C15', accentSoft: '#FBE2CE', onAccent: '#FFFDF7',
+    background: '#F5F8F5', surface: '#E8F0EC', raised: '#FFFFFF',
+    ink: '#10251F', muted: '#435C53', faint: '#51675F', line: '#C9D9D1',
+    accent: '#005C49', accentSoft: '#D1F4E6', onAccent: '#FFFFFF',
+    danger: '#AD2336', warning: '#875400', onDanger: '#FFFFFF',
   },
   dark: {
-    background: '#101C19', surface: '#1C2B26', raised: '#243730',
-    ink: '#FFF6E6', muted: '#D0C9BB', faint: '#B4B5A7', line: '#40524B',
-    accent: '#FFAA79', accentSoft: '#502D20', onAccent: '#281409',
+    background: '#0B1614', surface: '#203730', raised: '#142520',
+    ink: '#EFF9F6', muted: '#BED2C9', faint: '#A6BFB4', line: '#39574D',
+    accent: '#6DE9C0', accentSoft: '#134738', onAccent: '#07241D',
+    danger: '#FFA9AE', warning: '#FFCF7E', onDanger: '#4F0813',
   },
 };
 
-export const apricot = '#FFD29D';
+export const court = { deep: '#033E34', white: '#F5FFFA', mint: '#6DE9C0', line: '#B8F6DC' };
+export const courtMint = court.mint;
 export const fontFamily = {
   brand: 'Anton',
-  editorial: 'LoraItalic',
-  regular: 'JakartaRegular',
-  medium: 'JakartaMedium',
-  semibold: 'JakartaBold',
+  editorial: 'VietnamBold',
+  regular: 'VietnamRegular',
+  medium: 'VietnamMedium',
+  semibold: 'VietnamBold',
 };
 
 export const pageHeading = {
-  fontFamily: fontFamily.editorial, fontSize: 35, lineHeight: 46, letterSpacing: -0.8,
+  fontFamily: fontFamily.semibold, fontSize: 30, lineHeight: 40, letterSpacing: -0.9,
 };
 export const detailHeading = {
-  fontFamily: fontFamily.editorial, fontSize: 24, lineHeight: 32, letterSpacing: -0.45,
+  fontFamily: fontFamily.semibold, fontSize: 23, lineHeight: 32, letterSpacing: -0.5,
 };
 
 const fonts = Object.fromEntries(Object.entries(MD3LightTheme.fonts).map(([name, style]) => [
@@ -47,9 +50,11 @@ function createTheme(base: MD3Theme, colors: typeof designColors.light): MD3Them
   return {
     ...base,
     fonts,
-    roundness: 3,
+    roundness: 4,
     colors: {
       ...base.colors,
+      error: colors.danger,
+      onError: colors.onDanger,
       primary: colors.accent,
       onPrimary: colors.onAccent,
       primaryContainer: colors.accentSoft,
@@ -94,13 +99,13 @@ export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
 
 export const fontSize = {
   caption: 12,
-  body: 14,
+  body: 16,
   label: 14,
   heading: 16,
   emphasis: 18,
   title: 25,
 } as const;
 
-export const radius = { small: 6, tile: 10, control: 10, photo: 10 } as const;
-export const iconSize = { small: 15, regular: 18 } as const;
+export const radius = { small: 8, tile: 16, control: 14, photo: 16 } as const;
+export const iconSize = { small: 18, regular: 22 } as const;
 export const touchTarget = 48;

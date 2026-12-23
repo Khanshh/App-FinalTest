@@ -11,7 +11,8 @@ import {
   TouchableRipple,
 } from 'react-native-paper';
 
-import { PrintWindow, usePrintScroll } from '@/components/CourtPrint';
+import { useRef } from 'react';
+import { useTransitions } from '@/components/rally/Transitions';
 import { Reveal } from '@/components/Motion';
 import { Screen } from '@/components/Screen';
 import { ScreenActionBar } from '@/components/ScreenActionBar';
@@ -38,7 +39,8 @@ export function VenueDetailScreen() {
   const { id, date } = useLocalSearchParams<{ id: string; date?: string }>();
   const colors = useDesignColors();
   const { compact, contentWidth } = usePageLayout();
-  const { onScroll, offset } = usePrintScroll();
+  const hero = useRef<React.ComponentRef<typeof View>>(null);
+  const transitions = useTransitions();
   const detail = useQuery({
     queryKey: venueDetailKey(id),
     queryFn: ({ signal }) => fetchVenueDetail(id, signal),
@@ -60,7 +62,10 @@ export function VenueDetailScreen() {
       iconColor={colors.ink}
       containerColor={colors.surface}
       onPress={() => {
-        if (router.canGoBack()) router.back();
+        if (router.canGoBack()) {
+          if (hero.current) transitions?.back(id, hero.current);
+          router.back();
+        }
         else router.replace('/venues');
       }}
     />
@@ -108,7 +113,7 @@ export function VenueDetailScreen() {
   ];
 
   return (
-    <Screen safeTop onScroll={onScroll} spacing={11} footer={
+    <Screen safeTop spacing={16} footer={
       <ScreenActionBar
         label="Chọn khung giờ"
         onPress={() => router.push({ pathname: '/venues/[id]/availability', params: { id: venue.id, ...(date && { date }) } })}
@@ -164,14 +169,12 @@ export function VenueDetailScreen() {
       </View>
       {openChat.error ? <Text accessibilityRole="alert">{openChat.error.message}</Text> : null}
 
-      {photos.length <= 1 && (
-        <View style={{ borderRadius: radius.photo, overflow: 'hidden' }}>
-          <PrintWindow offset={offset} height={Math.round(contentWidth / 1.8)}>
-            <CourtPhoto {...(photos[0] ?? { name: venue.name, url: venue.coverUrl })} wide />
-          </PrintWindow>
-        </View>
-      )}
-      {photos.length > 1 && (
+      <View ref={hero} collapsable={false} onLayout={() => {
+        if (hero.current) transitions?.arrive(id, hero.current);
+      }} style={{ borderRadius: radius.photo, overflow: 'hidden', height: Math.round(contentWidth / 1.8) }}>
+        <CourtPhoto name={venue.name} url={venue.coverUrl || photos[0]?.url} wide />
+      </View>
+      {(photos.length > 1 || (photos.length === 1 && venue.coverUrl && photos[0].url !== venue.coverUrl)) && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
           {photos.map(photo => <View key={photo.url} style={{ gap: 4 }}>
             <CourtPhoto {...photo} size={168} />
@@ -300,7 +303,7 @@ const styles = StyleSheet.create({
   address: { flex: 1, minWidth: 0, fontSize: fontSize.body },
   addressText: { fontSize: fontSize.body },
   note: { flexShrink: 1, fontSize: fontSize.caption },
-  title: { letterSpacing: -0.6, fontSize: 29, fontFamily: fontFamily.editorial },
+  title: { letterSpacing: -0.6, fontSize: 26, fontFamily: fontFamily.editorial },
   sectionTitle: { flexShrink: 1, fontSize: fontSize.emphasis, fontFamily: fontFamily.semibold },
   rateRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: spacing.sm },
   priceRow: { flexShrink: 1, fontSize: fontSize.label, fontFamily: fontFamily.semibold },

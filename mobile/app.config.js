@@ -5,13 +5,13 @@ const firebase = fs.existsSync(path.join(__dirname, 'google-services.json'));
 
 /** @type {import('expo/config').ExpoConfig} */
 const config = {
-  name: 'Sân Cầu',
+  name: 'SHUTTLE',
   slug: 'badminton-mobile',
   version: '0.1.0',
   scheme: 'sancau',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
-  platforms: ['android'],
+  platforms: ['android', 'ios'],
   extra: { androidPush: firebase },
   android: {
     ...(firebase ? { googleServicesFile: './google-services.json' } : {}),

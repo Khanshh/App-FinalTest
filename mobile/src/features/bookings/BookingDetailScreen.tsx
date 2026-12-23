@@ -3,6 +3,7 @@ import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
 import { MotionPressable as Pressable } from '@/components/Motion';
 import { Icon } from 'react-native-paper';
 import { FeedbackState } from '@/components/FeedbackState';
+import { CourtPass } from '@/components/rally/CourtPass';
 import { Screen } from '@/components/Screen';
 import { formatVnd } from '@/features/venues/searchLogic';
 import { detailHeading, fontFamily, useDesignColors } from '@/theme/theme';
@@ -62,7 +63,8 @@ export function BookingDetailScreen() {
       {booking && <Text style={[styles.badge, { backgroundColor: c.accentSoft, color: c.accent }]}>{statuses[booking.status]}</Text>}
     </View>
     {booking ? <>
-      <View style={{ gap: 3 }}>
+      <CourtPass expanded>
+      <View style={{ gap: 6, padding: 16 }}>
         <Text accessibilityRole="header" style={[styles.title, { color: c.ink }]}>{booking.venueName}</Text>
         <Text style={[styles.small, { color: c.muted }]}>{booking.address || 'Địa chỉ chưa cập nhật'}</Text>
       </View>
@@ -73,6 +75,7 @@ export function BookingDetailScreen() {
           <Text selectable style={[styles.value, { flex: 1, textAlign: 'right', color: c.ink }]}>{value}</Text>
         </View>)}
       </View>
+      </CourtPass>
       <View style={[styles.policy, { backgroundColor: c.accentSoft }]}>
         <View style={styles.row}><Icon source="clock-outline" size={14} color={c.accent} />
           <Text style={[styles.value, { color: c.accent }]}>Thông tin hủy lịch</Text></View>
@@ -88,13 +91,13 @@ export function BookingDetailScreen() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   back: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  badge: { flexShrink: 1, borderRadius: 20, overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 4, fontSize: 12, fontFamily: fontFamily.semibold },
+  badge: { flexShrink: 1, borderRadius: 20, overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 4, fontSize: 13, fontFamily: fontFamily.semibold },
   title: { ...detailHeading, flexShrink: 1 },
-  heading: { fontFamily: fontFamily.semibold, fontSize: 12, letterSpacing: 0.6 },
-  panel: { padding: 16, borderRadius: 16, gap: 9 },
-  label: { fontFamily: fontFamily.regular, fontSize: 12 },
+  heading: { fontFamily: fontFamily.semibold, fontSize: 13, letterSpacing: 0.6 },
+  panel: { padding: 16, borderRadius: 16, gap: 16 },
+  label: { fontFamily: fontFamily.regular, fontSize: 13 },
   value: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 14 },
-  small: { fontFamily: fontFamily.regular, fontSize: 12 },
+  small: { fontFamily: fontFamily.regular, fontSize: 13 },
   policy: { padding: 13, gap: 7, borderRadius: 14 },
   footer: { flexDirection: 'row', gap: 10, paddingVertical: 12 },
   stacked: { flexDirection: 'column' },

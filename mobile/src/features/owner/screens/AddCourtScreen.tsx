@@ -1,3 +1,4 @@
+import { SectionTitle } from '@/components/CourtDetails';
 import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -162,10 +163,11 @@ export function AddCourtScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        <SectionTitle index="01">Thông tin sân</SectionTitle>
         <View style={styles.fieldGroup}>
           <Text style={styles.fieldLabel}>Tên sân</Text>
           <View style={styles.inputBox}>
-            <TextInput
+            <TextInput accessibilityLabel="Tên sân"
               value={courtName}
               onChangeText={setCourtName}
               placeholder="Nhập tên sân"
@@ -196,10 +198,11 @@ export function AddCourtScreen() {
           </View>
         </View>
 
+        <SectionTitle index="02">Giá và giờ hoạt động</SectionTitle>
         <View style={styles.fieldGroup}>
           <Text style={styles.fieldLabel}>Giá mỗi giờ</Text>
           <View style={styles.inputBoxRow}>
-            <TextInput
+            <TextInput accessibilityLabel="Giá mỗi giờ"
               value={hourlyPrice}
               onChangeText={(text) => setHourlyPrice(formatVndInput(text))}
               keyboardType="numeric"
@@ -214,7 +217,7 @@ export function AddCourtScreen() {
         <View style={styles.fieldGroup}>
           <Text style={styles.fieldLabel}>Giờ mở cửa</Text>
           <View style={styles.inputBox}>
-            <TextInput
+            <TextInput accessibilityLabel="Giờ mở cửa"
               value={operatingHours}
               onChangeText={setOperatingHours}
               placeholder="06:00 - 22:00"
@@ -229,12 +232,13 @@ export function AddCourtScreen() {
             <Text style={styles.toggleTitle}>Đang hoạt động</Text>
             <Text style={styles.toggleSubtitle}>Cho phép khách đặt sân này ngay</Text>
           </View>
-          <Switch value={isActive} onValueChange={setIsActive} color={colors.primary} />
+          <Switch accessibilityLabel="Đang hoạt động" value={isActive} onValueChange={setIsActive} color={colors.primary} />
         </View>
 
+        <SectionTitle index="03">Ảnh sân</SectionTitle>
         <View style={styles.fieldGroup}>
           <View style={styles.imageHeaderRow}>
-            <Text style={styles.fieldLabel}>Ảnh sân</Text>
+
             <Text style={styles.imageLimitText}>
               Tối đa {MAX_COURT_IMAGES} ảnh ({imageUrls.length}/{MAX_COURT_IMAGES})
             </Text>
@@ -364,22 +368,25 @@ const makeStyles = (colors: MD3Theme['colors']) => StyleSheet.create({
   },
   venueBadgeText: { fontSize: 12, fontFamily: fontFamily.semibold, color: colors.onSurfaceVariant },
   content: { paddingHorizontal: 20, paddingBottom: 24, gap: 16 },
-  fieldGroup: { gap: 6 },
+  fieldGroup: { gap: 8 },
   fieldLabel: { fontSize: 14, fontFamily: fontFamily.semibold, color: colors.onSurface },
   inputBox: {
+    minHeight: 56,
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: colors.outlineVariant,
-    backgroundColor: colors.surfaceVariant,
+    backgroundColor: colors.surface,
     borderRadius: radius.control,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   inputBoxRow: {
+    minHeight: 56,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surfaceVariant,
+    backgroundColor: colors.surface,
     borderRadius: radius.control,
     paddingHorizontal: 14,
     paddingVertical: 12,
