@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -41,10 +41,14 @@ function Navigation() {
   const { preferences, t } = useAccount();
   const { session } = useSession();
   const activeTheme = getAppTheme(preferences.themeMode);
+  const navigationTheme = activeTheme.dark ? DarkTheme : DefaultTheme;
   return (
-    <>
-      <StatusBar style={preferences.themeMode === 'dark' ? 'light' : 'dark'} />
+    <ThemeProvider value={{ ...navigationTheme, colors: {
+      ...navigationTheme.colors, background: activeTheme.colors.background, card: activeTheme.colors.surface,
+      primary: activeTheme.colors.primary, text: activeTheme.colors.onSurface, border: activeTheme.colors.outlineVariant,
+    } }}>
       <TransitionLayer>
+        <StatusBar style={preferences.themeMode === 'dark' ? 'light' : 'dark'} />
         <Stack
           screenLayout={({ children }) => <MotionPage>{children}</MotionPage>}
           screenOptions={{
@@ -63,10 +67,6 @@ function Navigation() {
           <Stack.Screen name="account/owner" options={{ title: t('account.roleOwner') }} />
           <Stack.Screen name="account/language" options={{ title: t('lang.title') }} />
           <Stack.Screen name="account/profile" options={{ title: t('profile.title') }} />
-          <Stack.Screen name="account/create-promotion" options={{ title: t('promo.createTitle') }} />
-          <Stack.Screen name="account/my-promotions" options={{ title: t('account.myPromotions') }} />
-          <Stack.Screen name="account/promotion-detail" options={{ title: t('promo.detailTitle') }} />
-          <Stack.Screen name="account/owner-promotions" options={{ title: t('promo.listTitle') }} />
           <Stack.Screen name="account/settings" options={{ title: t('settings.title') }} />
           <Stack.Screen name="account/help" options={{ title: t('help.title') }} />
           <Stack.Screen name="venues/index" options={{ headerShown: false }} />
@@ -94,6 +94,6 @@ function Navigation() {
           <Stack.Screen name="+not-found" options={{ title: 'Không tìm thấy' }} />
         </Stack>
       </TransitionLayer>
-    </>
+    </ThemeProvider>
   );
 }

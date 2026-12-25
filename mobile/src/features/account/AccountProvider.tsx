@@ -1,3 +1,4 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
   useCallback,
@@ -45,8 +46,6 @@ interface AccountContextValue {
   profile: UserProfile;
   saveProfile: (patch: Partial<UserProfile>) => Promise<void>;
   refreshProfileAsOwner: () => Promise<void>;
-
-
 }
 
 const AccountContext = createContext<AccountContextValue | null>(null);
@@ -69,15 +68,22 @@ export function AccountProvider({ children }: PropsWithChildren) {
 function AccountState({ children }: PropsWithChildren) {
   const { session } = useSession();
   const sessionId = session?.userId;
+  const client = useQueryClient();
   const sessionToken = session?.accessToken;
   const sessionEmail = session?.email;
   const { preferences, updatePreferences } = usePreferences();
   const [roleView, setRoleView] = useState<AccountRoleView>('CUSTOMER');
-  const [profile, setProfile] = useState<UserProfile>({
+  const profileKey = useMemo(() => ['account-profile', sessionId], [sessionId]);
+  const { data: remoteProfile, refetch: reloadProfile } = useQuery({
+    queryKey: profileKey,
+    enabled: Boolean(sessionId && sessionToken),
+    queryFn: ({ signal }) => fetchAccountProfile(sessionToken!, signal),
+  });
+  const profile = useMemo<UserProfile>(() => remoteProfile ?? ({
     userId: sessionId ?? '', email: sessionEmail ?? '', fullName: '', phone: '',
     phoneVerified: false, avatarUrl: null, dateOfBirth: '', area: '', gender: null,
     roles: [], isOwner: false,
-  });
+  }), [remoteProfile, sessionEmail, sessionId]);
   const [locationPermission, setLocationPermission] = useState<PermissionState>('undetermined');
   const pushStatus = usePushNotifications(session, preferences.notificationsEnabled);
 
@@ -104,23 +110,6 @@ function AccountState({ children }: PropsWithChildren) {
       sub.remove();
     };
   }, [refreshPermissions]);
-
-  useEffect(() => {
-    let active = true;
-    if (!sessionToken || !sessionId) return;
-    void (async () => {
-      try {
-        const remote = await fetchAccountProfile(sessionToken);
-        if (!active) return;
-        setProfile((prev) => ({ ...prev, ...remote, email: remote.email || sessionEmail || prev.email }));
-      } catch {
-        // Keep only the profile confirmed for this session.
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [sessionToken, sessionId, sessionEmail]);
 
   const setLanguage = useCallback(async (language: AppLanguage) => {
     await updatePreferences({ language });
@@ -168,30 +157,21 @@ function AccountState({ children }: PropsWithChildren) {
           area: patch.area,
           gender: patch.gender,
         });
-        setProfile(remote);
+        await client.cancelQueries({ queryKey: profileKey });
+        // Do not repopulate a signed-out user's cache after an in-flight upload.
+        if (client.getQueryState(profileKey)) client.setQueryData(profileKey, remote);
         return;
       }
       throw new ApiError('Vui lòng đăng nhập để cập nhật hồ sơ.', 'http', 401);
     },
-    [sessionToken],
+    [sessionToken, client, profileKey],
   );
 
   const refreshProfileAsOwner = useCallback(async () => {
-    if (sessionToken) {
-      try {
-        const remote = await fetchAccountProfile(sessionToken);
-        setProfile((prev) => ({
-          ...prev,
-          ...remote,
-          email: remote.email || sessionEmail || prev.email,
-        }));
-        if (remote.isOwner) setRoleView('OWNER');
-      } catch {
-        // Keep the last profile confirmed by the server.
-      }
-      return;
-    }
-  }, [sessionToken, sessionEmail]);
+    if (!sessionToken) return;
+    const { data } = await reloadProfile();
+    if (data?.isOwner) setRoleView('OWNER');
+  }, [sessionToken, reloadProfile]);
 
   const t = useCallback((key: string) => translate(preferences.language, key), [preferences.language]);
 

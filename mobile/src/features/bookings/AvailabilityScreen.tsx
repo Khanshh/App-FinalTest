@@ -17,16 +17,11 @@ import type { VenueDetail } from '@/features/venues/types';
 import { detailHeading, fontFamily, fontSize, iconSize, radius, spacing, touchTarget, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { bookingsApi, type AvailabilitySlot } from './api';
+import { timeLabel as slotTime, vietnamDateKey } from './time';
 
 const zone = 'Asia/Ho_Chi_Minh';
-const dateKey = new Intl.DateTimeFormat('sv-SE', {
-  timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
-});
 const dayLabel = new Intl.DateTimeFormat('vi-VN', {
   timeZone: zone, weekday: 'short', day: '2-digit', month: '2-digit',
-});
-const timeLabel = new Intl.DateTimeFormat('vi-VN', {
-  timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
 const weekdays = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 const visibleDateCount = 6;
@@ -36,10 +31,6 @@ function followingDay(day: string, offset: number) {
   const date = new Date(`${day}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + offset);
   return date;
-}
-
-function slotTime(timestamp: string) {
-  return timeLabel.format(new Date(timestamp));
 }
 
 function leaveSchedule(venueId?: string) {
@@ -83,12 +74,12 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
   const { contentWidth, effectiveContentWidth, compact } = usePageLayout();
   const scrollDates = compact || contentWidth < dateRowMinWidth;
   const slotWidth = effectiveContentWidth < 220 ? '100%' : compact ? '47%' : '31.5%';
-  const today = dateKey.format(new Date());
+  const today = vietnamDateKey(new Date());
   const [courtId, setCourtId] = useState(venue.courts[0].id);
   const { date: requested } = useLocalSearchParams<{ date?: string }>();
   const initial = requested && /^\d{4}-\d{2}-\d{2}$/.test(requested)
     && requested >= today && Number.isFinite(Date.parse(requested))
-    && dateKey.format(new Date(requested)) === requested ? requested : today;
+    && vietnamDateKey(new Date(requested)) === requested ? requested : today;
   const [date, setDate] = useState(initial);
   const [firstDate, setFirstDate] = useState(today);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -113,7 +104,9 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
   const picked = slots.filter(slot => slot.available && selected.includes(slot.startAt));
   const first = picked[0];
   const last = picked.at(-1);
-  const ready = picked.length > 0 && picked.length === selected.length && !availability.isError;
+  const contiguous = (range: AvailabilitySlot[]) => range.every((item, index) =>
+    item.available && (index === 0 || Date.parse(range[index - 1].endAt) === Date.parse(item.startAt)));
+  const ready = contiguous(picked) && picked.length > 0 && picked.length === selected.length && !availability.isError;
 
   function clearSelection() {
     setSelected([]);
@@ -132,7 +125,7 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
 
   function chooseCalendarDay(value?: Date) {
     setCalendarOpen(false);
-    if (!value) return;
+    if (!value || !Number.isFinite(value.getTime())) return;
     // The picker returns a date in the device's local calendar.
     const month = String(value.getMonth() + 1).padStart(2, '0');
     const number = String(value.getDate()).padStart(2, '0');
@@ -158,9 +151,8 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
     const start = Math.min(index, slots.indexOf(first));
     const end = Math.max(index, slots.indexOf(last));
     const range = slots.slice(start, end + 1);
-    const blocked = range.find(item => !item.available);
-    if (blocked) {
-      setObstruction(blocked.startAt);
+    if (!contiguous(range)) {
+      setObstruction(range.find(item => !item.available)?.startAt);
       if (!quiet) buzz('warn');
       setNotice('Chỉ có thể chọn các khung giờ trống liền nhau.');
       return;
@@ -174,10 +166,8 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
     try {
       const result = await availability.refetch();
       if (result.isError) return;
-      const availableStarts = new Set(result.data?.slots.filter(slot => slot.available).map(slot => slot.startAt));
-      if (!selected.every(start => availableStarts.has(start))) {
-        setChanged(true);
-        if (!quiet) buzz('warn');
+      const refreshed = result.data?.slots.filter(slot => selected.includes(slot.startAt)) ?? [];
+      if (refreshed.length !== selected.length || !contiguous(refreshed) || refreshed.at(-1)?.endAt !== last?.endAt) {
         setSelected([]);
         setNotice('Lịch trống vừa thay đổi. Hãy chọn lại khung giờ.');
         return;
@@ -191,7 +181,7 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
 
   const dateTiles = Array.from({ length: visibleDateCount }, (_, index) => {
     const dayDate = followingDay(firstVisibleDay, index);
-    const key = dateKey.format(dayDate);
+    const key = vietnamDateKey(dayDate);
     const active = key === day;
     const textColor = active ? colors.onAccent : colors.ink;
     return (

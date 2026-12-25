@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import Update, func, select, true, update
+from sqlalchemy import Select, Update, func, select, true, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
@@ -147,3 +147,23 @@ def delete_notification(session: Session, recipient_id: UUID, notification_id: U
         .returning(Notification.id)
     )
     return session.scalar(statement) is not None
+
+
+def read_conversation_notifications(
+    session: Session, recipient_id: UUID, conversation_id: UUID, event_keys: Select
+) -> None:
+    session.execute(
+        _mark_unread_as_read(recipient_id).where(
+            Notification.target_kind == "conversation",
+            Notification.target_id == conversation_id,
+            Notification.source_event_key.in_(event_keys),
+        )
+    )
+
+
+def withdraw_event(session: Session, event_key: str) -> None:
+    session.execute(
+        update(Notification)
+        .where(Notification.source_event_key == event_key, Notification.deleted_at.is_(None))
+        .values(deleted_at=func.statement_timestamp())
+    )

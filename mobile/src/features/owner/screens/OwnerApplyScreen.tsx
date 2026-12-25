@@ -376,7 +376,7 @@ function OwnerApplyForm({ editingApp, isAdditional }: {
 
       <View style={[styles.footer, { paddingHorizontal: horizontalInset, paddingBottom: Math.max(insets.bottom, 16) }]}>
         <Text style={styles.footerHint}>
-          Hồ sơ sẽ được gửi tới admin và phản hồi trong 24 giờ.
+          Theo dõi kết quả xét duyệt trong mục Tài khoản.
         </Text>
         <Pressable
           onPress={handleSubmit}

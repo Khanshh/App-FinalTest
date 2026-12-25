@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Button, Dialog, Icon, Portal, Text } from 'react-native-paper';
 
-import { MotionPressable as Pressable } from '@/components/Motion';
 import { fontFamily, useDesignColors } from '@/theme/theme';
 import { useOptionalTranslation } from '../PreferencesProvider';
 
@@ -59,7 +58,13 @@ export function CalendarDatePicker({
   const initialDate = parseIsoDate(value) ?? new Date();
   const [viewYear, setViewYear] = useState(initialDate.getFullYear());
   const [viewMonth, setViewMonth] = useState(initialDate.getMonth());
-  const todayIso = toIsoDate(new Date());
+  const today = new Date();
+  const todayIso = toIsoDate(today);
+  const [showYears, setShowYears] = useState(false);
+  const { height } = useWindowDimensions();
+  const latestYear = today.getFullYear();
+  const oldestYear = parseIsoDate(minDateIso)?.getFullYear() ?? Math.min(viewYear, latestYear - 125);
+  const currentMonth = viewYear === latestYear && viewMonth === today.getMonth();
 
   const cells = useMemo(() => {
     const firstDay = new Date(viewYear, viewMonth, 1);
@@ -109,9 +114,10 @@ export function CalendarDatePicker({
         style={[styles.dialog, { backgroundColor: colors.raised }]}
       >
         <Dialog.Title style={[styles.dialogTitle, { color: colors.ink }]}>{resolvedTitle}</Dialog.Title>
-        <ScrollView contentContainerStyle={styles.content}>
+        <Dialog.Content style={styles.content}>
           <View style={styles.monthBar}>
             <Pressable
+              disabled={showYears}
               onPress={prevMonth}
               accessibilityRole="button"
               accessibilityLabel="Previous month"
@@ -119,67 +125,88 @@ export function CalendarDatePicker({
             >
               <Icon source="chevron-left" size={20} color={colors.ink} />
             </Pressable>
-            <Text style={[styles.monthLabel, { color: colors.ink }]}>
-              {t('date.month')} {pad2(viewMonth + 1)} / {viewYear}
-            </Text>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: showYears }}
+              accessibilityLabel={language === 'vi' ? 'Chọn năm sinh' : 'Select birth year'}
+              style={styles.yearToggle} onPress={() => setShowYears(!showYears)}>
+              <Text style={[styles.monthLabel, { color: colors.accent }]}>
+                {t('date.month')} {pad2(viewMonth + 1)} / {viewYear}
+              </Text>
+              <Icon source={showYears ? 'chevron-up' : 'chevron-down'} size={18} color={colors.accent} />
+            </Pressable>
             <Pressable
+              disabled={showYears || currentMonth}
               onPress={nextMonth}
               accessibilityRole="button"
               accessibilityLabel="Next month"
               style={[styles.navBtn, { backgroundColor: colors.surface }]}
             >
-              <Icon source="chevron-right" size={20} color={colors.ink} />
+              <Icon source="chevron-right" size={20} color={currentMonth ? colors.faint : colors.ink} />
             </Pressable>
           </View>
 
-          <View style={styles.weekRow}>
-            {weekdays.map((day) => (
-              <Text key={day} style={[styles.weekLabel, { color: colors.muted }]}>
-                {day}
-              </Text>
-            ))}
-          </View>
-
-          <View style={styles.grid}>
-            {cells.map((day, idx) => {
-              if (!day) {
-                return <View key={`empty-${idx}`} style={styles.cell} />;
-              }
-              const iso = `${viewYear}-${pad2(viewMonth + 1)}-${pad2(day)}`;
-              const disabled = Boolean(minDateIso && iso < minDateIso);
-              const selected = value === iso;
-              const isToday = todayIso === iso;
-              return (
-                <Pressable
-                  key={iso}
-                  disabled={disabled}
-                  accessibilityState={{ disabled, selected }}
-                  accessibilityLabel={iso}
-                  accessibilityRole="button"
-                  onPress={() => {
-                    onSelect(iso);
-                    onDismiss();
-                  }}
-                  style={[
-                    styles.cell,
-                    selected && { backgroundColor: colors.accent },
-                    !selected && isToday && { borderWidth: 1.2, borderColor: colors.accent },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.dayText,
-                      { color: disabled ? colors.faint : selected ? colors.onAccent : colors.ink },
-                      selected && styles.daySelectedText,
-                    ]}
-                  >
+          <ScrollView key={showYears ? 'years' : 'days'} style={{ maxHeight: Math.max(120, height - 310) }}
+            contentContainerStyle={showYears ? styles.grid : styles.content}>
+            {showYears ? Array.from({ length: latestYear - oldestYear + 1 }, (_, index) => {
+              const year = latestYear - index;
+              const selected = year === viewYear;
+              return <Pressable key={year} accessibilityRole="button" accessibilityState={{ selected }}
+                onPress={() => {
+                  setViewYear(year);
+                  if (year === latestYear && viewMonth > today.getMonth()) setViewMonth(today.getMonth());
+                  setShowYears(false);
+                }}
+                style={[styles.year, selected && { backgroundColor: colors.accent }]}>
+                <Text style={{ color: selected ? colors.onAccent : colors.ink }}>{year}</Text>
+              </Pressable>;
+            }) : <>
+              <View style={styles.weekRow}>
+                {weekdays.map((day) => (
+                  <Text key={day} style={[styles.weekLabel, { color: colors.muted }]}>
                     {day}
                   </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </ScrollView>
+                ))}
+              </View>
+
+              <View style={styles.grid}>
+                {cells.map((day, idx) => {
+                  if (!day) {
+                    return <View key={`empty-${idx}`} style={styles.cell} />;
+                  }
+                  const iso = `${viewYear}-${pad2(viewMonth + 1)}-${pad2(day)}`;
+                  const disabled = iso > todayIso || Boolean(minDateIso && iso < minDateIso);
+                  const selected = value === iso;
+                  const isToday = todayIso === iso;
+                  return (
+                    <Pressable
+                      key={iso}
+                      disabled={disabled}
+                      accessibilityRole="button"
+                      onPress={() => {
+                        onSelect(iso);
+                        onDismiss();
+                      }}
+                      style={[
+                        styles.cell,
+                        selected && { backgroundColor: colors.accent },
+                        !selected && isToday && { borderWidth: 1.2, borderColor: colors.accent },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.dayText,
+                          { color: disabled ? colors.faint : selected ? colors.onAccent : colors.ink },
+                          selected && styles.daySelectedText,
+                        ]}
+                      >
+                        {day}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>}
+          </ScrollView>
+        </Dialog.Content>
         <Dialog.Actions style={styles.actions}>
           <Button onPress={pickToday} textColor={colors.accent}>
             {t('date.today')}
@@ -194,9 +221,11 @@ export function CalendarDatePicker({
 }
 
 const styles = StyleSheet.create({
-  dialog: { borderRadius: 20 },
+  dialog: { borderRadius: 20, width: '90%', maxWidth: 420, alignSelf: 'center', marginHorizontal: 0 },
+  yearToggle: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 4, flexShrink: 1 },
+  year: { width: '33.33%', minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   dialogTitle: { fontFamily: fontFamily.semibold, fontSize: 17 },
-  content: { gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
+  content: { gap: 10 },
   monthBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -204,15 +233,13 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   navBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
   monthLabel: {
-    flexShrink: 1,
-    textAlign: 'center',
     fontFamily: fontFamily.semibold,
     fontSize: 14,
   },
@@ -223,7 +250,7 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
     fontFamily: fontFamily.medium,
-    fontSize: 12,
+    fontSize: 11.5,
   },
   grid: {
     flexDirection: 'row',
@@ -231,14 +258,14 @@ const styles = StyleSheet.create({
   },
   cell: {
     width: '14.285%',
-    minHeight: 44,
-    borderRadius: 12,
+    aspectRatio: 1,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
   dayText: {
     fontFamily: fontFamily.regular,
-    fontSize: 15,
+    fontSize: 13,
   },
   daySelectedText: {
     fontFamily: fontFamily.semibold,

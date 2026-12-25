@@ -40,7 +40,7 @@ const FAQS = [
   {
     id: 'faq-2',
     q: 'Chính sách hủy lịch đặt sân như thế nào?',
-    a: 'Bạn có thể hủy lịch đặt ngay trong mục Lịch đặt cá nhân trước khi trận đấu bắt đầu.',
+    a: 'Mở chi tiết trong Lịch đặt và chọn Hủy lịch nếu đơn đủ điều kiện. Đơn đã thanh toán qua ứng dụng chưa hỗ trợ hủy trực tiếp.',
   },
   {
     id: 'faq-payment',

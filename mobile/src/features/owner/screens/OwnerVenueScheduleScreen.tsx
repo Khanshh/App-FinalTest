@@ -1,3 +1,4 @@
+import { vietnamDateKey } from '@/features/bookings/time';
 import { SectionTitle } from '@/components/CourtDetails';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
@@ -18,17 +19,17 @@ import type { OwnerScheduleSlot } from '../types';
 const WEEKDAY_LABELS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
 function buildNextSevenDays(): { iso: string; weekday: string; day: string }[] {
-  const today = new Date();
+  const today = new Date(vietnamDateKey(new Date()));
   return Array.from({ length: 7 }, (_, offset) => {
     const d = new Date(today);
-    d.setDate(today.getDate() + offset);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
+    d.setUTCDate(today.getUTCDate() + offset);
+    const yyyy = d.getUTCFullYear();
+    const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(d.getUTCDate()).padStart(2, '0');
     return {
       iso: `${yyyy}-${mm}-${dd}`,
-      weekday: WEEKDAY_LABELS[d.getDay()],
-      day: String(d.getDate()),
+      weekday: WEEKDAY_LABELS[d.getUTCDay()],
+      day: String(d.getUTCDate()),
     };
   });
 }
@@ -220,6 +221,7 @@ export function OwnerVenueScheduleScreen() {
               return (
                 <MotionPressable
                   key={slot.time}
+                  disabled={!isBooked || !slot.bookingId}
                   onPress={() => handleSlotPress(slot)}
                   style={[
                     styles.slotTile,

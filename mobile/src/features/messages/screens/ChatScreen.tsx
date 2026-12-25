@@ -1,17 +1,19 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { IconButton } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ShuttlePost, type Delivery } from '@/components/rally/ShuttlePost';
+import { PhotoViewer } from '@/components/PhotoViewer';
 import { FeedbackState } from '@/components/FeedbackState';
 import { MotionPressable, ReducedMotion, Reveal } from '@/components/Motion';
 import { useSession } from '@/features/auth/SessionProvider';
+import { inboxKey } from '@/features/notifications/api';
 import { ApiError } from '@/lib/http';
-import { privateImage } from '@/lib/media';
+import { preparePhoto, privateImage } from '@/lib/media';
 import type { Page } from '@/lib/apiTypes';
 import { fontFamily, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
@@ -47,6 +49,25 @@ function initials(name: string) {
   return name.split(/[\s·]+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 }
 
+function MessageImage({ url, token, width }: { url: string; token?: string; width: number }) {
+  const [expanded, setExpanded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const source = privateImage(url, token);
+  const colors = useDesignColors();
+  if (!source || failed) return (
+    <Pressable disabled={!source} onPress={() => setFailed(false)} style={{ padding: 12, backgroundColor: colors.surface }}>
+      <Text style={{ color: colors.ink }}>{source ? 'Tải lại ảnh' : 'Ảnh không khả dụng'}</Text>
+    </Pressable>
+  );
+  return <>
+    <Pressable accessibilityRole="button" accessibilityLabel="Xem ảnh tin nhắn" onPress={() => setExpanded(true)}>
+      <Image source={source} onError={() => setFailed(true)} resizeMode="contain"
+        style={{ width, aspectRatio: 22 / 17, borderRadius: 10, backgroundColor: colors.surface }} />
+    </Pressable>
+    {expanded && <PhotoViewer source={source} onClose={() => setExpanded(false)} />}
+  </>;
+}
+
 export function ChatScreen() {
   const sendOrigin = useRef<React.ComponentRef<typeof View>>(null);
   const screen = useRef<React.ComponentRef<typeof View>>(null);
@@ -54,6 +75,7 @@ export function ChatScreen() {
   const [delivered, setDelivered] = useState<string>();
   const [flight, setFlight] = useState<Delivery>();
   const lastFlight = useRef(0);
+  const focused = useIsFocused();
   const [availableHeight, setAvailableHeight] = useState(0);
   const compact = availableHeight > 0 && availableHeight < 440;
   const { contentWidth, horizontalInset: gutter } = usePageLayout({ spacing: 12 });
@@ -72,7 +94,7 @@ export function ChatScreen() {
 
   const history = useInfiniteQuery({
     queryKey: historyKey,
-    enabled: Boolean(id && session?.accessToken),
+    enabled: Boolean(focused && id && session?.accessToken),
     initialPageParam: undefined as number | undefined,
     queryFn: ({ pageParam, signal }) => messagesApi.history(session!.accessToken, id!, {
       beforeSequence: pageParam,
@@ -161,12 +183,13 @@ export function ChatScreen() {
       messagesApi.send(session!.accessToken, id!, body),
     onSuccess: async message => {
       if (!reduced) setDelivered(message.id);
+      await client.cancelQueries({ queryKey: historyKey });
       client.setQueryData<InfiniteData<MessageHistory>>(historyKey, previous => previous
         ? { ...previous, pages: previous.pages.map((page, index) => index === 0
           ? { ...page, items: mergeMessages(page.items, [message]) }
           : page) }
         : previous);
-      setText('');
+      if (message.type === 'TEXT') setText('');
       if (message.type === 'IMAGE') setPendingImage(null);
       await invalidateInboxes(session!.userId);
     },
@@ -175,20 +198,35 @@ export function ChatScreen() {
   const markRead = useMutation({
     mutationFn: (sequence: number) => messagesApi.markRead(session!.accessToken, id!, sequence),
     onSuccess: async () => {
-      await invalidateInboxes(session!.userId);
+      await Promise.all([
+        invalidateInboxes(session!.userId),
+        client.invalidateQueries({ queryKey: inboxKey(session!.userId) }),
+      ]);
     },
+    retry: 2,
   });
 
   const upload = useMutation({
-    mutationFn: (image: { uri: string; name: string; type: string }) => messagesApi.uploadImage(session!.accessToken, image),
-    onSuccess: (media, image) => setPendingImage({ uri: image.uri, mediaAssetId: media.id }),
+    mutationFn: async (asset: ImagePicker.ImagePickerAsset) => {
+      // Preserve original bytes when the picker returns a format and size the API accepts.
+      const mime = asset.mimeType ?? '';
+      const original = ['image/jpeg', 'image/png', 'image/webp'].includes(mime)
+        && asset.fileSize && asset.fileSize <= 5 * 1024 ** 2 && asset.width * asset.height <= 25_000_000
+        && /^(file|content|ph):\/\//.test(asset.uri);
+      const image = original
+        ? { uri: asset.uri, type: mime, name: 'photo.' + mime.slice(6) }
+        : await preparePhoto(asset);
+      const media = await messagesApi.uploadImage(session!.accessToken, image);
+      return { uri: image.uri, mediaAssetId: media.id };
+    },
+    onSuccess: image => setPendingImage(image),
   });
 
   useEffect(() => {
-    if (!latestHistorySequence || latestHistorySequence <= readThrough.current || !session?.accessToken || !id) return;
+    if (!focused || !latestHistorySequence || latestHistorySequence <= readThrough.current || !session?.accessToken || !id) return;
     readThrough.current = latestHistorySequence;
     markRead.mutate(latestHistorySequence);
-  }, [latestHistorySequence, id, markRead, session?.accessToken]);
+  }, [focused, latestHistorySequence, id, markRead, session?.accessToken]);
 
   useEffect(() => {
     if (latestVisibleSequence === undefined) return;
@@ -225,19 +263,20 @@ export function ChatScreen() {
     const value = text.trim();
     if (!value || !id || send.isPending) return;
     if (!session?.accessToken) return;
+    upload.reset();
     send.mutate({ type: 'TEXT', text: value, clientMessageId: makeMessageId() });
   }
 
   async function chooseImage() {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
-    if (result.canceled || !result.assets[0] || !session?.accessToken || upload.isPending) return;
-    const asset = result.assets[0];
-    const type = asset.mimeType ?? 'image/jpeg';
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(type)) {
-      Alert.alert('Định dạng chưa hỗ trợ', 'Hãy chọn ảnh JPEG, PNG hoặc WebP.');
-      return;
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+      if (!result.canceled && result.assets[0] && session?.accessToken && !upload.isPending) {
+        send.reset();
+        upload.mutate(result.assets[0]);
+      }
+    } catch {
+      Alert.alert('Không mở được thư viện ảnh', 'Kiểm tra quyền truy cập ảnh và thử lại.');
     }
-    upload.mutate({ uri: asset.uri, name: asset.fileName || `message.${type.split('/')[1]}`, type });
   }
 
   function sendImage() {
@@ -253,7 +292,7 @@ export function ChatScreen() {
     ]);
   }
 
-  const sendDisabled = (!pendingImage && !text.trim()) || send.isPending || !session;
+  const sendDisabled = (!pendingImage && !text.trim()) || send.isPending || upload.isPending || !session;
   const context = !isSupport && !isVenueContact && (
     <View style={[styles.context, { marginHorizontal: compact ? 0 : gutter }]}>
       <Icon source="calendar-check" size={14} color={colors.muted} />
@@ -308,9 +347,8 @@ export function ChatScreen() {
                 <View ref={item.id === delivered ? destination : undefined} collapsable={false} style={[styles.bubble, own ? styles.bubbleOwn : styles.bubbleOther]}>
                   {item.deletedAt && <Text style={[styles.messageText, own && styles.messageTextOwn]}>Tin nhắn đã được thu hồi</Text>}
                   {!item.deletedAt && item.type === 'IMAGE' && item.attachments.map(attachment => (
-                    <Image key={attachment.mediaAssetId}
-                      source={privateImage(attachment.url, session?.accessToken)}
-                      style={[styles.messageImage, { width: Math.max(1, Math.min(220, contentWidth * 0.88 - 32)) }]} resizeMode="cover" />
+                    <MessageImage key={attachment.mediaAssetId} url={attachment.url} token={session?.accessToken}
+                      width={Math.max(1, Math.min(240, contentWidth - 32))} />
                   ))}
                   {!item.deletedAt && item.type === 'ACTION' ? <Text style={[styles.messageText, own && styles.messageTextOwn]}>Nội dung cuộc trò chuyện được chia sẻ.</Text> : null}
                   {!item.deletedAt && item.text ? <Text style={[styles.messageText, own && styles.messageTextOwn]}>{item.text}</Text> : null}
@@ -338,19 +376,20 @@ export function ChatScreen() {
         <View style={[styles.composer, { paddingHorizontal: gutter }]}>
           <View style={styles.inputPill}>
             <IconButton style={styles.attachButton} icon={({ size, color }) => <Icon source="plus" size={size} color={color} />} size={16} iconColor={colors.muted}
-              accessibilityLabel="Chọn ảnh để gửi" disabled={!session || upload.isPending || !!pendingImage}
+              accessibilityLabel="Chọn ảnh để gửi" loading={upload.isPending} disabled={!session || upload.isPending || send.isPending || !!pendingImage}
               onPress={() => void chooseImage()} />
             {pendingImage ? <Reveal style={styles.pendingImageWrap}>
               <Image source={{ uri: pendingImage.uri }} style={styles.pendingImage} />
-              <Pressable accessibilityRole="button" accessibilityLabel="Bỏ ảnh đã chọn" onPress={() => setPendingImage(null)} hitSlop={12} style={styles.removeImage}>
-                <Icon source="x" size={15} color={colors.background} />
+              <Pressable accessibilityRole="button" accessibilityLabel="Bỏ ảnh đã chọn" disabled={send.isPending} onPress={() => { send.reset(); setPendingImage(null); }} style={styles.removeImage}>
+                <Icon source="x" size={13} color={colors.background} />
               </Pressable>
             </Reveal> : null}
             {pendingImage ? null : <TextInput
               accessibilityLabel="Nhập tin nhắn"
               placeholder={`Trả lời ${title}…`}
               value={text}
-              onChangeText={setText}
+              editable={!send.isPending}
+              onChangeText={value => { if (send.isError) send.reset(); setText(value); }}
               multiline
               maxLength={4000}
               placeholderTextColor={colors.faint}
@@ -361,7 +400,7 @@ export function ChatScreen() {
           <MotionPressable accessibilityRole="button" style={[styles.sendButton, sendDisabled && { backgroundColor: colors.surface }]}
             accessibilityLabel={pendingImage ? 'Gửi ảnh' : 'Gửi tin nhắn'}
             disabled={sendDisabled} accessibilityState={{ disabled: sendDisabled, busy: send.isPending }}
-            onPress={pendingImage ? sendImage : sendText}>
+            onPress={send.isError ? () => send.mutate(send.variables) : pendingImage ? sendImage : sendText}>
             <Icon source="send" size={22} color={sendDisabled ? colors.muted : colors.onAccent} />
           </MotionPressable>
           </View>

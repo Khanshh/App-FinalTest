@@ -91,10 +91,6 @@ export function OwnerInboxScreen() {
     if (inbox.hasNextPage && !inbox.isFetchingNextPage) void inbox.fetchNextPage();
   }
 
-  function openCustomerInbox() {
-    router.push('/messages');
-  }
-
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
       <FlatList
@@ -107,7 +103,7 @@ export function OwnerInboxScreen() {
           <>
             <View style={styles.header}>
               <Text accessibilityRole="header" style={styles.title}>Hộp thư chủ sân</Text>
-              <MotionPressable accessibilityRole="button" onPress={openCustomerInbox}
+              <MotionPressable accessibilityRole="button" onPress={() => router.replace('/messages')}
                 style={{ minHeight: 48, justifyContent: 'center', maxWidth: '45%' }}>
                 <Text style={styles.noticeTitle}>Hộp thư khách →</Text>
               </MotionPressable>
@@ -165,7 +161,7 @@ export function OwnerInboxScreen() {
         refreshing={inbox.isRefetching && !inbox.isFetchingNextPage}
         onRefresh={session ? () => void inbox.refetch() : undefined}
       />
-      <BottomNav isGuest={!session} onActivePress={() => void openCustomerInbox()} />
+      <BottomNav isGuest={!session} onActivePress={() => router.replace('/messages')} />
     </SafeAreaView>
   );
 }

@@ -57,13 +57,14 @@ class ConversationCreateRequest(ApiSchema):
 
     kind: Literal["VENUE", "SUPPORT"]
     venue_id: UUID | None = None
+    booking_id: UUID | None = None
 
     @model_validator(mode="after")
     def validate_context(self) -> "ConversationCreateRequest":
         if self.kind == "VENUE" and self.venue_id is None:
             raise ValueError("venue conversations require venueId")
-        if self.kind == "SUPPORT" and self.venue_id is not None:
-            raise ValueError("support conversations cannot contain venueId")
+        if self.kind == "SUPPORT" and (self.venue_id is not None or self.booking_id is not None):
+            raise ValueError("support conversations cannot contain venueId or bookingId")
         return self
 
 

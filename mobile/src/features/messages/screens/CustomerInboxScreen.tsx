@@ -1,14 +1,13 @@
+import { inboxTabs } from '../inboxTabs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { router, useNavigation } from 'expo-router';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { IconButton } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FeedbackState } from '@/components/FeedbackState';
 import { BottomNav } from '@/components/BottomNav';
 import { ApiError } from '@/lib/http';
-import { useOptionalAccount } from '@/features/account/AccountProvider';
 import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useSession } from '@/features/auth/SessionProvider';
 import { MotionPressable } from '@/components/Motion';
@@ -58,13 +57,12 @@ function errorText(error: Error) {
   return error.message;
 }
 
-export function CustomerInboxScreen() {
+export function CustomerInboxScreen({ isOwner = false }: { isOwner?: boolean }) {
   const { horizontalInset: gutter } = usePageLayout({ spacing: 14 });
   const colors = useDesignColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { session } = useSession();
   const { t } = useOptionalTranslation();
-  const account = useOptionalAccount();
   const client = useQueryClient();
   const navigation = useNavigation();
   const deletion = useInboxDeletion();
@@ -137,10 +135,6 @@ export function CustomerInboxScreen() {
     });
   }
 
-  function openOwnerInbox() {
-    router.push('/messages/owner');
-  }
-
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
       <FlatList
@@ -153,22 +147,12 @@ export function CustomerInboxScreen() {
           <>
             <View style={styles.header}>
               <Text accessibilityRole="header" style={styles.title}>{t('messages.title')}</Text>
-              <IconButton
-                icon={({ size, color }) => <Icon source="square-pen" size={size} color={color} />}
-                size={17}
-                style={styles.composeButton}
-                containerColor={colors.surface}
-                iconColor={colors.ink}
-                accessibilityLabel={t('messages.supportTitle')}
-                disabled={support.isPending}
-                onPress={createSupport}
-              />
+              {isOwner && <Pressable accessibilityRole="button" style={styles.filterChip}
+                onPress={() => router.replace('/messages/owner')}>
+                <Text style={styles.filterText}>{t('account.switchToOwner')}</Text>
+              </Pressable>}
             </View>
 
-            {account?.profile.isOwner && <MotionPressable accessibilityRole="button" onPress={openOwnerInbox}
-              style={{ minHeight: 48, justifyContent: 'center', marginBottom: 8 }}>
-              <Text style={styles.previewUnread}>{t('account.switchToOwner')} →</Text>
-            </MotionPressable>}
             <View style={styles.search}>
               <Icon source="search" size={15} color={colors.muted} />
               <TextInput
@@ -181,7 +165,7 @@ export function CustomerInboxScreen() {
               />
             </View>
 
-            <View style={styles.filters}>
+            <View style={styles.segments}>
               {filters.map(option => {
                 const selected = filter === option.key;
                 const baseLabel = t(option.labelKey);
@@ -192,7 +176,7 @@ export function CustomerInboxScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     onPress={() => { deletion.closeRow(); setFilter(option.key); }}
-                    style={[styles.filterChip, selected && styles.filterChipSelected]}
+                    style={[styles.segment, selected && styles.segmentSelected]}
                   >
                     <Text style={[styles.filterText, selected && styles.filterTextSelected]}>{label}</Text>
                   </Pressable>
@@ -204,7 +188,7 @@ export function CustomerInboxScreen() {
                 accessibilityState={{ busy: support.isPending, disabled: support.isPending }}
                 disabled={support.isPending}
                 onPress={createSupport}
-                style={styles.filterChip}
+                style={styles.segment}
               >
                 {support.isPending && <ActivityIndicator size={12} color={colors.accent} />}
                 <Text style={styles.filterText}>{t('messages.support')}</Text>
@@ -239,7 +223,7 @@ export function CustomerInboxScreen() {
         onRefresh={session ? () => void inbox.refetch() : undefined}
       />
 
-      <BottomNav isGuest={!session} onActivePress={() => void openOwnerInbox()} />
+      <BottomNav isGuest={!session} onActivePress={isOwner ? () => router.replace('/messages/owner') : undefined} />
     </SafeAreaView>
   );
 }
@@ -287,12 +271,12 @@ const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.cr
     gap: 9, backgroundColor: colors.raised, borderRadius: 14,
   },
   searchInput: { flex: 1, minWidth: 0, minHeight: 52, padding: 0, color: colors.ink, fontFamily: fontFamily.regular, fontSize: 16 },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 14 },
+  ...inboxTabs(colors),
   filterChip: {
     minHeight: 48, paddingHorizontal: 12, borderRadius: 9, backgroundColor: colors.surface,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
   },
-  filterChipSelected: { backgroundColor: colors.accent },
+  segmentSelected: { backgroundColor: colors.accent },
   filterText: { textAlign: 'center', color: colors.muted, fontSize: 13, fontWeight: '600' },
   filterTextSelected: { color: colors.onAccent },
   list: { flex: 1 },

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { ActivityIndicator, Icon, IconButton, Text, useTheme } from 'react-native-paper';
-import { DatePickerModal, en, registerTranslation } from 'react-native-paper-dates';
+import { CalendarDatePicker, formatViDate } from '@/features/account/components/CalendarDatePicker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { updateAccountProfile } from '@/features/account/api';
 import { parseBirthday } from '@/features/account/birthday';
@@ -11,12 +11,6 @@ import type { LoginSession } from './api';
 import { Wordmark } from '@/components/CourtPrint';
 import { designColors, fontFamily } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
-
-registerTranslation('vi', {
-  ...en,
-  save: 'Chọn', selectSingle: 'Chọn ngày sinh', previous: 'Trước', next: 'Sau',
-  close: 'Đóng', typeInDate: 'Nhập ngày', pickDateFromCalendar: 'Chọn ngày trên lịch',
-});
 
 function useProfileStyles() {
   return useTheme().dark ? darkStyles : lightStyles;
@@ -48,7 +42,6 @@ export function RegistrationProfile({ session, onComplete, onSignOut }: {
   const [busy, setBusy] = useState(false);
 
   const isoBirthday = parseBirthday(birthday);
-  const selectedDate = isoBirthday ? new Date(isoBirthday + 'T12:00:00') : undefined;
 
   async function save() {
     const fullName = name.trim();
@@ -91,7 +84,9 @@ export function RegistrationProfile({ session, onComplete, onSignOut }: {
           style={[styles.box, focused === 'phone' && styles.focus]} />
       </Field>
       <Field label="Email" note="Từ tài khoản đăng ký">
-        <View style={[styles.box, styles.row, styles.emailRow]}><Text style={styles.email}>{session.email}</Text>
+        <View style={[styles.box, styles.row, styles.emailRow]}><ScrollView horizontal style={styles.email}>
+          <Text numberOfLines={1} selectable style={{ color: colors.ink }}>{session.email}</Text>
+        </ScrollView>
           <Text style={styles.badge}>Đã xác thực</Text></View>
       </Field>
       <Field label="Ngày sinh" note="Không bắt buộc">
@@ -125,16 +120,8 @@ export function RegistrationProfile({ session, onComplete, onSignOut }: {
         </Pressable>}
       </View>
     </ScrollView>
-    {calendarOpen && <DatePickerModal locale="vi" mode="single" visible date={selectedDate}
-      inputEnabled={false} onDismiss={() => setCalendarOpen(false)}
-      onConfirm={({ date }) => {
-        if (date) {
-          const day = String(date.getDate()).padStart(2, '0');
-          const month = String(date.getMonth() + 1).padStart(2, '0');
-          setBirthday(`${day}/${month}/${String(date.getFullYear()).padStart(4, '0')}`);
-        }
-        setCalendarOpen(false);
-      }} />}
+    {calendarOpen && <CalendarDatePicker visible title="Chọn ngày sinh" value={isoBirthday}
+      onDismiss={() => setCalendarOpen(false)} onSelect={iso => setBirthday(formatViDate(iso))} />}
   </SafeAreaView>;
 }
 
@@ -152,7 +139,7 @@ const makeStyles = (colors: typeof designColors.light) => StyleSheet.create({
   focus: { borderColor: colors.accent },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   emailRow: { flexWrap: 'wrap', paddingVertical: 8 },
-  email: { flexGrow: 1, flexShrink: 1, flexBasis: 125, color: colors.ink },
+  email: { flexGrow: 1, flexShrink: 1, flexBasis: 125 },
   badge: { color: colors.accent, backgroundColor: colors.accentSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, fontSize: 12 },
   date: { flex: 1, minWidth: 0, minHeight: 52, color: colors.ink, fontFamily: fontFamily.regular, fontSize: 16 },
   segments: { flexDirection: 'row', borderRadius: 14, padding: 4, backgroundColor: colors.surface },

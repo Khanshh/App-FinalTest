@@ -1,8 +1,6 @@
 export type AppLanguage = 'vi' | 'en';
 export type AccountRoleView = 'CUSTOMER' | 'OWNER';
 export type Gender = 'MALE' | 'FEMALE' | 'OTHER';
-export type DiscountType = 'PERCENT' | 'FIXED';
-export type PromotionStatus = 'ACTIVE' | 'UPCOMING' | 'ENDED' | 'DRAFT';
 export type SupportCategory = 'BOOKING' | 'COURT_ISSUE' | 'PAYMENT' | 'OTHER';
 export type PermissionState = 'granted' | 'denied' | 'undetermined';
 
@@ -19,30 +17,6 @@ export interface UserProfile {
   roles: string[];
   isOwner: boolean;
 }
-
-export interface OwnerPromotion {
-  id: string;
-  title: string;
-  description: string;
-  discountType: DiscountType;
-  discountValue: string;
-  minOrderVnd: string;
-  venueName: string;
-  courtScope: string;
-  timeWindow: string;
-  totalQuantity: number;
-  usedCount: number;
-  perCustomerLimit: number;
-  startDate: string;
-  endDate: string;
-  status: PromotionStatus;
-  updatedAt: string;
-}
-
-export type CustomerPromotion = Omit<OwnerPromotion, 'totalQuantity' | 'usedCount' | 'updatedAt' | 'description'> & {
-  description: string | null;
-  remaining: number;
-};
 
 export interface SupportTicket {
   id: string;

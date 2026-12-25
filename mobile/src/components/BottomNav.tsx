@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { router, usePathname } from 'expo-router';
 import { createContext, useContext, useLayoutEffect, type PropsWithChildren } from 'react';
 import { Canvas, Path } from '@shopify/react-native-skia';
@@ -85,14 +86,16 @@ function TabCursor({ index, width }: { index: number; width: number }) {
   </Canvas>;
 }
 
-export function BottomNav({ isGuest = false, onActivePress }: {
+export function BottomNav({ owner = false, isGuest = false, onActivePress }: {
+  owner?: boolean;
+  onActivePress?: () => void;
   isGuest?: boolean;
   compact?: boolean;
   outline?: boolean;
-  onActivePress?: () => void;
 }) {
   const quiet = useContext(ReducedMotion);
   const active = mainTabForPath(usePathname());
+  const openingInbox = useRef(false);
   const theme = useTheme();
   const { column, contentWidth, gutter } = usePageLayout({ inset: 8 });
   const { t } = useOptionalTranslation();
@@ -101,6 +104,12 @@ export function BottomNav({ isGuest = false, onActivePress }: {
     if (tab.key === active) {
       onActivePress?.();
       return;
+    }
+    // A second tap can arrive before Expo Router commits the first replace.
+    if (tab.key === 'messages') {
+      if (openingInbox.current) return;
+      openingInbox.current = true;
+      setTimeout(() => { openingInbox.current = false; }, 650);
     }
     if (!quiet) buzz();
     if (tab.key === 'home' && isGuest) {
@@ -111,7 +120,7 @@ export function BottomNav({ isGuest = false, onActivePress }: {
       router.replace({ pathname: '/', params: { screen: 'login' } });
       return;
     }
-    router.replace(tab.route);
+    router.replace(owner && tab.key === 'messages' ? '/messages/owner' : tab.route);
   }
 
   return (
@@ -137,7 +146,6 @@ export function BottomNav({ isGuest = false, onActivePress }: {
               style={styles.item}
               accessibilityRole="button"
               accessibilityLabel={label}
-              accessibilityHint={isActive && onActivePress ? 'Chuyển hộp thư khách hàng hoặc chủ sân' : undefined}
               accessibilityState={{ selected: isActive }}
               onPress={() => handlePress(tab)}
             >

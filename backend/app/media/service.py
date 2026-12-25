@@ -15,6 +15,16 @@ from app.media.storage import asset_path, persist_image
 from app.reviews.access import reviewed_media_ids
 
 
+def review_assets():
+    """Exclude purpose-specific uploads and all chat attachments, including recalled ones."""
+    attached = (
+        select(MessageAttachment.message_id)
+        .where(MessageAttachment.media_asset_id == MediaAsset.id)
+        .exists()
+    )
+    return select(MediaAsset).where(unscoped_media(), ~attached).subquery()
+
+
 def owned_media(db: Session, user_id: UUID, ids: list[UUID]) -> dict[UUID, MediaResponse]:
     if not ids:
         return {}

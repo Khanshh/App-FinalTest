@@ -1,6 +1,6 @@
 import { SectionTitle } from '@/components/CourtDetails';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
   Button,
   Card,
@@ -14,7 +14,7 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { useSession } from '@/features/auth/SessionProvider';
-import { uploadImage } from '@/lib/media';
+import { preparePhoto, uploadImage } from '@/lib/media';
 import { Screen } from '@/components/Screen';
 import { fontFamily, radius, spacing, useDesignColors } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
@@ -28,11 +28,17 @@ export function PersonalInfoScreen() {
 
   const { session } = useSession();
   const [uploading, setUploading] = useState(false);
-  const [fullName, setFullName] = useState(profile.fullName);
-  const [phone, setPhone] = useState(profile.phone);
-  const [dateOfBirth, setDateOfBirth] = useState(profile.dateOfBirth);
-  const [area, setArea] = useState(profile.area);
-  const [gender, setGender] = useState<Gender | null>(profile.gender);
+  // Read fields from the loaded profile until the user starts editing each one.
+  const [nameDraft, setFullName] = useState<string>();
+  const fullName = nameDraft ?? profile.fullName;
+  const [phoneDraft, setPhone] = useState<string>();
+  const phone = phoneDraft === undefined ? profile.phone : phoneDraft;
+  const [dateOfBirthDraft, setDateOfBirth] = useState<string>();
+  const dateOfBirth = dateOfBirthDraft === undefined ? profile.dateOfBirth : dateOfBirthDraft;
+  const [areaDraft, setArea] = useState<string>();
+  const area = areaDraft === undefined ? profile.area : areaDraft;
+  const [genderDraft, setGender] = useState<Gender | null>();
+  const gender = genderDraft === undefined ? profile.gender : genderDraft;
   const [dobPickerOpen, setDobPickerOpen] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -48,7 +54,8 @@ export function PersonalInfoScreen() {
           mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.85,
         });
         if (result.canceled) return;
-        avatarUrl = await uploadImage(session.accessToken, result.assets[0].uri, 'avatar');
+        const photo = await preparePhoto(result.assets[0], 768);
+        avatarUrl = await uploadImage(session.accessToken, photo.uri, 'avatar');
       }
       await saveProfile({ avatarUrl });
       setToast(t('profile.savedToast'));
@@ -104,7 +111,9 @@ export function PersonalInfoScreen() {
             <Text style={[styles.avatarName, { color: colors.ink }]}>
               {fullName || t('profile.avatarTitle')}
             </Text>
-            <Text style={[styles.avatarSub, { color: colors.muted }]}>{profile.email}</Text>
+            <ScrollView horizontal key={profile.email} showsHorizontalScrollIndicator={false}>
+              <Text selectable numberOfLines={1} style={[styles.avatarSub, { color: colors.muted }]}>{profile.email}</Text>
+            </ScrollView>
             <View style={styles.inlineRow}>
               <Button compact icon="camera-outline" loading={uploading} disabled={saving || uploading}
                 onPress={() => void changePhoto()}>{t('profile.changePhoto')}</Button>
@@ -127,6 +136,7 @@ export function PersonalInfoScreen() {
             activeUnderlineColor="transparent"
             style={[styles.softInput, { backgroundColor: colors.surface }]}
             label={t('profile.fullName')}
+            maxLength={100}
             value={fullName}
             onChangeText={setFullName}
           />
@@ -152,15 +162,15 @@ export function PersonalInfoScreen() {
           </View>
 
           <View style={styles.inlineRow}>
-            <TextInput
-              mode="flat"
-              underlineColor="transparent"
-              activeUnderlineColor="transparent"
-              label={t('profile.email')}
-              value={profile.email}
-              editable={false}
-              style={[styles.flexOne, styles.softInput, { backgroundColor: colors.surface }]}
-            />
+            <View style={[styles.flexOne, styles.softInput, { padding: 12, backgroundColor: colors.surface }]}>
+              <Text style={[styles.dateLabel, { color: colors.muted }]}>{t('profile.email')}</Text>
+              <ScrollView horizontal key={profile.email} accessibilityLabel={t('profile.email')}
+                showsHorizontalScrollIndicator>
+                <Text selectable numberOfLines={1} style={{ color: colors.ink, writingDirection: 'ltr' }}>
+                  {profile.email}
+                </Text>
+              </ScrollView>
+            </View>
             <View style={[styles.pillBadge, { backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1 }]}>
               <Text style={[styles.pillBadgeText, { color: colors.muted }]}>{t('profile.fixed')}</Text>
             </View>
@@ -190,6 +200,7 @@ export function PersonalInfoScreen() {
             activeUnderlineColor="transparent"
             style={[styles.softInput, { backgroundColor: colors.surface }]}
             label={t('profile.area')}
+            maxLength={150}
             value={area}
             onChangeText={setArea}
           />
@@ -248,13 +259,13 @@ export function PersonalInfoScreen() {
         {t('profile.saveButton')}
       </Button>
 
-      <CalendarDatePicker
-        visible={dobPickerOpen}
+      {dobPickerOpen && <CalendarDatePicker
+        visible
         title={t('date.selectDob')}
         value={dobIso}
         onDismiss={() => setDobPickerOpen(false)}
         onSelect={(iso) => setDateOfBirth(formatViDate(iso))}
-      />
+      />}
 
       <Snackbar visible={Boolean(toast)} onDismiss={() => setToast('')} duration={2400}>
         {toast}

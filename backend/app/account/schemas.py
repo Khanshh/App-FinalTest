@@ -2,11 +2,9 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Gender = Literal["MALE", "FEMALE", "OTHER"]
-DiscountType = Literal["PERCENT", "FIXED"]
-PromotionStatus = Literal["ACTIVE", "UPCOMING", "ENDED", "DRAFT"]
 SupportCategory = Literal["BOOKING", "COURT_ISSUE", "PAYMENT", "OTHER"]
 
 
@@ -39,7 +37,6 @@ class AccountStatsDto(BaseModel):
 class AccountOverviewDto(BaseModel):
     profile: ProfileDto
     stats: AccountStatsDto
-    activePromotionsCount: int
 
 
 class ProfileUpdateRequest(StrictDto):
@@ -70,90 +67,6 @@ class ProfileUpdateRequest(StrictDto):
         if not digits.isdigit() or not (9 <= len(digits) <= 15):
             raise ValueError("Số điện thoại phải gồm 9 đến 15 chữ số.")
         return cleaned
-
-
-class PromotionDetails(BaseModel):
-    id: UUID
-    title: str
-    description: str | None
-    discountType: DiscountType
-    discountValue: str
-    minOrderVnd: str
-    venueName: str
-    courtScope: str
-    timeWindow: str
-    perCustomerLimit: int
-    startDate: str
-    endDate: str
-    status: PromotionStatus
-
-
-class CustomerPromotionDto(PromotionDetails):
-    remaining: int
-
-
-class OwnerPromotionDto(PromotionDetails):
-    totalQuantity: int
-    usedCount: int
-    updatedAt: datetime
-
-
-class OwnerPromotionListDto(BaseModel):
-    items: list[OwnerPromotionDto]
-    totalUsed: int
-    activeCount: int
-    totalDiscountVnd: str
-
-
-class OwnerPromotionCreateRequest(StrictDto):
-    title: str = Field(min_length=1, max_length=150)
-    description: str | None = Field(default=None, max_length=2000)
-    discountType: DiscountType
-    discountValue: str = Field(pattern=r"^\d+$")
-    minOrderVnd: str = Field(default="0", pattern=r"^\d+$")
-    venueName: str = Field(min_length=1, max_length=150)
-    courtScope: str = Field(min_length=1, max_length=150)
-    timeWindow: str = Field(min_length=1, max_length=50)
-    totalQuantity: int = Field(gt=0, le=100000)
-    perCustomerLimit: int = Field(default=1, gt=0, le=1000)
-    startDate: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
-    endDate: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
-    status: PromotionStatus = "ACTIVE"
-
-    @field_validator("title", "venueName", "courtScope", "timeWindow")
-    @classmethod
-    def trim_required(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not cleaned:
-            raise ValueError("Trường này không được để trống.")
-        return cleaned
-
-    @model_validator(mode="after")
-    def validate_business_rules(self) -> "OwnerPromotionCreateRequest":
-        amount = int(self.discountValue)
-        if amount <= 0:
-            raise ValueError("Mức giảm giá phải lớn hơn 0.")
-        if self.discountType == "PERCENT" and amount > 100:
-            raise ValueError("Mức giảm theo phần trăm không vượt quá 100%.")
-        if self.endDate < self.startDate:
-            raise ValueError("Ngày kết thúc không được trước ngày bắt đầu.")
-        return self
-
-
-class OwnerPromotionUpdateRequest(StrictDto):
-    title: str | None = Field(default=None, min_length=1, max_length=150)
-    description: str | None = Field(default=None, max_length=2000)
-    discountType: DiscountType | None = None
-    discountValue: str | None = Field(default=None, pattern=r"^\d+$")
-    minOrderVnd: str | None = Field(default=None, pattern=r"^\d+$")
-    venueName: str | None = Field(default=None, min_length=1, max_length=150)
-    courtScope: str | None = Field(default=None, min_length=1, max_length=150)
-    timeWindow: str | None = Field(default=None, min_length=1, max_length=50)
-    totalQuantity: int | None = Field(default=None, gt=0, le=100000)
-    perCustomerLimit: int | None = Field(default=None, gt=0, le=1000)
-    startDate: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
-    endDate: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
-    status: PromotionStatus | None = None
 
 
 class SupportTicketCreateRequest(StrictDto):

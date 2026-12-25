@@ -33,15 +33,28 @@ class Firebase:
 
     def send(self, message: Message) -> Outcome:
         key = str(message.notification_id)
-        # Android renders the notification when the JS process is not running.
+        # Both platforms render the notification without a running JS process.
         payload = {
             "token": message.token,
             "notification": {"title": message.title, "body": message.body[:400]},
             "data": {"notificationId": key, "recipientId": str(message.recipient_id)},
+            "apns": {
+                "headers": {
+                    "apns-push-type": "alert",
+                    "apns-priority": "10",
+                    "apns-collapse-id": key,
+                },
+                "payload": {"aps": {"sound": "default"}},
+            },
             "android": {
                 "priority": "HIGH",
                 "ttl": "3600s",
-                "notification": {"channel_id": "shuttle", "sound": "default", "tag": key},
+                "notification": {
+                    "channel_id": "shuttle",
+                    "sound": "default",
+                    "default_vibrate_timings": True,
+                    "tag": key,
+                },
             },
         }
         response = self.http.post(

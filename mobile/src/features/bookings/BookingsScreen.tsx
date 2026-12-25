@@ -19,10 +19,12 @@ const tabKeys: Record<Tab, string> = { upcoming: 'bookings.upcoming', past: 'boo
 const statusKeys = { CONFIRMED: 'bookings.statusConfirmed', PENDING_PAYMENT: 'bookings.statusPending', CANCELLED: 'bookings.statusCancelled' };
 function monthLabel(s: string, prefix: string) {
   const [year, m] = vietnamDateKey(new Date(s)).split('-');
+  if (!m) return '—';
   return `${prefix} ${m} · ${year}`;
 }
 function relative(s: string, future: boolean) {
   const minutes = Math.ceil(Math.abs(Date.parse(s) - Date.now()) / 60000);
+  if (!Number.isFinite(minutes)) return '';
   const amount = minutes < 60 ? minutes + ' phút' : minutes < 1440 ? Math.floor(minutes / 60) + ' giờ' : Math.floor(minutes / 1440) + ' ngày';
   return future ? 'Còn ' + amount : amount + ' trước';
 }
@@ -41,7 +43,7 @@ function ScheduleCard({ item }: { item: Booking }) {
   const weekDay = new Date(localDay).getUTCDay();
   const weekday = weekDay === 0 ? 'CN' : 'Thứ ' + (weekDay + 1);
   const shortDate = localDay.slice(5).split('-').reverse().join('/');
-  const when = days === 0 ? t('bookings.today') : weekday + ', ' + shortDate;
+  const when = !localDay ? '—' : days === 0 ? t('bookings.today') : weekday + ', ' + shortDate;
   const timing = days > 0 ? days + ' ngày nữa' : date > now ? relative(item.startAt, true) : t('bookings.ongoing');
   let note = timing;
   if (cancelled) note = item.cancelledAt ? relative(item.cancelledAt, false) : '';
@@ -81,7 +83,7 @@ function PastCard({ item }: { item: Booking }) {
   const date = new Date(item.startAt);
   const shortDate = vietnamDateKey(date).slice(5).split('-').reverse().join('/');
   const length = Math.round((Date.parse(item.endAt) - date.getTime()) / 60000);
-  const duration = length < 60 ? length + ' phút' : Math.floor(length / 60) + 'g' + (length % 60 || '');
+  const duration = !Number.isFinite(length) ? '—' : length < 60 ? length + ' phút' : Math.floor(length / 60) + 'g' + (length % 60 || '');
   const { compact } = usePageLayout();
   const { review, canReview } = item;
   function openReview() {

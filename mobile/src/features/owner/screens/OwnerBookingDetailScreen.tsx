@@ -1,5 +1,5 @@
 import { SectionTitle } from '@/components/CourtDetails';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -8,6 +8,7 @@ import { detailHeading, fontFamily, radius, touchTarget } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { messagesApi, messageInboxKey } from '@/features/messages/api';
 import { useOwner } from '../OwnerProvider';
 import { useSession } from '@/features/auth/SessionProvider';
 
@@ -73,15 +74,11 @@ export function OwnerBookingDetailScreen() {
     }
   }
 
-  async function handleSms() {
-    if (!detail?.customerPhone) return;
-    const smsUrl = `sms:${detail.customerPhone.replace(/\s+/g, '')}`;
-    try {
-      await Linking.openURL(smsUrl);
-    } catch {
-      setNotice(`Nhắn tin tới ${detail.customerName}`);
-    }
-  }
+  const client = useQueryClient();
+  const chat = useMutation({
+    mutationFn: () => messagesApi.openVenue(session!.accessToken, detail!.venueId, detail!.id),
+    onError: error => setNotice(error.message),
+  });
 
   const statusLabel =
     detail?.status === 'CONFIRMED'
@@ -129,16 +126,22 @@ export function OwnerBookingDetailScreen() {
               <Text style={styles.customerName}>{detail.customerName}</Text>
               <Text style={styles.customerPhone}>{detail.customerPhone}</Text>
             </View>
-            <Pressable
+            {!!detail.customerPhone && <Pressable
               onPress={handleCall}
               style={styles.actionCircle}
               accessibilityRole="button"
               accessibilityLabel="Gọi điện cho khách"
             >
               <Icon source="phone-outline" size={18} color={colors.primary} />
-            </Pressable>
+            </Pressable>}
             <Pressable
-              onPress={handleSms}
+              disabled={chat.isPending}
+              onPress={() => chat.mutate(undefined, {
+                onSuccess: ({ id: conversationId }) => {
+                  void client.invalidateQueries({ queryKey: messageInboxKey(session!.userId, 'owner') });
+                  router.push({ pathname: '/messages/[conversationId]', params: { conversationId } });
+                },
+              })}
               style={styles.actionCircle}
               accessibilityRole="button"
               accessibilityLabel="Nhắn tin cho khách"

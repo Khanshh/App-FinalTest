@@ -19,6 +19,7 @@ it('renders the admin navigation links including revenue', () => {
     ['Chủ sân', '/admin/owners'],
     ['Người dùng', '/admin/users'],
     ['Doanh thu', '/admin/revenue'],
+    ['Hỗ trợ', '/admin/support'],
     ['Tài khoản', '/admin'],
   ]);
 });

@@ -12,21 +12,6 @@ import { SessionProvider, useSession } from './SessionProvider';
 jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn(), setItemAsync: jest.fn(), deleteItemAsync: jest.fn(),
 }));
-jest.mock('react-native-paper-dates', () => {
-  const { Pressable, Text } = jest.requireActual('react-native');
-  return {
-    en: {}, registerTranslation: jest.fn(),
-    DatePickerModal: ({ date, onDismiss, onConfirm }: {
-      date: Date; onDismiss: () => void; onConfirm: (result: { date: Date }) => void;
-    }) => <>
-      <Pressable accessibilityLabel="Đóng" onPress={onDismiss} />
-      <Pressable onPress={() => onConfirm({ date: new Date(date.getFullYear(), date.getMonth(), 29) })}>
-        <Text>29</Text>
-      </Pressable>
-    </>,
-  };
-});
-
 jest.mock('./api', () => ({ renewSession: jest.fn(), revokeSession: jest.fn() }));
 jest.mock('@/features/account/api', () => ({ updateAccountProfile: jest.fn() }));
 jest.mock('@/features/owner/api', () => ({
@@ -105,7 +90,7 @@ it('resumes unfinished registration and continues only after the profile is save
   expect(updateAccountProfile).not.toHaveBeenCalled();
   await fireEvent.changeText(screen.getByLabelText('Ngày sinh'), '28/02/2000');
   await fireEvent.press(screen.getByLabelText('Chọn ngày sinh'));
-  await fireEvent.press(await screen.findByLabelText('Đóng'));
+  await fireEvent.press(await screen.findByText('Đóng'));
   expect(screen.getByLabelText('Ngày sinh')).toHaveDisplayValue('28/02/2000');
   await fireEvent.press(screen.getByLabelText('Chọn ngày sinh'));
   await fireEvent.press(await screen.findByText('29'));

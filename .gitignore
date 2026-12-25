@@ -17,6 +17,7 @@ Desktop.ini
 
 # Firebase Android config and backend credentials
 google-services.json
+GoogleService-Info.plist
 *firebase-adminsdk*.json
 firebase-service-account*.json
 firebase-admin*.json

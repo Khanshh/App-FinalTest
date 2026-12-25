@@ -24,6 +24,28 @@ function isProblemDetails(value: unknown): value is ProblemDetails {
     typeof data.code === 'string';
 }
 
+function validationMessage(problem: ProblemDetails) {
+  const field = Array.isArray(problem.fieldErrors) ? problem.fieldErrors[0]?.field : undefined;
+  switch (field) {
+    case 'avatarUrl':
+    case 'file':
+    case 'mediaAssetIds':
+      return 'Không thể nhận ảnh. Hãy chọn lại ảnh và thử lại.';
+    case 'startsAt':
+    case 'endsAt':
+    case 'date':
+      return 'Ngày hoặc giờ không hợp lệ. Hãy chọn lại khung giờ.';
+    case 'dateOfBirth':
+      return 'Hãy kiểm tra lại ngày sinh.';
+    case 'phone':
+      return 'Số điện thoại phải gồm 9 đến 15 chữ số.';
+    case 'fullName':
+      return 'Họ tên không được vượt quá 100 ký tự.';
+    default:
+      return /^invalid\b/i.test(problem.detail.trim()) ? 'Vui lòng kiểm tra lại dữ liệu đã nhập.' : problem.detail;
+  }
+}
+
 export function normalizeApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
   if (!isAxiosError(error)) {
@@ -34,7 +56,8 @@ export function normalizeApiError(error: unknown): ApiError {
     // Do not render arbitrary server responses (HTML, stack traces or internal errors).
     const message = error.response.status >= 500
       ? 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.'
-      : problem?.detail || 'Yêu cầu chưa được thực hiện. Vui lòng thử lại.';
+      : problem?.code === 'VALIDATION_ERROR' ? validationMessage(problem)
+        : problem?.detail || 'Yêu cầu chưa được thực hiện. Vui lòng thử lại.';
     const retry = Number(error.response.headers?.['retry-after']);
     return new ApiError(message, 'http', error.response.status, problem,
       Number.isFinite(retry) && retry > 0 ? retry : undefined);

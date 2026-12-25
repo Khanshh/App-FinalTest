@@ -21,6 +21,7 @@ import { messageInboxKey, messagesApi } from '@/features/messages/api';
 import { fontFamily, fontSize, iconSize, radius, spacing, touchTarget, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { fetchVenueDetail, venueDetailKey } from '../api';
+import { VenueReviews } from '../VenueReviews';
 import { CourtPhoto } from '../CourtPhoto';
 import { formatVnd } from '../searchLogic';
 
@@ -272,6 +273,7 @@ export function VenueDetailScreen() {
           {venue.reviewCount > 0 ? `${venue.rating.toFixed(1)}/5 · ${venue.reviewCount} đánh giá` : 'Chưa có đánh giá'}
         </Text>
       </View>
+      <VenueReviews key={venue.id} venueId={venue.id} />
     </Screen>
   );
 }

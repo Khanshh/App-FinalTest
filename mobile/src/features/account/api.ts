@@ -1,8 +1,5 @@
 import { http } from '@/lib/http';
 import type {
-  CustomerPromotion,
-  OwnerPromotion,
-  PromotionStatus,
   SupportCategory,
   SupportTicket,
   UserProfile,
@@ -19,9 +16,9 @@ export async function fetchBookingStats(accessToken: string, signal: AbortSignal
   return data.stats;
 }
 
-export async function fetchAccountProfile(accessToken: string): Promise<UserProfile> {
+export async function fetchAccountProfile(accessToken: string, signal?: AbortSignal): Promise<UserProfile> {
   const { data } = await http.get('/account/profile', {
-    headers: authHeader(accessToken),
+    headers: authHeader(accessToken), signal,
   });
   return {
     userId: data.userId,
@@ -65,52 +62,6 @@ export async function updateAccountProfile(
     roles: data.roles ?? [],
     isOwner: Boolean(data.isOwner),
   };
-}
-
-export async function fetchCustomerPromotions(accessToken: string, signal?: AbortSignal) {
-  const { data } = await http.get<CustomerPromotion[]>('/promotions', {
-    headers: authHeader(accessToken), signal,
-  });
-  return data;
-}
-
-export async function fetchOwnerPromotions(
-  accessToken: string,
-  status?: PromotionStatus,
-  signal?: AbortSignal,
-): Promise<{
-  items: OwnerPromotion[];
-  totalUsed: number;
-  activeCount: number;
-  totalDiscountVnd: string;
-}> {
-  const { data } = await http.get('/owner/promotions', {
-    params: status ? { status } : undefined,
-    headers: authHeader(accessToken),
-    signal,
-  });
-  return data;
-}
-
-export async function createOwnerPromotion(
-  accessToken: string,
-  payload: Omit<OwnerPromotion, 'id' | 'usedCount' | 'updatedAt'>,
-): Promise<OwnerPromotion> {
-  const { data } = await http.post<OwnerPromotion>('/owner/promotions', payload, {
-    headers: authHeader(accessToken),
-  });
-  return data;
-}
-
-export async function updateOwnerPromotion(
-  accessToken: string,
-  id: string,
-  payload: Partial<Omit<OwnerPromotion, 'id' | 'usedCount' | 'updatedAt'>>,
-): Promise<OwnerPromotion> {
-  const { data } = await http.patch<OwnerPromotion>(`/owner/promotions/${id}`, payload, {
-    headers: authHeader(accessToken),
-  });
-  return data;
 }
 
 export async function submitSupportTicket(

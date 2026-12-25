@@ -1,11 +1,11 @@
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 
-from sqlalchemy import String, and_, case, cast, func, or_, select, true
+from sqlalchemy import String, and_, case, cast, func, or_, select, true, update
 from sqlalchemy.orm import Session
 
 from app.booking.availability import VENUE_TIME_ZONE, build_slots, occupied_bookings
-from app.booking.models import Booking, PaymentAttempt
+from app.booking.models import Booking, BookingSlot, PaymentAttempt
 from app.booking.schemas import (
     BookingDetail,
     BookingItem,
@@ -110,6 +110,11 @@ def cancel_customer_booking(
         )
     booking.status = "CANCELLED"
     booking.cancelled_at = now
+    db.execute(
+        update(BookingSlot)
+        .where(BookingSlot.booking_id == booking_id, BookingSlot.released_at.is_(None))
+        .values(released_at=now)
+    )
     db.flush()
     detail = customer_booking_detail(db, customer_id, booking_id, now)
     db.commit()

@@ -111,3 +111,34 @@ test('a cold-start tap resolves the booking once and ignores a different account
     pathname: '/booking/[bookingId]', params: { bookingId: 'booking' },
   });
 });
+
+test('a stale Android tap after opt-out does not navigate or mark notifications read', async () => {
+  jest.mocked(Notifications.getLastNotificationResponse).mockReturnValue(response('alice'));
+  const view = await renderHook(() => usePushNotifications(session, false));
+  await waitFor(() => expect(view.result.current).toBe('off'));
+  expect(notificationsApi.read).not.toHaveBeenCalled();
+  expect(router.push).not.toHaveBeenCalled();
+});
+
+test('a disabled Android notification channel unregisters the device', async () => {
+  jest.mocked(Notifications.setNotificationChannelAsync).mockResolvedValueOnce({
+    importance: 0, // Android IMPORTANCE_NONE
+  } as Notifications.NotificationChannel);
+  const view = await renderHook(() => usePushNotifications(session, true));
+  await waitFor(() => expect(view.result.current).toBe('blocked'));
+  expect(notificationsApi.unregister).toHaveBeenCalledWith('access');
+  expect(notificationsApi.register).not.toHaveBeenCalled();
+});
+
+test('opens a new message from a cold start and configures the Android channel', async () => {
+  jest.mocked(Notifications.getLastNotificationResponse).mockReturnValue(response('alice'));
+  jest.mocked(notificationsApi.read).mockResolvedValue({
+    targetKind: 'conversation', targetId: 'thread',
+  } as InboxNotification);
+  await renderHook(() => usePushNotifications(session, true));
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith({
+    pathname: '/messages/[conversationId]', params: { conversationId: 'thread' },
+  }));
+  expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledWith('shuttle',
+    expect.objectContaining({ importance: 4, sound: 'default', enableVibrate: true }));
+});

@@ -1,36 +1,24 @@
 from typing import Annotated
-from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.account.schemas import (
     AccountOverviewDto,
-    CustomerPromotionDto,
-    OwnerPromotionCreateRequest,
-    OwnerPromotionDto,
-    OwnerPromotionListDto,
-    OwnerPromotionUpdateRequest,
     ProfileDto,
     ProfileUpdateRequest,
-    PromotionStatus,
     SupportTicketCreateRequest,
     SupportTicketDto,
 )
 from app.account.service import (
-    ForbiddenError,
     ResourceNotFoundError,
     ValidationRuleError,
-    create_owner_promotion,
     create_support_ticket,
     get_account_overview,
     get_profile,
-    list_customer_promotions,
-    list_owner_promotions,
     list_support_tickets,
-    update_owner_promotion,
     update_profile,
 )
 from app.api.routes.otp import problem
@@ -93,79 +81,6 @@ def patch_profile(body: ProfileUpdateRequest, response: Response, db: Database, 
         return problem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy tài khoản.")
     except SQLAlchemyError:
         return problem(503, "ACCOUNT_UNAVAILABLE", "Tạm thời chưa thể cập nhật thông tin cá nhân.")
-
-
-@router.get("/promotions", response_model=list[CustomerPromotionDto])
-def get_customer_promotions(response: Response, db: Database, bearer: Bearer):
-    user = _resolve_user(db, bearer)
-    if isinstance(user, Response):
-        return user
-    response.headers["Cache-Control"] = "no-store"
-    try:
-        return list_customer_promotions(db)
-    except SQLAlchemyError:
-        return problem(503, "ACCOUNT_UNAVAILABLE", "Tạm thời chưa thể tải danh sách ưu đãi.")
-
-
-@router.get("/owner/promotions", response_model=OwnerPromotionListDto)
-def get_owner_promotions(
-    response: Response,
-    db: Database,
-    bearer: Bearer,
-    status: Annotated[PromotionStatus | None, Query()] = None,
-):
-    user = _resolve_user(db, bearer)
-    if isinstance(user, Response):
-        return user
-    response.headers["Cache-Control"] = "no-store"
-    try:
-        return list_owner_promotions(db, user, status=status)
-    except ForbiddenError:
-        return problem(403, "FORBIDDEN", "Chỉ chủ sân đã duyệt mới có thể xem ưu đãi của sân.")
-    except SQLAlchemyError:
-        return problem(503, "ACCOUNT_UNAVAILABLE", "Tạm thời chưa thể tải danh sách ưu đãi.")
-
-
-@router.post("/owner/promotions", response_model=OwnerPromotionDto, status_code=201)
-def post_owner_promotion(
-    body: OwnerPromotionCreateRequest, response: Response, db: Database, bearer: Bearer
-):
-    user = _resolve_user(db, bearer)
-    if isinstance(user, Response):
-        return user
-    response.headers["Cache-Control"] = "no-store"
-    try:
-        return create_owner_promotion(db, user, body)
-    except ForbiddenError:
-        return problem(403, "FORBIDDEN", "Chỉ chủ sân đã duyệt mới có thể tạo ưu đãi.")
-    except ValidationRuleError as exc:
-        return problem(400, "VALIDATION_ERROR", exc.detail)
-    except SQLAlchemyError:
-        return problem(503, "ACCOUNT_UNAVAILABLE", "Tạm thời chưa thể tạo chương trình ưu đãi.")
-
-
-@router.patch("/owner/promotions/{promotion_id}", response_model=OwnerPromotionDto)
-def patch_owner_promotion(
-    promotion_id: UUID,
-    body: OwnerPromotionUpdateRequest,
-    response: Response,
-    db: Database,
-    bearer: Bearer,
-):
-    user = _resolve_user(db, bearer)
-    if isinstance(user, Response):
-        return user
-    response.headers["Cache-Control"] = "no-store"
-    try:
-        return update_owner_promotion(db, user, promotion_id, body)
-    except ForbiddenError:
-        return problem(403, "FORBIDDEN", "Chỉ chủ sân đã duyệt mới có thể chỉnh sửa ưu đãi.")
-    except ResourceNotFoundError:
-        return problem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy ưu đãi thuộc quyền sở hữu.")
-    except ValidationRuleError as exc:
-        return problem(400, "VALIDATION_ERROR", exc.detail)
-    except SQLAlchemyError:
-        return problem(503, "ACCOUNT_UNAVAILABLE", "Tạm thời chưa thể cập nhật ưu đãi.")
 
 
 @router.post("/support/tickets", response_model=SupportTicketDto, status_code=201)

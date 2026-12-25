@@ -8,7 +8,7 @@ import { PersonalInfoScreen } from './PersonalInfoScreen';
 const mockSave = jest.fn();
 jest.mock('../AccountProvider', () => ({
   useAccount: () => ({
-    profile: { fullName: '', phone: '', dateOfBirth: '', area: '', email: '', avatarUrl: null },
+    profile: { fullName: '', phone: '', dateOfBirth: '', area: '', email: 'long.address.for.testing.scroll@gmail.com', avatarUrl: null },
     saveProfile: mockSave, t: (key: string) => key,
   }),
 }));
@@ -16,7 +16,7 @@ jest.mock('@/features/auth/SessionProvider', () => ({
   useSession: () => ({ session: { userId: 'me', accessToken: 'token' } }),
 }));
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
-jest.mock('@/lib/media', () => ({ uploadImage: jest.fn(), privateImage: () => undefined }));
+jest.mock('@/lib/media', () => ({ preparePhoto: async (asset: unknown) => asset, uploadImage: jest.fn(), privateImage: () => undefined }));
 
 it('saves only the uploaded avatar without requiring a phone number, and respects picker cancellation', async () => {
   const picker = jest.mocked(ImagePicker.launchImageLibraryAsync);
@@ -29,4 +29,14 @@ it('saves only the uploaded avatar without requiring a phone number, and respect
   await fireEvent.press(screen.getByText('profile.changePhoto'));
   await waitFor(() => expect(mockSave).toHaveBeenCalledWith({ avatarUrl: '/api/v1/media/asset-id' }));
   expect(uploadImage).toHaveBeenCalledWith('token', 'file:///avatar.png', 'avatar');
+});
+
+it('shows the full email and lets a user jump to a birth year', async () => {
+  await render(<PaperProvider><PersonalInfoScreen /></PaperProvider>);
+  expect(screen.getAllByText('long.address.for.testing.scroll@gmail.com')).toHaveLength(2);
+  await fireEvent.press(screen.getByText('profile.dob'));
+  await fireEvent.press(await screen.findByLabelText('Chọn năm sinh'));
+  await fireEvent.press(await screen.findByText('1996'));
+  await fireEvent.press(await screen.findByText('15'));
+  expect(await screen.findByText(/^15\/\d{2}\/1996$/)).toBeTruthy();
 });

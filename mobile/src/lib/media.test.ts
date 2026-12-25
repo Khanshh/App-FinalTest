@@ -1,6 +1,6 @@
 import { env } from '@/config/env';
 import { http } from './http';
-import { courtImage, privateImage, uploadImage, uploadSelection } from './media';
+import { courtImage, privateImage, uploadImage, uploadMedia, uploadSelection } from './media';
 
 const id = '6cb573e7-f4a8-4361-a9fd-2f9933bbb475';
 const path = '/api/v1/media/' + id;
@@ -33,4 +33,16 @@ it('uploads device photos and keeps already uploaded images in order', async () 
 it('does not save a local path when the media response is invalid', async () => {
   jest.spyOn(http, 'post').mockResolvedValue({ data: { url: 'file:///cache.jpg' } });
   await expect(uploadImage('test', 'file:///avatar.png', 'avatar')).rejects.toThrow('ảnh hợp lệ');
+});
+
+it('submits chat photos as multipart without an avatar purpose, and validates the returned id', async () => {
+  const post = jest.spyOn(http, 'post').mockResolvedValue({ data: { id, url: path } });
+  const image = { uri: 'file:///photo.jpg', name: 'photo.jpg', type: 'image/jpeg' };
+  await expect(uploadMedia('test', image)).resolves.toEqual({ id, url: path });
+  expect(post).toHaveBeenCalledWith('/media', expect.any(FormData), expect.objectContaining({
+    params: undefined,
+    headers: { Authorization: 'Bearer test', 'Content-Type': 'multipart/form-data' },
+  }));
+  post.mockResolvedValueOnce({ data: { id: 'other', url: path } });
+  await expect(uploadMedia('test', image)).rejects.toThrow('ảnh hợp lệ');
 });

@@ -4,6 +4,7 @@ import { Image, StyleSheet, Text, TextInput, View, useWindowDimensions, type Ima
 import { MotionPressable as Pressable } from '@/components/Motion';
 import { Button, Icon } from 'react-native-paper';
 
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { Screen } from '@/components/Screen';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { detailHeading, fontFamily, useDesignColors } from '@/theme/theme';
@@ -111,17 +112,13 @@ export function BookingSummary({ quote, players, onPlayersChange, busy }: {
   );
 }
 
-export function Booker({ name, phone }: { name: string; phone?: string }) {
+export function Booker({ name, phone, avatarUrl, token }: { name: string; phone?: string; avatarUrl?: string | null; token?: string }) {
   const colors = useDesignColors();
-  const words = name.trim().split(/\s+/);
-  const initials = (words.length > 1 ? words[0][0] + words[words.length - 1][0] : name.slice(0, 2)).toUpperCase();
   return (
     <>
       <BookingText strong size={16}>Người đặt sân</BookingText>
       <View style={[styles.booker, { borderColor: colors.line }]}>
-        <View style={[styles.avatar, { backgroundColor: colors.accentSoft }]}>
-          <BookingText strong tone="accent" size={13}>{initials}</BookingText>
-        </View>
+        <ProfileAvatar size={32} name={name} url={avatarUrl} token={token} />
         <View style={styles.grow}>
           <BookingText strong size={13}>{name}</BookingText>
           {phone && <BookingText tone="muted" size={13}>{phone}</BookingText>}
@@ -135,13 +132,6 @@ export function CheckoutDetails({ onQr, disabled }: { onQr: () => void; disabled
   const colors = useDesignColors();
   return (
     <>
-      <View accessible accessibilityRole="button" accessibilityState={{ disabled: true }}
-        accessibilityLabel="Thêm mã ưu đãi, chưa khả dụng" style={[styles.voucher, { borderColor: colors.line }]}>
-        <View style={[styles.voucherIcon, { backgroundColor: colors.accentSoft }]}>
-          <Icon source="ticket-percent-outline" size={15} color={colors.accent} />
-        </View>
-        <BookingText tone="muted" size={13} style={styles.grow}>Ưu đãi · Chưa khả dụng</BookingText>
-      </View>
       <Pressable disabled={disabled} accessibilityState={{ disabled }} accessibilityHint="Xác nhận giữ chỗ để mở QR sau khi đăng nhập" accessibilityRole="button" accessibilityLabel="Mã QR thanh toán" onPress={onQr}
         style={[styles.qrPreview, { backgroundColor: colors.surface }]}>
         <View style={styles.qrThumbnail}>
@@ -307,10 +297,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3, paddingVertical: 0, borderBottomWidth: 1 },
   booker: { borderWidth: 1, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12,
     flexDirection: 'row', alignItems: 'center', gap: 10 },
-  avatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  voucher: { minHeight: 50, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 7,
-    flexDirection: 'row', alignItems: 'center', gap: 10 },
-  voucherIcon: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   qrPreview: { borderRadius: 16, padding: 12, gap: 12, flexDirection: 'row', alignItems: 'center' },
   qrThumbnail: { width: 64, height: 64, borderRadius: 14, backgroundColor: '#FFFFFF',
     alignItems: 'center', justifyContent: 'center' },

@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { PaperProvider } from 'react-native-paper';
 
 import { lightTheme } from '@/theme/theme';
 import { PreferencesProvider } from '../PreferencesProvider';
 import { AccountProvider } from '../AccountProvider';
+import { fetchAccountProfile } from '../api';
 import { AccountScreen } from './AccountScreen';
 
 const mockPush = jest.fn();
@@ -38,12 +39,6 @@ jest.mock('../api', () => ({
     roles: ['CUSTOMER', 'OWNER'],
     isOwner: true,
   }),
-  fetchOwnerPromotions: jest.fn().mockResolvedValue({
-    items: [],
-    totalUsed: 0,
-    activeCount: 0,
-    totalDiscountVnd: '0',
-  }),
 }));
 
 jest.mock('@/features/auth/SessionProvider', () => ({
@@ -55,7 +50,11 @@ jest.mock('@/features/auth/SessionProvider', () => ({
 }));
 
 describe('AccountScreen', () => {
-  it('renders customer overview with role badge and settings navigation', async () => {
+  it.each([false, true])('shows customer actions for isOwner=%s', async isOwner => {
+    if (!isOwner) {
+      const profile = await fetchAccountProfile('test');
+      jest.mocked(fetchAccountProfile).mockResolvedValueOnce({ ...profile, isOwner: false, roles: ['CUSTOMER'] });
+    }
     await render(
       <PaperProvider theme={lightTheme} settings={{ icon: () => null }}>
         <QueryClientProvider client={createTestClient()}>
@@ -67,13 +66,18 @@ describe('AccountScreen', () => {
     );
 
     expect(screen.getAllByText('Tài khoản').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Đăng ký làm chủ sân')).toBeTruthy();
+    expect(await screen.findByText('Nguyễn Minh')).toBeTruthy();
+    if (isOwner) {
+      expect(screen.getByText('Xem chế độ Chủ sân')).toBeTruthy();
+      expect(screen.queryByText('Đăng ký làm chủ sân')).toBeNull();
+    } else {
+      expect(screen.getByText('Đăng ký làm chủ sân')).toBeTruthy();
+    }
     expect(screen.getByText('Cài đặt ứng dụng')).toBeTruthy();
     expect(screen.getByText('Trợ giúp & hỗ trợ')).toBeTruthy();
     expect(await screen.findByText('17')).toBeTruthy();
     expect(screen.getByText('Đăng xuất')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Ưu đãi của tôi'));
-    expect(mockPush).toHaveBeenCalledWith('/account/my-promotions');
+    expect(screen.queryByText('Ưu đãi của tôi')).toBeNull();
   });
 
   it('renders owner overview when forcedRole is OWNER', async () => {
@@ -89,6 +93,6 @@ describe('AccountScreen', () => {
 
     expect(await screen.findByText('Chủ sân đã duyệt')).toBeTruthy();
     expect(screen.queryByText('Mã QR nhận tiền')).toBeNull();
-    expect(screen.getByText('Ưu đãi của sân')).toBeTruthy();
+    expect(screen.queryByText('Ưu đãi của sân')).toBeNull();
   });
 });

@@ -10,7 +10,7 @@ from PIL import Image
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from app.booking.models import Booking
+from app.booking.models import Booking, BookingSlot
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.identity.models import AuthSession, User
@@ -38,7 +38,7 @@ def test_my_bookings_tabs_counts_and_ownership(test_database_url, tmp_path, monk
                 db.flush()
                 return obj.id
 
-            customer = add(User, email=f"{uuid4()}@gmail.com")
+            customer = add(User, full_name="An", email=f"{uuid4()}@gmail.com")
             other = add(User, email=f"{uuid4()}@gmail.com")
             token = uuid4().hex
             expires = datetime.now(UTC) + timedelta(hours=1)
@@ -77,6 +77,15 @@ def test_my_bookings_tabs_counts_and_ownership(test_database_url, tmp_path, monk
                 )
 
             ongoing = book("CONFIRMED", 1)
+            db.add(
+                BookingSlot(
+                    booking_id=ongoing,
+                    court_id=court,
+                    starts_at=now - timedelta(hours=1),
+                    ends_at=now + timedelta(seconds=1),
+                    hourly_price_vnd=100000,
+                )
+            )
             eligible = book("CONFIRMED", 0)
             unpaid = book("PENDING_PAYMENT", -1)
             reviewed = book("CONFIRMED", -2)
@@ -208,6 +217,37 @@ def test_my_bookings_tabs_counts_and_ownership(test_database_url, tmp_path, monk
                 assert result["tags"] == [tags[0]] and result["media"] == files
                 assert result["isAnonymous"] and result["comment"] == body["comment"]
                 assert client.get(review_path).json() == result
+                public = f"/api/v1/venues/{venue}/reviews"
+                assert client.get(public).status_code == 404
+                site = db.get(Venue, venue)
+                site.address, site.contact_phone = "Test", "0900000000"
+                site.opening_hour, site.closing_hour = 6, 22
+                db.flush()
+                client.headers.pop("Authorization")
+                listing = client.get(public, params={"size": 1}).json()
+                assert listing["totalElements"] == 2
+                second = client.get(public, params={"size": 1, "page": 1}).json()
+                items = listing["items"] + second["items"]
+                anonymous = next(item for item in items if item["rating"] == 5)
+                assert anonymous["authorName"] is None and anonymous["tags"] == [tags[0]]
+                assert anonymous["courtName"] == "Court 2"
+                assert anonymous["attachments"] == [
+                    {"position": i, "mimeType": f["mimeType"]} for i, f in enumerate(files, 1)
+                ]
+                attachment = f"{public}/{anonymous['id']}/attachments"
+                assert client.get(f"{attachment}/1").content == mp4.getvalue()
+                assert client.get(f"{attachment}/2").content == png.getvalue()
+                assert client.get(f"{public}/{review}/attachments/1").status_code == 404
+                assert client.get(f"{attachment}/6").status_code == 422
+                assert client.get(files[0]["url"]).status_code == 401
+                site.address = None
+                db.flush()
+                assert client.get(f"{attachment}/1").status_code == 404
+                site.address = "Test"
+                db.flush()
+                assert next(item for item in items if item["rating"] == 4)["authorName"] == "An"
+                assert all("bookingId" not in item and "media" not in item for item in items)
+                client.headers["Authorization"] = f"Bearer {token}"
                 assert client.post(review_path, json=body).status_code == 409
                 assert fetch(tab="past", reviewStatus="pending")["pendingReviewCount"] == 0
                 client.headers["Authorization"] = f"Bearer {other_token}"
@@ -221,6 +261,8 @@ def test_my_bookings_tabs_counts_and_ownership(test_database_url, tmp_path, monk
                 cancellation = client.post(f"{path}/{ongoing}/cancel")
                 assert cancellation.status_code == 200
                 assert cancellation.json()["status"] == "CANCELLED"
+                assert db.get(BookingSlot, ongoing).released_at == now
+                assert client.post(f"{path}/{ongoing}/cancel").status_code == 409
                 assert fetch()["items"] == []
                 assert {r["id"] for r in fetch(tab="cancelled")["items"]} == {
                     str(cancelled),
@@ -249,6 +291,7 @@ def test_cancel_booking_moves_from_upcoming_to_cancelled():
     db.scalar.return_value = booking
     detail = {
         "bookingCode": "B1",
+        "venueId": uuid4(),
         "venueName": "A",
         "address": None,
         "contactPhone": None,

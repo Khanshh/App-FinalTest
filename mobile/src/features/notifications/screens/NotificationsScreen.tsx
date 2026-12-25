@@ -14,10 +14,10 @@ import { ApiError } from '@/lib/http';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { detailHeading, fontFamily, spacing, useDesignColors } from '@/theme/theme';
 import { inboxKey, notificationsApi, unreadQuery, type InboxNotification } from '../api';
-import { bookingTarget } from '../target';
+import { notificationTarget } from '../target';
 
 const icons: Record<string, string> = {
-  booking: 'calendar-check-outline', payment: 'check-circle-outline', promotion: 'ticket-percent-outline',
+  message: 'message-text-outline', booking: 'calendar-check-outline', payment: 'check-circle-outline',
   favorite: 'bell-outline', review: 'star-outline', system: 'creation-outline',
 };
 
@@ -28,6 +28,7 @@ function errorText(error: Error) {
 
 function timeLabel(value: string, today: Date) {
   const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '—';
   if (date.toDateString() === today.toDateString()) {
     return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
   }
@@ -134,7 +135,7 @@ export function NotificationsScreen() {
             renderSectionHeader={({ section }) => <View style={styles.group}><SectionTitle>{section.title}</SectionTitle></View>}
             renderItem={({ item }) => {
               const unread = item.readAt === null;
-              const target = bookingTarget(item);
+              const target = notificationTarget(item);
               const time = timeLabel(item.createdAt, today);
               return (
                 <View style={[styles.row, { padding: gap }, unread && styles.unreadRow]}>

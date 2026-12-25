@@ -54,7 +54,7 @@ def create_conversation(
     db: Database,
 ) -> ConversationCreateResponse:
     if body.kind == "VENUE":
-        conversation, created = create_venue_conversation(db, user, body.venue_id)
+        conversation, created = create_venue_conversation(db, user, body.venue_id, body.booking_id)
     else:
         conversation, created = create_support_conversation(db, user)
     if not created:
