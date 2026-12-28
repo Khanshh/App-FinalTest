@@ -3,6 +3,8 @@ import { Animated, Modal, StyleSheet, View, type GestureResponderEvent, type Ima
 import { IconButton } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
+
 type Point = { x: number; y: number };
 type Frame = { width: number; height: number };
 type Touch = Point & { span: number };
@@ -34,6 +36,7 @@ export function movePhoto(current: Point & { scale: number }, from: Touch, to: T
 }
 
 export function PhotoViewer({ source, onClose }: { source: ImageURISource; onClose: () => void }) {
+  const { t } = useOptionalTranslation();
   const frame = useRef<Frame>({ width: 1, height: 1 });
   const image = useRef<Frame>({ width: 1, height: 1 });
   const last = useRef<Touch | null>(null);
@@ -62,13 +65,13 @@ export function PhotoViewer({ source, onClose }: { source: ImageURISource; onClo
       apply({ scale: 1, x: 0, y: 0 });
     }} onStartShouldSetResponder={() => true} onResponderGrant={move} onResponderMove={move}
       onResponderRelease={() => { last.current = null; }} onResponderTerminate={() => { last.current = null; }}>
-      {failed ? <IconButton icon="refresh" iconColor="white" accessibilityLabel="Tải lại ảnh" onPress={() => setFailed(false)} /> :
-        <Animated.Image source={source} resizeMode="contain" resizeMethod="scale" accessibilityLabel="Ảnh toàn màn hình"
+      {failed ? <IconButton icon="refresh" iconColor="white" accessibilityLabel={t('photo.retry')} onPress={() => setFailed(false)} /> :
+        <Animated.Image source={source} resizeMode="contain" resizeMethod="scale" accessibilityLabel={t('photo.fullScreen')}
           onLoad={({ nativeEvent }) => { image.current = nativeEvent.source; }} onError={() => setFailed(true)}
           style={[StyleSheet.absoluteFill, { transform: [...offset.getTranslateTransform(), { scale }] }]} />}
     </View>
     <SafeAreaView pointerEvents="box-none" style={styles.toolbar}>
-      <IconButton icon="close" iconColor="white" containerColor="#202020" accessibilityLabel="Đóng ảnh" onPress={onClose} />
+      <IconButton icon="close" iconColor="white" containerColor="#202020" accessibilityLabel={t('photo.close')} onPress={onClose} />
     </SafeAreaView>
   </Modal>;
 }

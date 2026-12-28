@@ -1,20 +1,21 @@
-import { Canvas, Path } from '@shopify/react-native-skia';
-import { createContext, useContext, useEffect, useMemo, type ComponentRef, useState, type PropsWithChildren } from 'react';
+import { Canvas } from '@shopify/react-native-skia';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, type ComponentRef, type RefObject, useState, type PropsWithChildren } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions, type LayoutRectangle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
-import { court, fontFamily, useDesignColors } from '@/theme/theme';
+import { fontFamily, radius, useDesignColors } from '@/theme/theme';
 import { CourtPhoto } from '@/features/venues/CourtPhoto';
 import { Shuttle, unit, useQuiet } from './Flight';
 
 type Photo = { id: string; name: string; url?: string | null };
 type Node = ComponentRef<typeof View>;
 type Frame = LayoutRectangle;
+type PhotoFrames = { from: Frame; to: Frame };
 type Effect = { kind: 'review' | 'cancel'; from?: Frame } |
-  { kind: 'photo'; photo: Photo; from: Frame; to: Frame };
+  ({ kind: 'photo'; photo: Photo } & PhotoFrames);
 type Controller = {
   nodes: Map<string, Node>;
   start: (photo: Photo) => void;
-  arrive: (id: string, node: Node) => void;
+  arrive: (id: string, node: Node, animate: (frames: PhotoFrames | null) => void) => void;
   back: (id: string, node: Node) => void;
   finish: (kind: 'review' | 'cancel', node?: Node | null) => void;
 };
@@ -22,9 +23,9 @@ type Controller = {
 const Context = createContext<Controller | null>(null);
 export const useTransitions = () => useContext(Context);
 
-function measure(node: Node | undefined, action: (frame: Frame) => void) {
-  node?.measureInWindow((x,y,width,height) => {
-    if (width > 0 && height > 0 && y+height > 0) action({ x,y,width,height });
+function measure(node: Node, action: (frame?: Frame) => void) {
+  node.measure((_x, _y, width, height, x, y) => {
+    action(width > 0 && height > 0 && y + height > 0 ? { x, y, width, height } : undefined);
   });
 }
 
@@ -40,13 +41,13 @@ function createController(show: (effect: Effect) => void): Controller {
       active = entry;
       measure(source, frame => { if (active === entry) active.frame = frame; });
     },
-    arrive(id, node) {
+    arrive(id, node, animate) {
       const entry = active;
-      if (!entry || entry.photo.id !== id || entry.shown) return;
+      if (!entry || entry.photo.id !== id || entry.shown) return animate(null);
       measure(node, to => {
-        if (entry !== active || !entry.frame || entry.shown) return;
+        if (entry !== active || !entry.frame || !to || entry.shown) return animate(null);
         entry.shown = true;
-        show({ kind: 'photo', from: entry.frame, to, photo: entry.photo });
+        animate({ from: entry.frame, to });
       });
     },
     back(id, node) {
@@ -54,7 +55,7 @@ function createController(show: (effect: Effect) => void): Controller {
       const { photo, source, frame, shown } = active;
       active = undefined;
       if (shown && frame && nodes.get(id) === source) measure(node, from => {
-        show({ kind: 'photo', from, to: frame, photo });
+        if (from) show({ kind: 'photo', from, to: frame, photo });
       });
     },
     finish(kind, node) {
@@ -92,33 +93,53 @@ export function PhotoAnchor({ id, children }: PropsWithChildren<{ id: string }>)
   }}>{children}</View>;
 }
 
-function CourtReveal({ from, to, photo }: { from: Frame; to: Frame; photo: Photo }) {
-  const p = useSharedValue(0);
-  const width = Math.max(from.width, to.width);
-  const height = Math.max(from.height, to.height);
-  useEffect(() => {
-    p.value = 0;
-    p.value = withTiming(1, { duration: 385, easing: Easing.out(Easing.cubic) });
-  }, [from, to, p]);
-  const style = useAnimatedStyle(() => {
-    const t = p.value;
-    const w = from.width+(to.width-from.width)*t;
-    const h = from.height+(to.height-from.height)*t;
+function usePhotoMotion(frames: PhotoFrames | null | undefined, returning = false) {
+  const progress = useSharedValue(0);
+  const from = frames?.from;
+  const to = frames?.to;
+  useLayoutEffect(() => {
+    if (!from || !to) return;
+    progress.value = 0;
+    progress.value = withTiming(1, { duration: 385, easing: Easing.out(Easing.cubic) });
+  }, [from, to, progress]);
+  return useAnimatedStyle(() => {
+    if (!from || !to) return { opacity: frames === undefined ? 0 : 1 };
+    const remaining = 1 - progress.value;
+    const dx = from.x - to.x + (from.width - to.width) / 2;
+    const dy = from.y - to.y + (from.height - to.height) / 2;
     return {
-      opacity: unit((1-t)*15),
+      opacity: returning ? unit(remaining * 15) : 1,
       transform: [
-        { translateX: from.x+(to.x-from.x)*t+(w-width)/2 },
-        { translateY: from.y+(to.y-from.y)*t+(h-height)/2 },
-        { scaleX: w/width }, { scaleY: h/height },
+        { translateX: dx * remaining }, { translateY: dy * remaining },
+        { scaleX: 1 + (from.width / to.width - 1) * remaining },
+        { scaleY: 1 + (from.height / to.height - 1) * remaining },
       ],
     };
   });
-  return <Animated.View style={[{ position: 'absolute', width, height, borderRadius: 16, overflow: 'hidden' }, style]}>
+}
+
+// Move the banner itself on arrival so a second copy cannot show through underneath.
+export function PhotoDestination({ id, ref, children }: PropsWithChildren<{ id: string; ref: RefObject<Node | null> }>) {
+  const controller = useTransitions();
+  // Wait for measurement before painting the first frame. Direct links have no source.
+  const [frames, setFrames] = useState<PhotoFrames | null>();
+  const motion = usePhotoMotion(frames);
+  useLayoutEffect(() => {
+    if (controller && ref.current) controller.arrive(id, ref.current, setFrames);
+    else setFrames(null);
+  }, [controller, id, ref]);
+  return <Animated.View ref={ref} collapsable={false}
+    style={[{ zIndex: 1, borderRadius: radius.photo, overflow: 'hidden' }, motion]}>
+    {children}
+  </Animated.View>;
+}
+
+// The detail route unmounts on back, so only the return trip needs an overlay.
+function CourtReveal({ from, to, photo }: PhotoFrames & { photo: Photo }) {
+  const motion = usePhotoMotion({ from, to }, true);
+  return <Animated.View style={[{ position: 'absolute', left: to.x, top: to.y, width: to.width, height: to.height,
+    borderRadius: radius.photo, overflow: 'hidden' }, motion]}>
     <CourtPhoto wide name={photo.name} url={photo.url} />
-    <Canvas style={StyleSheet.absoluteFill}>
-      <Path path={`M8 8 H${width-8} V${height-8} H8 Z M8 ${height*.78}H${width-8} M${width*.5} ${height*.78}V${height-8}`}
-        end={p} color={court.mint} style="stroke" strokeWidth={2} />
-    </Canvas>
   </Animated.View>;
 }
 

@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type PropsWithChildren } from 'react';
-import { AccessibilityInfo, Animated, Easing, Modal, Pressable, type PressableProps, type ViewStyle, type StyleProp } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, type PressableProps, type ViewStyle, type StyleProp } from 'react-native';
 import { Button } from 'react-native-paper';
 
 export const ReducedMotion = createContext(false);
@@ -62,7 +62,9 @@ export function Reveal({ children, order = 0, style }: PropsWithChildren<{
   }]}>{children}</Animated.View>;
 }
 
-export function usePressScale(selected?: boolean) {
+export function usePressScale({ selected, useNativeDriver = true }: {
+  selected?: boolean; useNativeDriver?: boolean;
+}) {
   const reduced = useContext(ReducedMotion);
   const [scale] = useState(() => new Animated.Value(1));
   const previous = useRef(selected);
@@ -73,9 +75,9 @@ export function usePressScale(selected?: boolean) {
     scale.setValue(0.94);
     Animated.timing(scale, {
       toValue: 1, duration: 205, easing: Easing.out(Easing.cubic),
-      useNativeDriver: true, isInteraction: false,
+      useNativeDriver, isInteraction: false,
     }).start();
-  }, [reduced, scale, selected]);
+  }, [reduced, scale, selected, useNativeDriver]);
   useEffect(() => {
     scale.setValue(1);
     return () => scale.stopAnimation();
@@ -84,19 +86,20 @@ export function usePressScale(selected?: boolean) {
     style: { transform: [{ scale }] },
     onPressIn() {
       if (!reduced) Animated.timing(scale, {
-        toValue: 0.977, duration: 120, easing: Easing.out(Easing.quad), useNativeDriver: true,
+        toValue: 0.977, duration: 120, easing: Easing.out(Easing.quad), useNativeDriver,
       }).start();
     },
     onPressOut() {
       if (!reduced) Animated.timing(scale, {
-        toValue: 1, duration: 160, easing: Easing.out(Easing.cubic), useNativeDriver: true,
+        toValue: 1, duration: 160, easing: Easing.out(Easing.cubic), useNativeDriver,
       }).start();
     },
   };
 }
 
 export function MotionButton({ style, onPressIn, onPressOut, ...props }: ComponentProps<typeof Button>) {
-  const press = usePressScale();
+  // Paper animates shadowOffset on the same iOS surface as our press transform.
+  const press = usePressScale({ useNativeDriver: Platform.OS !== 'ios' });
   return <Button {...props} style={[style, press.style]}
     onPressIn={event => { press.onPressIn(); onPressIn?.(event); }}
     onPressOut={event => { press.onPressOut(); onPressOut?.(event); }} />;
@@ -105,7 +108,7 @@ export function MotionButton({ style, onPressIn, onPressOut, ...props }: Compone
 export function MotionPressable({ style, onPressIn, onPressOut, ...props }: Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
 }) {
-  const press = usePressScale(props.accessibilityState?.selected);
+  const press = usePressScale({ selected: props.accessibilityState?.selected });
   return <AnimatedPressable {...props} style={[style, press.style]}
     onPressIn={event => { press.onPressIn(); onPressIn?.(event); }}
     onPressOut={event => { press.onPressOut(); onPressOut?.(event); }} />;

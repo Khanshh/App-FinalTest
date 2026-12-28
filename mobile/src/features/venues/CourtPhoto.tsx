@@ -27,11 +27,11 @@ export function CourtPhoto({ url, name, size = 74, wide = false, expandable = fa
     );
   }
 
-  const image = <Image key={source.uri} accessibilityLabel={'Ảnh sân ' + name} source={source}
+  const image = <Image key={source.uri} accessibilityLabel={t('venues.photo') + ' ' + name} source={source}
     resizeMode="contain" style={styles.image} onError={() => setFailed(source.uri)} />;
   if (!expandable) return <View style={frame}>{image}</View>;
   return (
-    <Pressable style={frame} accessibilityRole="button" accessibilityLabel={'Xem ảnh sân ' + name}
+    <Pressable style={frame} accessibilityRole="button" accessibilityLabel={t('venues.viewPhoto') + ' ' + name}
       onPress={() => setExpanded(true)}>
       {image}
       {expanded && <PhotoViewer source={source} onClose={() => setExpanded(false)} />}
