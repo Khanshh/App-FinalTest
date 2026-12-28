@@ -2,6 +2,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Response
+from fastapi.responses import FileResponse
 
 from app.chat.schemas import (
     ConversationClaimResponse,
@@ -20,6 +21,7 @@ from app.chat.service import (
     create_venue_conversation,
     delete_conversation,
     delete_message,
+    get_conversation_avatar,
     get_message_history,
     list_conversations,
     mark_conversation_read,
@@ -72,6 +74,13 @@ def remove_conversation(
     delete_conversation(db, user, conversation_id, through_sequence)
 
 
+@router.get("/{conversation_id}/avatars/{asset_id}", response_class=FileResponse)
+def conversation_avatar(
+    conversation_id: UUID, asset_id: UUID, user: CurrentUser, db: Database
+) -> FileResponse:
+    return get_conversation_avatar(db, user, conversation_id, asset_id)
+
+
 @router.get("/{conversation_id}/messages", response_model=MessageHistoryResponse)
 def message_history(
     conversation_id: UUID,
@@ -96,6 +105,7 @@ def message_history(
         limit=limit,
     )
     return MessageHistoryResponse(
+        other_participant=result.other_participant,
         items=result.items,
         has_more_before=result.has_more_before,
         has_more_after=result.has_more_after,

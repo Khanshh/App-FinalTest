@@ -71,6 +71,11 @@ def _to_ticket_dto(ticket: SupportTicket) -> SupportTicketDto:
     )
 
 
+def profile_avatars():
+    """Current avatar references for callers that already scope profile access."""
+    return select(UserProfile.user_id, UserProfile.avatar_url).subquery()
+
+
 def get_profile(db: Session, user: User) -> ProfileDto:
     roles = get_user_roles(db, user.id)
     profile = db.get(UserProfile, user.id)

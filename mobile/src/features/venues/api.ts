@@ -11,23 +11,28 @@ export async function searchVenues(
   signal?: AbortSignal,
 ): Promise<VenueSummary[]> {
   const { min, max } = priceRangeToBounds(filters.priceRange);
-  const { data } = await http.get<Page<VenueSummary>>('/venues', {
-    signal,
-    params: {
-      q: filters.query.trim() || undefined,
-      maxDistanceKm: filters.maxDistanceKm ?? undefined,
-      minPriceVnd: min,
-      maxPriceVnd: max,
-      minRating: filters.minRating ?? undefined,
-      courtType: filters.courtType ?? undefined,
-      amenities: filters.amenities.length > 0 ? filters.amenities.join(',') : undefined,
-      availableOnly: filters.availableOnly || undefined,
-      sort: filters.sort,
-      page: 0,
-      size: size ?? 50,
-    },
-  });
-  return data.items;
+  // Home asks for a single short page. Search needs every candidate before local ranking.
+  const items: VenueSummary[] = [];
+  for (let page = 0; ; page++) {
+    const { data } = await http.get<Page<VenueSummary>>('/venues', {
+      signal,
+      params: {
+        q: filters.query.trim() || undefined,
+        maxDistanceKm: filters.maxDistanceKm ?? undefined,
+        minPriceVnd: min,
+        maxPriceVnd: max,
+        minRating: filters.minRating ?? undefined,
+        courtType: filters.courtType ?? undefined,
+        amenities: filters.amenities.length > 0 ? filters.amenities.join(',') : undefined,
+        availableOnly: filters.availableOnly || undefined,
+        sort: filters.sort,
+        page,
+        size: size ?? 100,
+      },
+    });
+    items.push(...data.items);
+    if (size !== undefined || !data.items.length || items.length >= data.totalElements) return items;
+  }
 }
 
 export async function fetchVenueDetail(venueId: string, signal?: AbortSignal): Promise<VenueDetail> {

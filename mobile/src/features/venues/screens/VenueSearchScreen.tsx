@@ -1,7 +1,7 @@
 import { PhotoAnchor, useTransitions } from '@/components/rally/Transitions';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState, type ComponentProps } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   ActivityIndicator,
@@ -24,6 +24,7 @@ import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useSession } from '@/features/auth/SessionProvider';
 import { pageHeading, fontFamily, spacing } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
+import { useVenueDistances } from '../useVenueDistances';
 import { CourtPhoto } from '../CourtPhoto';
 import { searchVenues } from '../api';
 import { countActiveFilters, formatVnd } from '../searchLogic';
@@ -98,12 +99,20 @@ export function VenueSearchScreen() {
   const [draftFilters, setDraftFilters] = useState<VenueSearchFilters>(DEFAULT_VENUE_FILTERS);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
 
+  const byDistance = filters.sort === 'distance_asc' || filters.maxDistanceKm !== null;
+  // The server's stored distance is not relative to this device. Filtering there would
+  // discard venues with missing distances before their addresses can be resolved.
+  const serverFilters: VenueSearchFilters = {
+    ...filters, maxDistanceKm: null, sort: filters.sort === 'distance_asc' ? 'relevance' : filters.sort,
+  };
   const search = useQuery({
-    queryKey: ['venue-search', filters],
-    queryFn: ({ signal }) => searchVenues(filters, undefined, signal),
-    placeholderData: keepPreviousData,
+    queryKey: ['venue-search', serverFilters],
+    queryFn: ({ signal }) => searchVenues(serverFilters, undefined, signal),
   });
-  const venues = search.data ?? [];
+  const distance = useVenueDistances(search.data, filters);
+  const venues = distance.items;
+  const locationFailed = byDistance && !!distance.error;
+  const searching = search.isFetching || distance.pending;
 
   const activeFilterCount = countActiveFilters(filters);
 
@@ -198,11 +207,20 @@ export function VenueSearchScreen() {
         </ChoiceChip>
       </ScrollView>
 
+      {byDistance && <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+        {filters.maxDistanceKm !== null ? '≤ ' + filters.maxDistanceKm + ' km · ' : ''}{t('venues.distanceHint')}
+      </Text>}
+      {distance.missing > 0 && !distance.pending && !locationFailed && (
+        <View style={styles.summaryRow}>
+          <Text variant="bodySmall" style={styles.flexOne}>{distance.missing} {t('venues.unknownDistance')}</Text>
+          <Button compact onPress={() => void distance.retry?.()}>{t('home.retry')}</Button>
+        </View>
+      )}
       <View style={styles.summaryRow}>
-        {(!search.isError || search.isFetching) && <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-          {search.isFetching ? t('venues.searching') : `${venues.length} ${t('venues.matchedSuffix')}`}
+        {(!search.isError && !locationFailed) && <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+          {searching ? t('venues.searching') : `${venues.length} ${t('venues.matchedSuffix')}`}
         </Text>}
-        {activeFilterCount > 0 || filters.query.trim().length > 0 ? (
+        {activeFilterCount > 0 || byDistance || filters.query.trim().length > 0 ? (
           <Button mode="text" compact onPress={resetAllFilters}>
             {t('venues.resetFilters')}
           </Button>
@@ -231,6 +249,18 @@ export function VenueSearchScreen() {
             </Button>
           </Card.Content>
         </Card>
+      ) : locationFailed ? (
+        <View style={styles.centerState}>
+          <Text accessibilityRole="alert" style={{ textAlign: 'center' }}>
+            {t(distance.error === 'permission' ? 'venues.permissionRequired' : 'venues.locationFailed')}
+          </Text>
+          <Button onPress={() => void distance.retry?.()}>{t('home.retry')}</Button>
+          {distance.error === 'permission' && (
+            <Button onPress={() => void Linking.openSettings()}>{t('common.openSettings')}</Button>
+          )}
+        </View>
+      ) : distance.pending && !venues.length ? (
+        <ActivityIndicator accessibilityLabel={t('venues.searching')} />
       ) : venues.length === 0 ? (
         <Card
           mode="outlined"
@@ -239,7 +269,7 @@ export function VenueSearchScreen() {
           <Card.Content style={styles.centerState}>
             <Icon source="magnify-close" size={38} color={theme.colors.onSurfaceVariant} />
             <Text variant="titleMedium" style={styles.bold}>
-              {t('venues.emptyTitle')}
+              {t(distance.missing ? 'venues.noKnownMatches' : 'venues.emptyTitle')}
             </Text>
             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>
               {t('venues.emptySub')}
@@ -281,7 +311,7 @@ export function VenueSearchScreen() {
                     </View>
 
                     <Text variant="labelMedium" style={{ color: theme.colors.primary, marginTop: 2 }}>
-                      {venue.distanceKm > 0 ? `${venue.distanceKm.toFixed(1)} km · ` : ''}{courtTypeLabel(venue.courtType, t)}
+                      {Number.isFinite(venue.distanceKm) && (byDistance || venue.distanceKm > 0) ? `${venue.distanceKm.toFixed(1)} km · ` : ''}{courtTypeLabel(venue.courtType, t)}
                     </Text>
                   </View>
                 </View>
@@ -364,6 +394,7 @@ export function VenueSearchScreen() {
               <Text variant="titleMedium" style={styles.bold}>
                 Khoảng cách
               </Text>
+              <Text variant="bodySmall">{t('venues.distanceHint')}</Text>
               <View style={styles.wrapRow}>
                 {DISTANCE_OPTIONS.map((opt) => (
                   <ChoiceChip

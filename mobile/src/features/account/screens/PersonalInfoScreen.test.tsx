@@ -6,10 +6,12 @@ import { uploadImage } from '@/lib/media';
 import { PersonalInfoScreen } from './PersonalInfoScreen';
 
 const mockSave = jest.fn();
+const mockReload = jest.fn();
+let mockStatus = 'ready';
 jest.mock('../AccountProvider', () => ({
   useAccount: () => ({
     profile: { fullName: '', phone: '', dateOfBirth: '', area: '', email: 'long.address.for.testing.scroll@gmail.com', avatarUrl: null },
-    saveProfile: mockSave, t: (key: string) => key,
+    profileStatus: mockStatus, reloadProfile: mockReload, saveProfile: mockSave, t: (key: string) => key,
   }),
 }));
 jest.mock('@/features/auth/SessionProvider', () => ({
@@ -33,10 +35,24 @@ it('saves only the uploaded avatar without requiring a phone number, and respect
 
 it('shows the full email and lets a user jump to a birth year', async () => {
   await render(<PaperProvider><PersonalInfoScreen /></PaperProvider>);
-  expect(screen.getAllByText('long.address.for.testing.scroll@gmail.com')).toHaveLength(2);
+  const emails = screen.getAllByText('long.address.for.testing.scroll@gmail.com');
+  expect(emails).toHaveLength(2);
+  expect(emails.every(email => email.props.numberOfLines == null && email.props.selectable)).toBe(true);
   await fireEvent.press(screen.getByText('profile.dob'));
   await fireEvent.press(await screen.findByLabelText('Chọn năm sinh'));
   await fireEvent.press(await screen.findByText('1996'));
   await fireEvent.press(await screen.findByText('15'));
   expect(await screen.findByText(/^15\/\d{2}\/1996$/)).toBeTruthy();
+});
+
+it('offers a retry instead of an empty edit form if the profile request failed', async () => {
+  mockStatus = 'error';
+  try {
+    await render(<PaperProvider><PersonalInfoScreen /></PaperProvider>);
+    expect(screen.queryByText('profile.saveButton')).toBeNull();
+    await fireEvent.press(screen.getByText('Thử lại'));
+    expect(mockReload).toHaveBeenCalled();
+  } finally {
+    mockStatus = 'ready';
+  }
 });

@@ -7,6 +7,7 @@ import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { messagesApi, type Conversation } from '../api';
+import { OwnerInboxScreen } from './OwnerInboxScreen';
 import { CustomerInboxScreen } from './CustomerInboxScreen';
 
 jest.mock('expo-router', () => ({
@@ -48,15 +49,15 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-async function openInbox() {
+async function openInbox(owner = false) {
   const client = new QueryClient({ defaultOptions: {
     queries: { gcTime: Infinity, retry: false },
     mutations: { gcTime: Infinity, retry: false },
   } });
   await render(<QueryClientProvider client={client}><SafeAreaProvider><PaperProvider settings={{ icon: () => null }}>
-    <CustomerInboxScreen />
+    {owner ? <OwnerInboxScreen /> : <CustomerInboxScreen />}
   </PaperProvider></SafeAreaProvider></QueryClientProvider>);
-  await screen.findByText('Sân A');
+  await screen.findByText(owner ? 'Khách A' : 'Sân A');
 }
 
 it('keeps venue chats and uses Hỗ trợ as a single in-flight navigation action', async () => {
@@ -106,4 +107,20 @@ it('shows a support connection error and lets the user retry', async () => {
   expect(router.navigate).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByText('Thử lại'));
   await waitFor(() => expect(router.navigate).toHaveBeenCalledTimes(1));
+});
+
+it.each([true, false])('loads the other participant’s avatar in the inbox (owner=%s)', async owner => {
+  const id = '86401d95-72e8-46f1-845b-73b122441fa6';
+  const url = '/api/v1/conversations/' + id + '/avatars/' + id;
+  jest.mocked(messagesApi.list).mockResolvedValue(inboxPage([{
+    ...venueChat, otherParticipant: {
+      id: 'peer', displayName: 'Khách A', memberKind: owner ? 'CUSTOMER' : 'OWNER', avatarUrl: url,
+    },
+  }]));
+  await openInbox(owner);
+  const image = screen.getByLabelText('Ảnh đại diện');
+  expect(image.props.source.uri).toContain(url);
+  expect(image.props.source.headers.Authorization).toBe('Bearer token');
+  await fireEvent(image, 'error');
+  expect(screen.getByText(owner ? 'KA' : 'SA')).toBeTruthy();
 });

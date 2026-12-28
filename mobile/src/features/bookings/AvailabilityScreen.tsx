@@ -151,7 +151,7 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
     const start = Math.min(index, slots.indexOf(first));
     const end = Math.max(index, slots.indexOf(last));
     const range = slots.slice(start, end + 1);
-    if (!contiguous(range)) {
+    if (range.length !== picked.length + 1 || !contiguous(range)) {
       setObstruction(range.find(item => !item.available)?.startAt);
       if (!quiet) buzz('warn');
       setNotice('Chỉ có thể chọn các khung giờ trống liền nhau.');
@@ -210,6 +210,7 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
         onPress={() => void review()}
         summary={
           <View>
+            {notice ? <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>{notice}</Text> : null}
             <Text style={[styles.caption, { color: colors.muted }]}>
               {ready && first && last
                 ? `${picked.length} khung · ${slotTime(first.startAt)} – ${slotTime(last.endAt)}`
@@ -289,7 +290,6 @@ function CourtSchedule({ venue }: { venue: VenueDetail }) {
         <FeedbackState kind="empty" message="Sân này không còn khung trống trong ngày đã chọn." />
       ) : null}
       {changed && <NetCrossing failed />}
-      {notice ? <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>{notice}</Text> : null}
       {!availability.isError ? (
         <View style={styles.slots}>
           {slots.map((slot, index) => {

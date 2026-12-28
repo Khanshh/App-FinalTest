@@ -27,6 +27,7 @@ it('reviews consecutive available slots from the server without creating a booki
     courtId,
     date,
     slots: [
+      { startAt: `${date}T09:30:00Z`, endAt: `${date}T10:00:00Z`, available: true },
       { startAt: `${date}T10:00:00Z`, endAt: `${date}T10:30:00Z`, available: true },
       { startAt: `${date}T10:30:00Z`, endAt: `${date}T11:00:00Z`, available: true },
       { startAt: `${date}T11:00:00Z`, endAt: `${date}T11:30:00Z`, available: false },
@@ -45,7 +46,19 @@ it('reviews consecutive available slots from the server without creating a booki
   const start = await screen.findByRole('button', { name: '17:00 – 17:30, còn trống' });
   expect(screen.getByRole('button', { name: '18:00 – 18:30, không khả dụng' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Tiếp tục' })).toBeDisabled();
+  const early = screen.getByRole('button', { name: '16:30 – 17:00, còn trống' });
+  const late = screen.getByRole('button', { name: '17:30 – 18:00, còn trống' });
+  await fireEvent.press(early);
+  await fireEvent.press(late);
+  expect(screen.getByText('1 khung · 16:30 – 17:00')).toBeTruthy();
+  expect(screen.getByText('Chỉ có thể chọn các khung giờ trống liền nhau.')).toBeTruthy();
+  await fireEvent.press(early);
+  await fireEvent.press(late);
+  await fireEvent.press(early);
+  expect(screen.getByText('1 khung · 17:30 – 18:00')).toBeTruthy();
   await fireEvent.press(start);
+  expect(screen.getByText('2 khung · 17:00 – 18:00')).toBeTruthy();
+  await fireEvent.press(late);
   await fireEvent.press(screen.getByRole('button', { name: '18:30 – 19:00, còn trống' }));
   expect(screen.getByText('Chỉ có thể chọn các khung giờ trống liền nhau.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: '17:30 – 18:00, còn trống' }));

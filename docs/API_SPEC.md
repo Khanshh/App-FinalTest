@@ -112,6 +112,11 @@ Thông báo được tạo bởi service backend trong transaction của nghiệ
 
 Lỗi hộp thư dùng `application/problem+json` với `type`, `title`, `status`, `detail`, `instance`, `code` và `requestId`. Mã lỗi gồm `401 AUTHENTICATION_REQUIRED` (kèm `WWW-Authenticate: Bearer`), `404 RESOURCE_NOT_FOUND` và `422 VALIDATION_ERROR` cho tham số phân trang hoặc UUID sai định dạng.
 
+### Ảnh đại diện trong hội thoại giữa khách và chủ sân
+
+- Với hội thoại `VENUE`, mỗi mục của `GET /api/v1/conversations` và phản hồi `GET /api/v1/conversations/{conversationId}/messages` trả `otherParticipant` gồm `id`, `displayName`, `memberKind` và `avatarUrl`. Dữ liệu phản ánh hồ sơ hiện tại kể cả khi hội thoại chưa có tin nhắn. Khi người kia gỡ ảnh, `avatarUrl` là `null`.
+- `GET /api/v1/conversations/{conversationId}/avatars/{assetId}` yêu cầu Bearer token. Chỉ thành viên được tải ảnh đại diện hiện tại của người còn lại. Thành công trả nội dung ảnh với `Cache-Control: private, no-store`. Thiếu xác thực trả `401`. Người ngoài hội thoại, ảnh đã thay hoặc gỡ và ảnh sai mục đích đều trả `404`. Hội thoại hỗ trợ không chia sẻ ảnh đại diện qua đường dẫn này.
+
 ### Xóa đoạn chat và thu hồi tin nhắn
 
 - `DELETE /api/v1/conversations/{conversationId}?throughSequence=N` trả `204`. Thành viên xóa các tin đến số thứ tự `N` khỏi lịch sử của mình. Hộp thư hiện lại đoạn chat khi có tin sau mốc đó. Dùng `0` cho đoạn chat trống. Gửi lại cùng mốc giữ nguyên các tin mới hơn.

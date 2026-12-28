@@ -19,6 +19,7 @@ import { ScreenActionBar } from '@/components/ScreenActionBar';
 import { useSession } from '@/features/auth/SessionProvider';
 import { messageInboxKey, messagesApi } from '@/features/messages/api';
 import { fontFamily, fontSize, iconSize, radius, spacing, touchTarget, useDesignColors } from '@/theme/theme';
+import { courtImage } from '@/lib/media';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { fetchVenueDetail, venueDetailKey } from '../api';
 import { VenueReviews } from '../VenueReviews';
@@ -103,6 +104,8 @@ export function VenueDetailScreen() {
 
   const photos = venue.courts.flatMap(court =>
     (court.imageUrls ?? []).map(url => ({ url, name: court.name })));
+  const cover = courtImage(venue.coverUrl) ? venue.coverUrl : photos.find(photo => courtImage(photo.url))?.url;
+  const gallery = photos.filter(photo => photo.url !== cover);
   const address = venue.address.trim();
   const mapUrl = address
     ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${venue.name}, ${address}`)}`
@@ -173,12 +176,12 @@ export function VenueDetailScreen() {
       <View ref={hero} collapsable={false} onLayout={() => {
         if (hero.current) transitions?.arrive(id, hero.current);
       }} style={{ borderRadius: radius.photo, overflow: 'hidden', height: Math.round(contentWidth / 1.8) }}>
-        <CourtPhoto name={venue.name} url={venue.coverUrl || photos[0]?.url} wide />
+        <CourtPhoto name={venue.name} url={cover} wide expandable />
       </View>
-      {(photos.length > 1 || (photos.length === 1 && venue.coverUrl && photos[0].url !== venue.coverUrl)) && (
+      {gallery.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-          {photos.map(photo => <View key={photo.url} style={{ gap: 4 }}>
-            <CourtPhoto {...photo} size={168} />
+          {gallery.map(photo => <View key={photo.url} style={{ gap: 4 }}>
+            <CourtPhoto {...photo} size={168} expandable />
             <Text variant="labelMedium">{photo.name}</Text>
           </View>)}
         </ScrollView>

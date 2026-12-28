@@ -1,7 +1,25 @@
 /* global __dirname */
 const fs = require('node:fs');
 const path = require('node:path');
-const firebase = fs.existsSync(path.join(__dirname, 'google-services.json'));
+const androidPackage = 'com.example.badminton.mobile';
+const googleServicesFile = process.env.GOOGLE_SERVICES_JSON || './google-services.json';
+const firebasePath = path.resolve(__dirname, googleServicesFile);
+const firebase = fs.existsSync(firebasePath);
+if (process.env.GOOGLE_SERVICES_JSON && !firebase) {
+  throw new Error('GOOGLE_SERVICES_JSON must point to an Android google-services.json file.');
+}
+if (firebase) {
+  let androidConfig;
+  try {
+    androidConfig = JSON.parse(fs.readFileSync(firebasePath, 'utf8'));
+  } catch {
+    throw new Error('Cannot read Android google-services.json.');
+  }
+  if (!androidConfig.project_info?.project_number ||
+      !androidConfig.client?.some(client => client.client_info?.android_client_info?.package_name === androidPackage)) {
+    throw new Error('Expected Android google-services.json for ' + androidPackage);
+  }
+}
 
 const iosPush = fs.existsSync(path.join(__dirname, 'GoogleService-Info.plist'));
 
@@ -41,8 +59,8 @@ const config = {
     ...(iosPush ? { googleServicesFile: './GoogleService-Info.plist' } : {}),
   },
   android: {
-    ...(firebase ? { googleServicesFile: './google-services.json' } : {}),
-    package: 'com.example.badminton.mobile',
+    ...(firebase ? { googleServicesFile } : {}),
+    package: androidPackage,
   },
   plugins: [
     'expo-router',
@@ -52,6 +70,12 @@ const config = {
     'expo-font',
     'expo-secure-store',
     'expo-image-picker',
+    ['expo-location', {
+      locationWhenInUsePermission: 'SHUTTLE dùng vị trí của bạn để tính khoảng cách đến sân.',
+      locationAlwaysPermission: false,
+      locationAlwaysAndWhenInUsePermission: false,
+      motionUsagePermission: false,
+    }],
     ['expo-build-properties', {
       ...(iosPush ? { ios: { useFrameworks: 'static' } } : {}),
       android: {

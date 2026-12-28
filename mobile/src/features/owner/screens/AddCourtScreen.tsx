@@ -240,13 +240,13 @@ export function AddCourtScreen() {
           <View style={styles.imageHeaderRow}>
 
             <Text style={styles.imageLimitText}>
-              Tối đa {MAX_COURT_IMAGES} ảnh ({imageUrls.length}/{MAX_COURT_IMAGES})
+              Ảnh giới thiệu công khai ({imageUrls.length}/{MAX_COURT_IMAGES})
             </Text>
           </View>
           <View style={styles.imageGrid}>
             {imageUrls.map((url, idx) => (
               <View key={`${url}-${idx}`} style={styles.imageThumb}>
-                <Image source={{ uri: url }} style={styles.imagePreview} />
+                <Image source={{ uri: url }} resizeMode="contain" style={styles.imagePreview} />
                 <Pressable
                   onPress={() => setImageUrls((prev) => prev.filter((_, i) => i !== idx))}
                   style={styles.removeImageBtn}

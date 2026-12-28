@@ -1,6 +1,6 @@
 import { SectionTitle } from '@/components/CourtDetails';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import {
   Button,
   Card,
@@ -15,6 +15,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { useSession } from '@/features/auth/SessionProvider';
 import { preparePhoto, uploadImage } from '@/lib/media';
+import { FeedbackState } from '@/components/FeedbackState';
 import { Screen } from '@/components/Screen';
 import { fontFamily, radius, spacing, useDesignColors } from '@/theme/theme';
 import { useAccount } from '../AccountProvider';
@@ -24,7 +25,7 @@ import type { Gender } from '../types';
 
 export function PersonalInfoScreen() {
   const colors = useDesignColors();
-  const { profile, saveProfile, t } = useAccount();
+  const { profile, profileStatus, reloadProfile, saveProfile, t } = useAccount();
 
   const { session } = useSession();
   const [uploading, setUploading] = useState(false);
@@ -97,32 +98,30 @@ export function PersonalInfoScreen() {
     }
   }
 
+  if (profileStatus === 'loading') return <Screen><FeedbackState kind="loading" /></Screen>;
+  if (profileStatus === 'error') {
+    return <Screen><FeedbackState kind="error" message={t('profile.loadError')} onRetry={reloadProfile} /></Screen>;
+  }
+
   const dobIso = parseBirthday(dateOfBirth) ?? undefined;
 
   return (
     <Screen>
-      <Card
-        mode="outlined"
-        style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.line }]}
-      >
-        <Card.Content style={styles.avatarRow}>
-          <ProfileAvatar name={fullName || profile.email} url={profile.avatarUrl} token={session?.accessToken} />
-          <View style={styles.avatarMeta}>
-            <Text style={[styles.avatarName, { color: colors.ink }]}>
-              {fullName || t('profile.avatarTitle')}
-            </Text>
-            <ScrollView horizontal key={profile.email} showsHorizontalScrollIndicator={false}>
-              <Text selectable numberOfLines={1} style={[styles.avatarSub, { color: colors.muted }]}>{profile.email}</Text>
-            </ScrollView>
-            <View style={styles.inlineRow}>
-              <Button compact icon="camera-outline" loading={uploading} disabled={saving || uploading}
-                onPress={() => void changePhoto()}>{t('profile.changePhoto')}</Button>
-              {profile.avatarUrl && <Button compact disabled={saving || uploading}
-                onPress={() => void changePhoto(true)}>{t('profile.removePhoto')}</Button>}
-            </View>
+      <View style={[styles.card, styles.avatarRow, { backgroundColor: colors.raised, borderColor: colors.line }]}>
+        <ProfileAvatar name={fullName || profile.email} url={profile.avatarUrl} token={session?.accessToken} />
+        <View style={styles.avatarMeta}>
+          <Text style={[styles.avatarName, { color: colors.ink }]}>
+            {fullName || t('profile.avatarTitle')}
+          </Text>
+          <Text selectable style={[styles.avatarSub, { color: colors.muted }]}>{profile.email}</Text>
+          <View style={styles.inlineRow}>
+            <Button compact icon="camera-outline" loading={uploading} disabled={saving || uploading}
+              onPress={() => void changePhoto()}>{t('profile.changePhoto')}</Button>
+            {profile.avatarUrl && <Button compact disabled={saving || uploading}
+              onPress={() => void changePhoto(true)}>{t('profile.removePhoto')}</Button>}
           </View>
-        </Card.Content>
-      </Card>
+        </View>
+      </View>
 
       <SectionTitle>{t('profile.sectionInfo')}</SectionTitle>
       <Card
@@ -164,12 +163,7 @@ export function PersonalInfoScreen() {
           <View style={styles.inlineRow}>
             <View style={[styles.flexOne, styles.softInput, { padding: 12, backgroundColor: colors.surface }]}>
               <Text style={[styles.dateLabel, { color: colors.muted }]}>{t('profile.email')}</Text>
-              <ScrollView horizontal key={profile.email} accessibilityLabel={t('profile.email')}
-                showsHorizontalScrollIndicator>
-                <Text selectable numberOfLines={1} style={{ color: colors.ink, writingDirection: 'ltr' }}>
-                  {profile.email}
-                </Text>
-              </ScrollView>
+              <Text selectable style={{ color: colors.ink, writingDirection: 'ltr' }}>{profile.email}</Text>
             </View>
             <View style={[styles.pillBadge, { backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1 }]}>
               <Text style={[styles.pillBadgeText, { color: colors.muted }]}>{t('profile.fixed')}</Text>
@@ -276,10 +270,10 @@ export function PersonalInfoScreen() {
 
 const styles = StyleSheet.create({
   card: { borderRadius: radius.photo },
-  avatarRow: { alignItems: 'center', gap: spacing.md },
-  avatarMeta: { alignItems: 'center', minWidth: 0, gap: 6 },
-  avatarName: { fontFamily: fontFamily.semibold, fontSize: 21, textAlign: 'center' },
-  avatarSub: { fontFamily: fontFamily.regular, fontSize: 14 },
+  avatarRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: 16, borderWidth: 1 },
+  avatarMeta: { flex: 1, minWidth: 0, gap: 6 },
+  avatarName: { fontFamily: fontFamily.semibold, fontSize: 21 },
+  avatarSub: { fontFamily: fontFamily.regular, fontSize: 14, writingDirection: 'ltr' },
   formGap: { gap: 16 },
   softInput: { borderRadius: 12, borderTopLeftRadius: 12, borderTopRightRadius: 12, overflow: 'hidden' },
   inlineRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },

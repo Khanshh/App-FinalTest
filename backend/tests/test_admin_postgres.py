@@ -312,3 +312,81 @@ def test_venue_metrics_use_reviews_and_live_booking_windows(admin_account):
         db.flush()
         summary = get_public_venue_detail(db, venue.id)
         assert (summary.rating, summary.reviewCount, summary.availableSlotsToday) == (5, 1, 2)
+
+
+def test_venue_chat_avatar_follows_profile_and_is_private(admin_account, tmp_path, monkeypatch):
+    from app.core.config import get_settings
+    from app.venue.service import create_venue
+
+    monkeypatch.setattr(get_settings(), "media_storage_dir", tmp_path)
+    client, sessions, _, credentials = admin_account
+    outsider = bearer(login(client, credentials))
+
+    def participant(role):
+        uid = uuid4()
+        login_data = {"email": f"{uid.hex}@gmail.com", "password": uuid4().hex}
+        with sessions.begin() as db:
+            db.add(
+                User(
+                    id=uid,
+                    email=login_data["email"],
+                    password_hash=hash_password(login_data["password"]),
+                )
+            )
+            db.flush()
+            db.add(UserRole(user_id=uid, role_code=role))
+        return uid, bearer(login(client, login_data))
+
+    _, customer = participant("CUSTOMER")
+    owner_id, owner = participant("OWNER")
+    with sessions.begin() as db:
+        venue_id = create_venue(db, owner_id=owner_id, name="Avatar test").id
+    inbox = "/api/v1/conversations"
+    opened = client.post(inbox, headers=customer, json={"kind": "VENUE", "venueId": str(venue_id)})
+    assert opened.status_code == 201
+    chat = f"{inbox}/{opened.json()['id']}"
+    history = f"{chat}/messages"
+    profile = "/api/v1/account/profile"
+
+    def upload(headers, color):
+        data = BytesIO()
+        Image.new("RGB", (10, 10), color).save(data, format="PNG")
+        result = client.post(
+            "/api/v1/media?purpose=avatar",
+            headers=headers,
+            files={"file": ("avatar.png", data.getvalue(), "image/png")},
+        )
+        assert result.status_code == 201
+        url = result.json()["url"]
+        assert client.patch(profile, headers=headers, json={"avatarUrl": url}).status_code == 200
+        return url, data.getvalue()
+
+    def peer_avatar(viewer):
+        (item,) = client.get(inbox, headers=viewer).json()["items"]
+        participant = item["otherParticipant"]
+        assert client.get(history, headers=viewer).json()["otherParticipant"] == participant
+        return participant["avatarUrl"]
+
+    assert peer_avatar(owner) is None
+    original, photo = upload(customer, "green")
+    first = peer_avatar(owner)
+    assert first.startswith(chat + "/avatars/")
+    assert client.get(first, headers=owner).content == photo
+    assert client.get(first).status_code == 401
+    assert client.get(first, headers=outsider).status_code == 404
+    assert client.get(original, headers=owner).status_code == 404
+    sent = client.post(
+        history,
+        headers=customer,
+        json={"clientMessageId": str(uuid4()), "type": "TEXT", "text": "Hello"},
+    )
+    assert sent.status_code == 201
+    _, updated = upload(customer, "blue")
+    assert client.get(first, headers=owner).status_code == 404
+    second = peer_avatar(owner)
+    assert second != first and client.get(second, headers=owner).content == updated
+    _, reply_photo = upload(owner, "red")
+    assert client.get(peer_avatar(customer), headers=customer).content == reply_photo
+    assert client.patch(profile, headers=customer, json={"avatarUrl": None}).status_code == 200
+    assert peer_avatar(owner) is None
+    assert client.get(second, headers=owner).status_code == 404

@@ -66,11 +66,11 @@ function Navigation() {
           <Stack.Screen name="account/index" options={{ headerShown: false }} />
           <Stack.Screen name="account/owner" options={{ title: t('account.roleOwner') }} />
           <Stack.Screen name="account/language" options={{ title: t('lang.title') }} />
-          <Stack.Screen name="account/profile" options={{ title: t('profile.title') }} />
           <Stack.Screen name="account/settings" options={{ title: t('settings.title') }} />
           <Stack.Screen name="account/help" options={{ title: t('help.title') }} />
           <Stack.Screen name="venues/index" options={{ headerShown: false }} />
           <Stack.Protected guard={Boolean(session)}>
+            <Stack.Screen name="account/profile" options={{ title: t('profile.title') }} />
             <Stack.Screen name="owner/apply" options={{ headerShown: false }} />
             <Stack.Screen name="owner/application-status" options={{ headerShown: false }} />
             <Stack.Screen name="owner/venues" options={{ headerShown: false }} />

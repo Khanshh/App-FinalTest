@@ -15,7 +15,7 @@ import { pageHeading, fontFamily, spacing, useDesignColors } from '@/theme/theme
 import { usePageLayout } from '@/theme/usePageLayout';
 import { messageInboxKey, messagesApi, type Conversation } from '../api';
 
-import { Icon, Text } from '../presentation';
+import { ConversationAvatar, Icon, Text } from '../presentation';
 import { SwipeableConversation } from '../SwipeableConversation';
 import { useInboxDeletion } from '../useInboxDeletion';
 
@@ -28,10 +28,6 @@ const filters: { key: InboxFilter; labelKey: string }[] = [
 function conversationName(item: Conversation) {
   if (item.kind === 'SUPPORT') return 'Shuttle · Hỗ trợ';
   return item.venue?.name || item.otherParticipant?.displayName || 'Cơ sở';
-}
-
-function initials(name: string) {
-  return name.split(/[\s·]+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 }
 
 function normalize(value: string) {
@@ -201,7 +197,7 @@ export function CustomerInboxScreen({ isOwner = false }: { isOwner?: boolean }) 
           </>
         )}
         renderItem={({ item }) => {
-          const row = <ConversationRow styles={styles} tinted={item.unreadCount > 0} item={item} onPress={() => openConversation(item)} />;
+          const row = <ConversationRow styles={styles} item={item} onPress={() => openConversation(item)} />;
           return session?.accessToken ? (
             <SwipeableConversation disabled={deletion.isPending} onSwipe={deletion.onSwipe} onDelete={() => deletion.confirm(item)}>
               {row}
@@ -228,8 +224,8 @@ export function CustomerInboxScreen({ isOwner = false }: { isOwner?: boolean }) 
   );
 }
 
-function ConversationRow({ item, onPress, tinted, styles }: {
-  tinted: boolean; item: Conversation; onPress: () => void; styles: ReturnType<typeof makeStyles>;
+function ConversationRow({ item, onPress, styles }: {
+  item: Conversation; onPress: () => void; styles: ReturnType<typeof makeStyles>;
 }) {
   const name = conversationName(item);
   const unread = item.unreadCount > 0;
@@ -240,9 +236,7 @@ function ConversationRow({ item, onPress, tinted, styles }: {
       onPress={onPress}
       style={styles.row}
     >
-      <View style={[styles.avatar, !tinted && styles.avatarVenue]}>
-        <Text style={styles.avatarText}>{item.kind === 'SUPPORT' ? 'SH' : initials(name)}</Text>
-      </View>
+      <ConversationAvatar name={name} url={item.kind === 'VENUE' ? item.otherParticipant?.avatarUrl : null} />
       <View style={styles.rowCopy}>
         <Text numberOfLines={1} style={styles.rowTitle}>{name}</Text>
         <Text numberOfLines={1} style={[styles.preview, unread && styles.previewUnread]}>
@@ -282,12 +276,6 @@ const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.cr
   list: { flex: 1 },
   listContent: { flexGrow: 1, paddingBottom: spacing.md },
   row: { minHeight: 78, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: {
-    width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.accentSoft,
-  },
-  avatarVenue: { backgroundColor: colors.surface },
-  avatarText: { color: colors.accent, fontSize: 13, fontWeight: '600' },
   rowCopy: { flex: 1, minWidth: 0, gap: 3 },
   rowTitle: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   preview: { color: colors.muted, fontSize: 14, lineHeight: 21 },

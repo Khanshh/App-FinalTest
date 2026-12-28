@@ -8,10 +8,11 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react';
-import { AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
+import { AppState, Linking } from 'react-native';
 
 import { useSession } from '@/features/auth/SessionProvider';
 import { usePushNotifications, type PushStatus } from '@/features/notifications/usePushNotifications';
+import { locationPermission as checkLocationPermission } from '@/lib/location';
 import { ApiError } from '@/lib/http';
 import type { ThemeMode } from '@/theme/theme';
 import {
@@ -44,6 +45,8 @@ interface AccountContextValue {
   roleView: AccountRoleView;
   setRoleView: (role: AccountRoleView) => void;
   profile: UserProfile;
+  profileStatus: 'loading' | 'ready' | 'error';
+  reloadProfile: () => void;
   saveProfile: (patch: Partial<UserProfile>) => Promise<void>;
   refreshProfileAsOwner: () => Promise<void>;
 }
@@ -74,11 +77,12 @@ function AccountState({ children }: PropsWithChildren) {
   const { preferences, updatePreferences } = usePreferences();
   const [roleView, setRoleView] = useState<AccountRoleView>('CUSTOMER');
   const profileKey = useMemo(() => ['account-profile', sessionId], [sessionId]);
-  const { data: remoteProfile, refetch: reloadProfile } = useQuery({
+  const { data: remoteProfile, isFetching, refetch: reloadProfile } = useQuery({
     queryKey: profileKey,
     enabled: Boolean(sessionId && sessionToken),
     queryFn: ({ signal }) => fetchAccountProfile(sessionToken!, signal),
   });
+  const profileStatus = remoteProfile ? 'ready' : isFetching ? 'loading' : 'error';
   const profile = useMemo<UserProfile>(() => remoteProfile ?? ({
     userId: sessionId ?? '', email: sessionEmail ?? '', fullName: '', phone: '',
     phoneVerified: false, avatarUrl: null, dateOfBirth: '', area: '', gender: null,
@@ -88,16 +92,10 @@ function AccountState({ children }: PropsWithChildren) {
   const pushStatus = usePushNotifications(session, preferences.notificationsEnabled);
 
   const refreshPermissions = useCallback(async () => {
-    if (Platform.OS !== 'android') {
-      return;
-    }
     try {
-      const hasLocation = await PermissionsAndroid.check(
-        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-      );
-      setLocationPermission(hasLocation ? 'granted' : 'undetermined');
+      setLocationPermission(await checkLocationPermission());
     } catch {
-      // Bỏ qua nếu môi trường test/thiết bị không hỗ trợ API quyền
+      setLocationPermission('undetermined');
     }
   }, []);
 
@@ -120,16 +118,8 @@ function AccountState({ children }: PropsWithChildren) {
   }, [updatePreferences]);
 
   const requestLocationPermission = useCallback(async (): Promise<PermissionState> => {
-    if (Platform.OS !== 'android') {
-      setLocationPermission('granted');
-      return 'granted';
-    }
     try {
-      const result = await PermissionsAndroid.request(
-        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-      );
-      const next: PermissionState =
-        result === PermissionsAndroid.RESULTS.GRANTED ? 'granted' : 'denied';
+      const next = await checkLocationPermission(true);
       setLocationPermission(next);
       return next;
     } catch {
@@ -190,6 +180,8 @@ function AccountState({ children }: PropsWithChildren) {
       roleView,
       setRoleView,
       profile,
+      profileStatus,
+      reloadProfile,
       saveProfile,
       refreshProfileAsOwner,
     }),
@@ -206,6 +198,8 @@ function AccountState({ children }: PropsWithChildren) {
       openDeviceSettings,
       roleView,
       profile,
+      profileStatus,
+      reloadProfile,
       saveProfile,
       refreshProfileAsOwner,
     ],

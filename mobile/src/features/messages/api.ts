@@ -4,11 +4,18 @@ import { http } from '@/lib/http';
 
 export type { MediaUpload };
 
+interface Participant {
+  id: string;
+  displayName: string;
+  memberKind: string;
+  avatarUrl?: string | null;
+}
+
 export interface Conversation {
   id: string;
   kind: 'VENUE' | 'SUPPORT';
   venue: { id: string; name: string | null } | null;
-  otherParticipant: { id: string; displayName: string; memberKind: string } | null;
+  otherParticipant: Participant | null;
   lastMessage: {
     id: string;
     sequence: number;
@@ -26,7 +33,7 @@ export interface ChatMessage {
   id: string;
   sequence: number;
   type: 'TEXT' | 'IMAGE' | 'ACTION';
-  sender: { id: string; displayName: string; memberKind: string };
+  sender: Participant;
   text: string | null;
   attachments: { mediaAssetId: string; position: number; url: string }[];
   action: { kind: string; payload: Record<string, unknown>; validUntil: string | null } | null;
@@ -35,6 +42,7 @@ export interface ChatMessage {
 }
 
 export interface MessageHistory {
+  otherParticipant?: Participant | null;
   items: ChatMessage[];
   hasMoreBefore: boolean;
   hasMoreAfter: boolean;

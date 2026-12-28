@@ -1,3 +1,5 @@
+import { ProfileAvatar } from '@/components/ProfileAvatar';
+import { useSession } from '@/features/auth/SessionProvider';
 import { CourtIcon } from '@/components/CourtIcon';
 import { StyleSheet, Text as NativeText, type TextProps } from 'react-native';
 
@@ -15,4 +17,12 @@ export type IconName = 'house' | 'search' | 'calendar-check' | 'message-circle' 
 
 export function Icon({ source, size, color }: { source: IconName; size: number; color: string }) {
   return <CourtIcon name={source} size={size} color={color} />;
+}
+
+export function ConversationAvatar({ name, url, size = 50 }: {
+  name: string; url?: string | null; size?: number;
+}) {
+  const { session } = useSession();
+  const initials = name.split(/[\s·]+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('');
+  return <ProfileAvatar name={initials} url={url} token={session?.accessToken} size={size} />;
 }

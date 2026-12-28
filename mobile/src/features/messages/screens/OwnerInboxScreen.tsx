@@ -13,7 +13,7 @@ import { pageHeading, spacing, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { messageInboxKey, messagesApi, type Conversation } from '../api';
 
-import { Icon, Text } from '../presentation';
+import { ConversationAvatar, Icon, Text } from '../presentation';
 import { SwipeableConversation } from '../SwipeableConversation';
 import { useInboxDeletion } from '../useInboxDeletion';
 
@@ -26,10 +26,6 @@ const filters: { key: OwnerFilter; label: string }[] = [
 
 function conversationName(item: Conversation) {
   return item.otherParticipant?.displayName || 'Khách hàng';
-}
-
-function initials(name: string) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 }
 
 function timeLabel(value: string) {
@@ -178,9 +174,7 @@ function OwnerConversationRow({ item, onPress, styles }: {
       onPress={onPress}
       style={styles.row}
     >
-      <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{initials(name)}</Text>
-      </View>
+      <ConversationAvatar name={name} url={item.kind === 'VENUE' ? item.otherParticipant?.avatarUrl : null} />
       <View style={styles.rowCopy}>
         <View style={styles.rowHeading}>
           <Text numberOfLines={1} style={styles.rowTitle}>{name}</Text>
@@ -215,8 +209,6 @@ const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.cr
   list: { flex: 1 },
   listContent: { flexGrow: 1, paddingBottom: spacing.md },
   row: { minHeight: 78, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
-  avatarText: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   rowCopy: { flex: 1, minWidth: 0, gap: 3 },
   rowHeading: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rowTitle: { flexShrink: 1, color: colors.ink, fontSize: 16, fontWeight: '600' },

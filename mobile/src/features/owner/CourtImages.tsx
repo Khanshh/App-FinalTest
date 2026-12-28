@@ -3,10 +3,18 @@ import { Image, StyleSheet, View } from 'react-native';
 import { Button, HelperText, IconButton, Text } from 'react-native-paper';
 
 import { useSession } from '@/features/auth/SessionProvider';
-import { privateImage, uploadSelection } from '@/lib/media';
+import { isUploadedImage, uploadSelection } from '@/lib/media';
+import { usePrivateImage } from '@/lib/usePrivateImage';
 import { useOwner } from './OwnerProvider';
 import { pickImagesFromLibrary } from './mediaPicker';
 import type { OwnerCourt } from './types';
+
+function CourtPreview({ uri, index }: { uri: string; index: number }) {
+  const { session } = useSession();
+  const uploaded = usePrivateImage(uri, session?.accessToken);
+  return <Image resizeMode="contain" style={styles.image} accessibilityLabel={'Ảnh sân ' + (index + 1)}
+    source={isUploadedImage(uri) ? uploaded : { uri }} />;
+}
 
 export function CourtImages({ venueId, court }: { venueId: string; court: OwnerCourt }) {
   const { session } = useSession();
@@ -56,8 +64,7 @@ export function CourtImages({ venueId, court }: { venueId: string; court: OwnerC
     <View style={styles.row}>
       {images.map((uri, i) => (
         <View key={uri + i}>
-          <Image style={styles.image} accessibilityLabel={'Ảnh sân ' + (i + 1)}
-            source={privateImage(uri, session?.accessToken) ?? { uri }} />
+          <CourtPreview uri={uri} index={i} />
           <IconButton icon="close" size={18} hitSlop={6} style={styles.remove} containerColor="white" iconColor="#122019"
             accessibilityLabel={'Gỡ ảnh ' + (i + 1)} disabled={working}
             onPress={() => setDraft(images.filter((_, index) => index !== i))} />

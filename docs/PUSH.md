@@ -36,15 +36,24 @@ Dùng điện thoại hoặc AVD có Google Play Services. Mở terminal khác t
 adb reverse tcp:18080 tcp:18080
 cd mobile
 npm ci
-npx expo prebuild --platform android --no-install
-npx expo run:android --port 18081
+npm run android:push -- --port 18081
 ```
+
+Lệnh `android:push` kiểm tra file Firebase và package Android, cập nhật cấu hình native rồi build và cài lại. Nếu giữ file ngoài dự án, đặt biến môi trường `GOOGLE_SERVICES_JSON` trong terminal chạy lệnh, dùng đường dẫn tuyệt đối tới file Android. Lệnh `android:build` vẫn cho phép build không có Firebase và sẽ cảnh báo khi thiếu file.
 
 Dừng Metro cũ ở cổng 18081 nếu đang chạy. Cần build lại khi thêm native module hoặc thay cấu hình Firebase. Để Metro chạy khi kiểm tra thao tác mở app từ bản debug. Vào **Tài khoản → Cài đặt → Thông báo**. Cho phép thông báo trong Android và chờ dòng **Đã đăng ký nhận thông báo trên máy này**. Trạng thái này xác nhận API đã lưu token. Kiểm tra gửi thật ở bước sau.
 
+Nếu chưa đăng ký được, chạm vào cảnh báo trong hộp thư để mở Cài đặt.
+
+- **Bản Android thiếu Firebase** — kiểm tra cấu hình của app Android và cài lại bằng `npm run android:push`.
+- **Máy chủ chưa bật gửi thông báo** — kiểm tra `FCM_CREDENTIALS_FILE` trên máy chạy API thực tế, khởi động lại API và mở lại app. Với Docker, xem [hướng dẫn triển khai](DEPLOYMENT.md).
+- **Hãy cho phép thông báo** — mở cài đặt Android và kiểm tra cả quyền ứng dụng lẫn kênh SHUTTLE.
+
 ## 4. Thử khi app đã đóng, không cần chuyển tiền
 
-Vuốt app khỏi màn hình đa nhiệm hoặc khóa màn hình. Không dùng **Buộc dừng** trong cài đặt Android. Mở terminal trong `backend/`, thay email bằng đúng tài khoản local của bạn rồi chạy một lần.
+Vuốt app khỏi màn hình đa nhiệm hoặc khóa màn hình. Không dùng **Buộc dừng** trong cài đặt Android. Nếu dùng server chung, dùng tài khoản khác gửi tin nhắn mới vào cuộc trò chuyện với tài khoản trên máy thử. Chạm thông báo để kiểm tra mở đúng cuộc trò chuyện.
+
+Nếu dùng API local, mở terminal trong `backend/`, thay email bằng đúng tài khoản local của bạn rồi chạy một lần.
 
 ```bash
 uv run python -m app.notifications.demo email-cua-ban@gmail.com

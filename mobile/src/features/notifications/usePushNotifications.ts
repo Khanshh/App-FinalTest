@@ -9,16 +9,19 @@ import { queryClient } from '@/lib/queryClient';
 import { inboxKey, notificationsApi } from './api';
 import { notificationTarget } from './target';
 
-export type PushStatus = 'signedOut' | 'unavailable' | 'syncing' | 'off' | 'blocked' | 'active' | 'server' | 'error';
+export type PushStatus = 'signedOut' | 'setup' | 'unavailable' | 'syncing' | 'off' | 'blocked' | 'active' | 'server' | 'error';
 
 const supported = Constants.executionEnvironment !== 'storeClient' && (
-  (Platform.OS === 'android' && Constants.expoConfig?.extra?.androidPush === true) ||
+  Platform.OS === 'android' ||
   (Platform.OS === 'ios' && Constants.expoConfig?.extra?.iosPush === true)
 );
 
 function pushData(request: NotificationRequest) {
   const trigger = request.trigger;
-  if (trigger && 'type' in trigger && trigger.type === 'push' && 'payload' in trigger && trigger.payload) return trigger.payload;
+  if (trigger && 'type' in trigger && trigger.type === 'push') {
+    if (trigger.payload) return trigger.payload;
+    if (trigger.remoteMessage?.data?.notificationId) return trigger.remoteMessage.data;
+  }
   return request.content.data ?? {};
 }
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -73,6 +76,7 @@ export function usePushNotifications(session: LoginSession | null, enabled: bool
       const last = notifications.getLastNotificationResponse();
       if (last) void open(last);
 
+      let registeredToken: string | undefined;
       async function sync(rotated?: DevicePushToken): Promise<PushStatus> {
         if (!enabled) {
           await notificationsApi.unregister(token!);
@@ -82,6 +86,13 @@ export function usePushNotifications(session: LoginSession | null, enabled: bool
           name: 'SHUTTLE', importance: notifications.AndroidImportance.HIGH, sound: 'default',
           enableVibrate: true,
         }) : null;
+        // A development client can load JS from a Metro host without google-services.json.
+        // Probe the installed binary before prompting for permission in that case.
+        let device = rotated;
+        if (!device && Platform.OS === 'android' && !Constants.expoConfig?.extra?.androidPush) {
+          device = await notifications.getDevicePushTokenAsync();
+        }
+        if (!active) return 'off';
         let permission = await notifications.getPermissionsAsync();
         if (active && permission.status === 'undetermined') {
           permission = await notifications.requestPermissionsAsync();
@@ -89,9 +100,10 @@ export function usePushNotifications(session: LoginSession | null, enabled: bool
         if (!active) return 'off';
         if (!permission.granted || channel?.importance === notifications.AndroidImportance.NONE) {
           await notificationsApi.unregister(token!);
+          registeredToken = undefined;
           return 'blocked';
         }
-        const device = rotated ?? await notifications.getDevicePushTokenAsync();
+        device ??= await notifications.getDevicePushTokenAsync();
         if (!active || (device.type !== 'android' && device.type !== 'ios')) return 'unavailable';
         let fcmToken = device.data;
         if (device.type === 'ios') {
@@ -108,7 +120,11 @@ export function usePushNotifications(session: LoginSession | null, enabled: bool
           }
         }
         if (!active) return 'off';
-        return await notificationsApi.register(token!, fcmToken) ? 'active' : 'server';
+        // Expo also emits a token event when getDevicePushTokenAsync resolves on Android.
+        if (rotated?.type === 'android' && registeredToken === fcmToken) return 'active';
+        const registered = await notificationsApi.register(token!, fcmToken);
+        registeredToken = registered ? fcmToken : undefined;
+        return registered ? 'active' : 'server';
       }
 
       // Serialize token refreshes and permission changes, including resume after the Android prompt.
@@ -121,8 +137,13 @@ export function usePushNotifications(session: LoginSession | null, enabled: bool
           try {
             const result = await sync(rotated);
             if (active) setStatus(result);
-          } catch {
+          } catch (error) {
             if (!active) return;
+            if (Platform.OS === 'android' && error instanceof Error &&
+                /googleServicesFile|Default FirebaseApp|Firebase Messaging instance/i.test(error.message)) {
+              setStatus('setup');
+              return;
+            }
             setStatus('error');
             retry = setTimeout(refresh, 30_000);
           }

@@ -4,7 +4,7 @@ import { CourtMark } from '@/components/CourtDetails';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Icon, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -72,15 +72,16 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
       <StringTension width={contentWidth} contentContainerStyle={[column, styles.content, { gap }]} showsVerticalScrollIndicator={false}
         refreshing={refreshing} refresh={refresh} scrollEventThrottle={16}>
         <View style={styles.row}>
-          <MotionPressable style={styles.user} accessibilityRole="button"
+          <Pressable style={styles.user} pointerEvents="box-only" accessibilityRole="button"
             accessibilityLabel={onGuestLogin ? t('home.login') : t('profile.title')}
             onPress={onGuestLogin ?? (() => router.push('/account/profile'))}>
             <ProfileAvatar url={signedIn ? avatarUrl : null} token={session?.accessToken} name={fullName} size={40} />
             <View style={styles.copy}>
               <Text style={styles.small}>{t('home.greeting')}</Text>
               <Text style={styles.heading} numberOfLines={2}>{onGuestLogin ? t('home.guest') : fullName || 'SHUTTLE'}</Text>
+              {signedIn && <ProfileLink label={t('profile.title')} />}
             </View>
-          </MotionPressable>
+          </Pressable>
           {onGuestLogin ? <MotionPressable accessibilityRole="button" onPress={onGuestLogin} style={styles.signIn}>
             <Text style={styles.price}>{t('home.login')}</Text>
           </MotionPressable> : <NotificationBell />}
@@ -174,6 +175,19 @@ export function HomeScreen({ fullName, avatarUrl, onGuestLogin }: Props) {
   );
 }
 
+function ProfileLink({ label }: { label: string }) {
+  const colors = useDesignColors();
+  return <View style={stylesLink.row}>
+    <Text style={[stylesLink.text, { color: colors.accent }]}>{label}</Text>
+    <Icon source="chevron-right" size={15} color={colors.accent} />
+  </View>;
+}
+
+const stylesLink = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center' },
+  text: { fontSize: 12, fontFamily: fontFamily.medium, flexShrink: 1 },
+});
+
 export function OwnerHomeScreen() {
   const { profile, t } = useAccount();
   const { session } = useSession();
@@ -185,13 +199,15 @@ export function OwnerHomeScreen() {
     <ScrollView contentContainerStyle={[column, styles.content, { gap }]}
       refreshControl={<RefreshControl refreshing={loadingVenues} onRefresh={reloadVenues} tintColor={colors.accent} />}>
       <View style={styles.row}>
-        <MotionPressable accessibilityRole="button" style={styles.user} onPress={() => router.push('/account/profile')}>
+        <Pressable accessibilityRole="button" pointerEvents="box-only" style={styles.user}
+          accessibilityLabel={t('profile.title')} onPress={() => router.push('/account/profile')}>
           <ProfileAvatar name={profile.fullName} url={profile.avatarUrl} token={session?.accessToken} size={42} />
           <View style={styles.copy}>
             <Text style={styles.small}>{t('account.roleOwner')}</Text>
             <Text style={styles.heading}>{profile.fullName || profile.email}</Text>
+            <ProfileLink label={t('profile.title')} />
           </View>
-        </MotionPressable>
+        </Pressable>
         <NotificationBell />
       </View>
       {overview && <View style={styles.hero}>

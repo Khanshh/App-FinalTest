@@ -19,7 +19,7 @@ import { fontFamily, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { messageHistoryKey, messageInboxKey, messagesApi, type ChatMessage, type Conversation, type MessageHistory } from '../api';
 
-import { Icon, Text } from '../presentation';
+import { ConversationAvatar, Icon, Text } from '../presentation';
 
 function makeMessageId() {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
@@ -43,10 +43,6 @@ function errorText(error: Error) {
 function formatTime(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-}
-
-function initials(name: string) {
-  return name.split(/[\s·]+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 }
 
 function MessageImage({ url, token, width }: { url: string; token?: string; width: number }) {
@@ -141,7 +137,7 @@ export function ChatScreen() {
   const otherSender = session && messages.find(({ sender }) =>
     sender.id !== session.userId && (sender.memberKind === 'OWNER' || sender.memberKind === 'CUSTOMER'),
   )?.sender;
-  const participant = conversation?.otherParticipant ?? otherSender;
+  const participant = history.data?.pages[0]?.otherParticipant ?? conversation?.otherParticipant ?? otherSender;
   const isSupport = (conversation?.kind ?? kind) === 'SUPPORT';
   const isVenueContact = participant?.memberKind === 'OWNER';
   const venueName = conversation?.venue?.name?.trim();
@@ -306,7 +302,7 @@ export function ChatScreen() {
       <View style={[styles.header, { paddingHorizontal: gutter }]}>
         <IconButton style={styles.backButton} containerColor={colors.surface} icon={({ size, color }) => <Icon source="arrow-left" size={size} color={color} />} size={17} iconColor={colors.ink} accessibilityLabel="Quay lại hộp thư"
           onPress={() => router.canGoBack() ? router.back() : router.replace('/messages')} />
-        <View style={styles.avatar}><Text style={styles.avatarText}>{initials(title)}</Text></View>
+        <ConversationAvatar name={title} size={40} url={isSupport ? null : participant?.avatarUrl} />
         <View style={styles.headerCopy}>
           <Text numberOfLines={1} style={styles.headerTitle}>{title}</Text>
           {subtitle && <Text numberOfLines={1} style={styles.headerSubtitle}>{subtitle}</Text>}
@@ -416,8 +412,6 @@ const makeStyles = (colors: ReturnType<typeof useDesignColors>) => StyleSheet.cr
   screen: { flex: 1, backgroundColor: colors.background },
   header: { paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: 10 },
   backButton: { width: 48, height: 48, margin: 0 },
-  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  avatarText: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   headerCopy: { flex: 1, minWidth: 0, gap: 1 },
   headerTitle: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   headerSubtitle: { color: colors.muted, fontSize: 12 },

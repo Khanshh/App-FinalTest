@@ -4,6 +4,7 @@ import { http } from './http';
 type Purpose = 'avatar' | 'court' | 'application';
 const id = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const privatePath = new RegExp('^/api/v1/media/' + id + '$');
+const chatAvatarPath = new RegExp('^/api/v1/conversations/' + id + '/avatars/' + id + '$');
 const publicPath = new RegExp('^/api/v1/venues/courts/' + id + '/images/' + id + '$');
 
 export function isUploadedImage(path: string) {
@@ -11,7 +12,7 @@ export function isUploadedImage(path: string) {
 }
 
 export function privateImage(path?: string | null, token?: string) {
-  if (!path || !token || !privatePath.test(path)) return undefined;
+  if (!path || !token || !(privatePath.test(path) || chatAvatarPath.test(path))) return undefined;
   return { uri: env.apiUrl + path.slice('/api/v1'.length), headers: { Authorization: 'Bearer ' + token } };
 }
 

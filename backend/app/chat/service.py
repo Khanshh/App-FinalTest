@@ -3,10 +3,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
 
+from fastapi.responses import FileResponse
 from sqlalchemy import String, and_, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.account.service import profile_avatars
 from app.booking.owner_service import owner_booking_customer
 from app.chat.models import (
     Conversation,
@@ -32,7 +34,7 @@ from app.chat.schemas import (
 )
 from app.core.problems import ApiProblem
 from app.identity.models import User, UserRole
-from app.media.images import unscoped_media
+from app.media.images import image_file, image_id, unscoped_media
 from app.media.models import MediaAsset
 from app.notifications.service import (
     create_notification,
@@ -105,6 +107,7 @@ class MessageHistoryResponseData:
     has_more_after: bool
     oldest_sequence: int | None
     latest_sequence: int | None
+    other_participant: ParticipantResponse | None
 
 
 def create_venue_conversation(
@@ -561,6 +564,56 @@ def mark_conversation_read(
         ) from None
 
 
+def _avatar_url(conversation_id: UUID, asset_id: UUID) -> str:
+    return f"/api/v1/conversations/{conversation_id}/avatars/{asset_id}"
+
+
+def _other_participants(
+    db: Session, user_id: UUID, conversation_ids: list[UUID]
+) -> dict[UUID, ParticipantResponse]:
+    """Only call for conversations where the viewer's membership has been checked."""
+    avatars = profile_avatars()
+    rows = db.execute(
+        select(
+            ConversationMember.conversation_id,
+            ConversationMember.user_id,
+            ConversationMember.member_kind,
+            User.full_name,
+            User.email,
+            Conversation.kind,
+            avatars.c.avatar_url,
+        )
+        .join(User, User.id == ConversationMember.user_id)
+        .join(Conversation, Conversation.id == ConversationMember.conversation_id)
+        .outerjoin(avatars, avatars.c.user_id == User.id)
+        .where(
+            ConversationMember.conversation_id.in_(conversation_ids),
+            ConversationMember.user_id != user_id,
+        )
+    )
+    participants = {}
+    for row in rows:
+        asset_id = image_id(row.avatar_url) if row.kind == "VENUE" else None
+        participants[row.conversation_id] = ParticipantResponse(
+            id=row.user_id,
+            display_name=row.full_name or row.email,
+            member_kind=row.member_kind,
+            avatar_url=_avatar_url(row.conversation_id, asset_id) if asset_id else None,
+        )
+    return participants
+
+
+def get_conversation_avatar(
+    db: Session, user: User, conversation_id: UUID, asset_id: UUID
+) -> FileResponse:
+    member = db.get(ConversationMember, (conversation_id, user.id))
+    if member and member.member_kind in ("OWNER", "CUSTOMER"):
+        other = _other_participants(db, user.id, [conversation_id]).get(conversation_id)
+        if other and other.avatar_url == _avatar_url(conversation_id, asset_id):
+            return image_file(db, other.id, asset_id, "avatar")
+    raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy ảnh.")
+
+
 def list_conversations(
     db: Session,
     user: User,
@@ -629,17 +682,7 @@ def list_conversations(
             return [], total
 
         conversation_ids = [conversation.id for conversation in conversations]
-        members = db.execute(
-            select(ConversationMember, User)
-            .join(User, User.id == ConversationMember.user_id)
-            .where(
-                ConversationMember.conversation_id.in_(conversation_ids),
-                ConversationMember.user_id != user.id,
-            )
-        ).all()
-        others: dict[UUID, list[tuple[ConversationMember, User]]] = defaultdict(list)
-        for member, participant in members:
-            others[member.conversation_id].append((member, participant))
+        others = _other_participants(db, user.id, conversation_ids)
 
         own_memberships = {
             member.conversation_id: member
@@ -694,8 +737,6 @@ def list_conversations(
         items = []
         for conversation in conversations:
             latest = latest_messages.get(conversation.id)
-            participant_pair = others.get(conversation.id, [])
-            other = participant_pair[0] if participant_pair else None
             items.append(
                 ConversationResponse(
                     id=conversation.id,
@@ -712,15 +753,7 @@ def list_conversations(
                         if conversation.venue_id
                         else None
                     ),
-                    other_participant=(
-                        ParticipantResponse(
-                            id=other[1].id,
-                            display_name=other[1].full_name or other[1].email,
-                            member_kind=other[0].member_kind,
-                        )
-                        if other
-                        else None
-                    ),
+                    other_participant=others.get(conversation.id),
                     last_message=_last_message_response(latest),
                     unread_count=unread_counts.get(conversation.id, 0),
                     needs_reply=(
@@ -920,6 +953,9 @@ def get_message_history(
             if is_admin is None or shared_support_access is None:
                 raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy hội thoại.")
 
+        other = None
+        if member and member.member_kind in ("OWNER", "CUSTOMER"):
+            other = _other_participants(db, user.id, [conversation_id]).get(conversation_id)
         cleared_through = (member.cleared_through_seq or 0) if member else 0
         visible = (Message.conversation_id == conversation_id, Message.sequence > cleared_through)
         query = select(Message).where(*visible)
@@ -967,7 +1003,9 @@ def get_message_history(
                 has_more_after = bool(
                     latest_sequence is not None and latest_sequence >= before_sequence
                 )
-            return MessageHistoryResponseData([], has_more_before, has_more_after, None, None)
+            return MessageHistoryResponseData(
+                [], has_more_before, has_more_after, None, None, other
+            )
 
         message_ids = [message.id for message in messages]
         sender_rows = db.execute(
@@ -1044,6 +1082,7 @@ def get_message_history(
             has_more_after,
             messages[0].sequence,
             messages[-1].sequence,
+            other,
         )
     except SQLAlchemyError:
         raise ApiProblem(503, "CHAT_UNAVAILABLE", "Tạm thời chưa thể tải tin nhắn.") from None

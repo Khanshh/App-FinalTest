@@ -122,8 +122,8 @@ export function AppSettingsScreen() {
             </View>
           </View>
           <Switch
-            disabled={['unavailable', 'signedOut', 'syncing', 'server'].includes(pushStatus)}
-            value={preferences.notificationsEnabled && !['unavailable', 'blocked', 'signedOut', 'server'].includes(pushStatus)}
+            disabled={['setup', 'unavailable', 'signedOut', 'syncing', 'server'].includes(pushStatus)}
+            value={preferences.notificationsEnabled && !['setup', 'unavailable', 'blocked', 'signedOut', 'server'].includes(pushStatus)}
             onValueChange={(value) => {
               if (pushStatus === 'blocked') void openDeviceSettings();
               else void toggleNotifications(value);

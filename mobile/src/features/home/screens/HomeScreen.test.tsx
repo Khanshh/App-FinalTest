@@ -151,6 +151,8 @@ it('shows only the current owner’s venues and opens the selected schedule', as
   mockProfile.isOwner = true;
   try {
     await render(<HomeRoute />, { wrapper: TestProviders });
+    await fireEvent.press(screen.getByLabelText('profile.title'));
+    expect(router.push).toHaveBeenLastCalledWith('/account/profile');
     expect(screen.getByText('600.000đ')).toBeTruthy();
     expect(screen.queryByText('CLB Hải Lâm')).toBeNull();
     await fireEvent.press(screen.getByText('Cơ sở 2'));
@@ -161,4 +163,15 @@ it('shows only the current owner’s venues and opens the selected schedule', as
   } finally {
     mockProfile.isOwner = false;
   }
+});
+
+it('opens personal details from the signed-in avatar and keeps login for guests', async () => {
+  const guestLogin = jest.fn();
+  const view = await render(<HomeRoute />, { wrapper: TestProviders });
+  expect(screen.getByText('Thông tin cá nhân')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Thông tin cá nhân' }));
+  expect(router.push).toHaveBeenLastCalledWith('/account/profile');
+  await view.rerender(<HomeScreen onGuestLogin={guestLogin} />);
+  await fireEvent.press(screen.getByText('Khách'));
+  expect(guestLogin).toHaveBeenCalled();
 });

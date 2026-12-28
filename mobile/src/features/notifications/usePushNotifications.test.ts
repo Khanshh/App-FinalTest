@@ -63,6 +63,8 @@ test('registers the native token, handles rotation and unregisters on opt-out', 
   await waitFor(() => expect(view.result.current).toBe('active'));
   expect(notificationsApi.register).toHaveBeenCalledWith('access', 'fcm');
   const rotated = jest.mocked(Notifications.addPushTokenListener).mock.calls[0][0];
+  await act(async () => { rotated({ type: 'android', data: 'fcm' }); });
+  expect(notificationsApi.register).toHaveBeenCalledTimes(1);
   await act(async () => { rotated({ type: 'android', data: 'new' }); });
   expect(notificationsApi.register).toHaveBeenLastCalledWith('access', 'new');
   await view.rerender(false);
@@ -141,4 +143,30 @@ test('opens a new message from a cold start and configures the Android channel',
   }));
   expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledWith('shuttle',
     expect.objectContaining({ importance: 4, sound: 'default', enableVibrate: true }));
+});
+
+test('identifies an APK built before Firebase was configured instead of retrying a network error', async () => {
+  jest.mocked(Notifications.getDevicePushTokenAsync)
+    .mockRejectedValueOnce(new Error('Unable to get Firebase Messaging instance. Did you configure googleServicesFile?'));
+  const view = await renderHook(() => usePushNotifications(session, true));
+  await waitFor(() => expect(view.result.current).toBe('setup'));
+  expect(notificationsApi.register).not.toHaveBeenCalled();
+});
+
+test('opens a cold-start Android message with the IDs in the FCM trigger', async () => {
+  const tap = response('alice');
+  const request = tap.notification.request;
+  jest.mocked(Notifications.getLastNotificationResponse).mockReturnValue({
+    ...tap,
+    notification: { ...tap.notification, request: {
+      ...request,
+      content: { ...request.content, data: {} },
+      trigger: { type: 'push', remoteMessage: {
+        data: request.content.data, collapseKey: null, from: null, messageId: 'message', messageType: null,
+        originalPriority: 1, priority: 1, sentTime: 0, to: null, ttl: 3600, notification: null,
+      } },
+    } },
+  });
+  await renderHook(() => usePushNotifications(session, true));
+  await waitFor(() => expect(notificationsApi.read).toHaveBeenCalledWith('access', notificationId));
 });

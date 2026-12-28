@@ -12,14 +12,20 @@ npm ci
 npm start -- --go
 ```
 
+Nếu điện thoại không kết nối trực tiếp được với Metro trong WSL, chạy
+`npm run start:tunnel` rồi quét mã QR bằng Expo Go. Lệnh này ưu tiên IPv4
+và cho Node tối đa 5 giây để thử một địa chỉ trước khi chuyển sang địa chỉ
+tiếp theo. Cách này có thể giúp khi gặp `AggregateError [ETIMEDOUT]` trên
+mạng chậm. Tunnel chỉ chuyển tiếp Metro. Điện thoại vẫn cần truy cập được
+`EXPO_PUBLIC_API_URL`.
+
 Expo Go tương thích SDK 58 dùng được hộp thư. Để thử push khi đóng ứng dụng,
 nhận `google-services.json` của app Android từ nhóm, đặt trong `mobile/` và
 cài JDK 17, Android SDK cùng thiết bị có Google Play Services. Sau `npm ci`
-chạy các lệnh sau, kể cả khi đã từng build trước khi cấu hình Firebase.
+chạy lệnh sau, kể cả khi đã từng build trước khi cấu hình Firebase.
 
 ```sh
-npx expo prebuild --platform android --no-install
-npm run android:build
+npm run android:push
 ```
 
 Những lần sau chạy `npx expo start --dev-client`. Khi link tunnel thay đổi,
@@ -27,6 +33,12 @@ cập nhật `mobile/.env` và khởi động lại Metro với `--clear`. Chỉ
 server cần khóa Firebase Admin, OTP và SePay. Xem [kiểm tra hai thiết bị](../docs/DEPLOYMENT.md).
 
 Ứng dụng Android trên `v4` đã kết nối backend cho Identity, danh mục sân, khung giờ, giữ chỗ, checkout QR, lịch đặt, đánh giá, tin nhắn, thông báo và các màn chủ sân. Lịch cá nhân có thể mở lại mã QR của đơn đang được giữ chỗ. Tìm sân và các màn tài khoản dùng API ở cả bản phát triển. Dữ liệu giả chỉ nằm trong kiểm thử. Thanh toán dùng QR riêng cho từng đơn, cùng tài khoản MB của nền tảng. Khách giữ nguyên số tiền và nội dung chuyển khoản. Màn QR tự kiểm tra trạng thái mỗi 3 giây khi đang mở và khi quay lại từ ứng dụng ngân hàng. Kết quả thành công do backend xác nhận qua SePay. Nếu đơn hết hạn sau khi chuyển, giữ mã giao dịch và liên hệ hỗ trợ SHUTTLE. Chủ sân nhận thông báo khi đơn đã thanh toán và xem lịch tại cơ sở của mình.
+
+## Lọc theo khoảng cách
+
+Sau khi cập nhật, chạy `npm ci` và build lại Android để có `expo-location`. Chọn **Gần nhất** hoặc **Bộ lọc → Khoảng cách → Áp dụng** để dùng vị trí hiện tại. Ứng dụng chỉ yêu cầu quyền khi đang sử dụng. Vị trí điện thoại không được gửi tới API SHUTTLE.
+
+Ứng dụng tra từng địa chỉ công khai bằng dịch vụ định vị của hệ điều hành rồi tính khoảng cách đường chim bay. Kết quả xuất hiện dần. Độ chính xác phụ thuộc vào địa chỉ và quyền vị trí. Khi lọc bán kính, các cơ sở chưa tra được sẽ được đếm riêng. Khi sắp xếp, các cơ sở này nằm cuối danh sách. Có thể thử lại hoặc đặt lại bộ lọc.
 
 ## Thông báo Android khi đã thoát app
 

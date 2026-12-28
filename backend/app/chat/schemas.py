@@ -15,6 +15,7 @@ class ApiSchema(BaseModel):
 
 
 class ParticipantResponse(ApiSchema):
+    avatar_url: str | None = None
     id: UUID
     display_name: str
     member_kind: str
@@ -109,6 +110,7 @@ class MessageResponse(ApiSchema):
 
 
 class MessageHistoryResponse(ApiSchema):
+    other_participant: ParticipantResponse | None = None
     items: list[MessageResponse]
     has_more_before: bool
     has_more_after: bool

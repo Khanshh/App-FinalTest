@@ -198,3 +198,24 @@ it('keeps the selected JPEG without resizing or recompressing valid originals', 
     uri: photo.uri, type: 'image/jpeg', name: 'photo.jpeg',
   }));
 });
+
+it('uses the latest participant avatar even with an old inbox entry and no new message', async () => {
+  const id = '86401d95-72e8-46f1-845b-73b122441fa6';
+  const url = '/api/v1/conversations/' + id + '/avatars/' + id;
+  const page = (avatarUrl: string | null) => ({
+    ...mockHistory([received]), otherParticipant: { ...received.sender, avatarUrl },
+  });
+  const history = jest.spyOn(messagesApi, 'history').mockResolvedValue(page(url));
+  await openChat('user-a', venueChat);
+  const avatar = await screen.findByLabelText('Ảnh đại diện');
+  expect(avatar.props.source.headers.Authorization).toBe('Bearer token-a');
+  expect(avatar.props.source.uri).toContain(url);
+  const updated = url.replace(/fa6$/, 'fa7');
+  history.mockResolvedValue(page(updated));
+  await act(async () => client.invalidateQueries({ queryKey: ['messages', 'history'] }));
+  await waitFor(() => expect(screen.getByLabelText('Ảnh đại diện').props.source.uri).toContain(updated));
+  history.mockResolvedValue(page(null));
+  await act(async () => client.invalidateQueries({ queryKey: ['messages', 'history'] }));
+  await waitFor(() => expect(screen.queryByLabelText('Ảnh đại diện')).toBeNull());
+  expect(screen.getByText('CH')).toBeTruthy();
+});

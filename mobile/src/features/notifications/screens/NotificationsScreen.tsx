@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SectionTitle } from '@/components/CourtDetails';
 import { MotionPressable, MotionButton as Button } from '@/components/Motion';
 import { FeedbackState } from '@/components/FeedbackState';
+import { useOptionalAccount } from '@/features/account/AccountProvider';
 import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useSession } from '@/features/auth/SessionProvider';
 import { ApiError } from '@/lib/http';
@@ -45,6 +46,7 @@ export function NotificationsScreen() {
   const client = useQueryClient();
   const { session } = useSession();
   const { t } = useOptionalTranslation();
+  const pushStatus = useOptionalAccount()?.pushStatus;
   const key = inboxKey(session?.userId);
   const count = useQuery(unreadQuery(session?.userId, session?.accessToken));
   const inbox = useInfiniteQuery({
@@ -117,6 +119,14 @@ export function NotificationsScreen() {
           {t('notifications.readAll')}
         </Button>
       </View>
+      {session && pushStatus && !['active', 'syncing', 'signedOut'].includes(pushStatus) && (
+        <MotionPressable accessibilityRole="button" onPress={() => router.push('/account/settings')}
+          style={[column, styles.row, { backgroundColor: colors.accentSoft, paddingVertical: 12, gap }]}>
+          <Icon source="bell-outline" size={20} color={colors.accent} />
+          <Text style={[styles.copy, { color: colors.ink }]}>{t('settings.push.' + pushStatus)}</Text>
+          <Icon source="chevron-right" size={18} color={colors.accent} />
+        </MotionPressable>
+      )}
       {mark.isError && <FeedbackState kind="error" message={errorText(mark.error)}
         onRetry={() => mark.mutate(mark.variables)} />}
       {remove.isError && <FeedbackState kind="error" message={errorText(remove.error)}
