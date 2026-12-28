@@ -34,7 +34,7 @@ Luồng tham chiếu: **Trang chủ → Tìm sân → Chi tiết cơ sở → Ch
 ## 4. Lịch đặt, hủy và đánh giá
 
 - Lịch cá nhân chia Sắp tới, Đã qua và Đã hủy; có chi tiết đơn, trạng thái, liên hệ cơ sở và bước xác nhận hủy toàn bộ.
-- Theo quyết định mới của người dùng, khách có thể hủy lịch bất cứ lúc nào, không áp dụng mốc 4 hoặc 24 giờ trong các màn mẫu. Hủy giải phóng khung và giữ lịch sử; cần làm rõ việc hủy sau khi trận đã kết thúc, trạng thái đơn được phép hủy, đổi lịch và hoàn tiền.
+- Theo quyết định mới của người dùng, không áp dụng mốc 4 hoặc 24 giờ trong các màn mẫu. Khách được hủy đơn đã xác nhận, gồm đơn đã thanh toán qua ứng dụng, và **không được hoàn tiền**. Giữ màn chi tiết hiện tại và nút Hủy lịch ở cuối màn; mở màn xác nhận theo thiết kế, sau đó hộp thoại giữa màn “Xác nhận hủy” với Có/Không. Phải hiển thị chính sách không hoàn tiền trước khi xác nhận. Hủy giải phóng khung, giữ lịch sử và khoản thanh toán; quay về tab Sắp tới, chuyển đơn sang Đã hủy. Hỗ trợ sáng/tối, Việt/Anh. Giữ nguyên điều kiện trạng thái/thời gian hiện có ngoài thay đổi này; quy tắc riêng cho hủy sau trận và đổi lịch vẫn cần chốt.
 - Sau trận, khách có thể đánh giá bằng sao, chọn nhận xét nhanh, viết cảm nhận, thêm ảnh/video và ẩn danh. Cần xác định điều kiện được đánh giá, giới hạn nội dung/tệp, sửa hoặc xóa đánh giá và kiểm duyệt.
 
 ## 5. Ưu đãi, thông báo và tin nhắn
@@ -69,8 +69,8 @@ Thiết kế có thông tin cá nhân, ngôn ngữ, giao diện, thông báo đ�
 1. Các phần Identity còn mở ngoài đăng ký Gmail/mật khẩu, OTP email, đăng nhập và quên mật khẩu đã xác nhận, như đổi địa chỉ Gmail hoặc hồ sơ cá nhân.
 2. Thời lượng tối thiểu/tối đa cho đơn thật, tính giá và giá theo thời gian. Mục 4.2 dùng khung hiển thị 30 phút để chọn và xem lại.
 3. Hướng xử lý giao dịch đến sau khi hết 10 phút giữ chỗ hoặc khi khung đã được đặt lại.
-4. Đối soát khoản không khớp, hoàn tiền, hoa hồng và chi trả cho chủ sân.
-5. Trạng thái đơn có thể hủy, hủy sau khi trận kết thúc, đổi lịch và chính sách hoàn tiền.
+4. Đối soát khoản không khớp, hoàn tiền cho giao dịch lỗi/chuyển trễ, hoa hồng và chi trả cho chủ sân. Khách tự hủy lịch không được hoàn tiền.
+5. Quy tắc riêng cho hủy sau khi trận kết thúc và đổi lịch; luồng hiện tại hủy đơn CONFIRMED, kể cả đã thanh toán, không áp dụng hạn 24 giờ.
 6. Quyền riêng tư, giấy tờ xác minh, chat, đánh giá, thông báo và tích hợp bên ngoài.
 7. Xác nhận phần chức năng cũ không xuất hiện rõ trong thiết kế, như đặt trực tiếp, bảo trì và hoàn thành đơn: giữ hay bỏ.
 

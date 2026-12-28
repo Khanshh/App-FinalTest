@@ -337,7 +337,11 @@ def get_owner_booking_detail(db: Session, user: User, booking_id: UUID) -> Owner
         .join(Court, Court.id == Booking.court_id)
         .join(Venue, Venue.id == Court.venue_id)
         .join(User, User.id == Booking.customer_id)
-        .where(Booking.id == booking_id, Venue.owner_id == user.id, Booking.status == "CONFIRMED")
+        .where(
+            Booking.id == booking_id,
+            Venue.owner_id == user.id,
+            Booking.status.in_(("CONFIRMED", "CANCELLED")),
+        )
     ).one_or_none()
     if row is None:
         raise ResourceNotFoundError
@@ -354,12 +358,20 @@ def get_owner_booking_detail(db: Session, user: User, booking_id: UUID) -> Owner
         timeline.append(
             BookingTimelineEventDto(key="PAID", label="Thanh toán thành công", timestamp=paid_at)
         )
+    if booking.cancelled_at is not None:
+        timeline.append(
+            BookingTimelineEventDto(
+                key="CANCELLED",
+                label="Khách hủy lịch · Không hoàn tiền",
+                timestamp=booking.cancelled_at,
+            )
+        )
     starts = booking.start_at.astimezone(VENUE_TZ)
     ends = booking.end_at.astimezone(VENUE_TZ)
     return OwnerBookingDetailDto(
         id=booking.id,
         bookingCode=booking.booking_code,
-        status="CONFIRMED",
+        status=booking.status,
         paymentStatus="PAID" if paid_at is not None else "UNKNOWN",
         customerName=customer.full_name or "Khách đặt sân",
         customerPhone=customer.phone or "",
@@ -389,7 +401,7 @@ def owner_booking_customer(
         .join(UserRole, UserRole.user_id == Venue.owner_id)
         .where(
             Booking.id == booking_id,
-            Booking.status == "CONFIRMED",
+            Booking.status.in_(("CONFIRMED", "CANCELLED")),
             Venue.id == venue_id,
             Venue.owner_id == owner_id,
             UserRole.role_code == "OWNER",

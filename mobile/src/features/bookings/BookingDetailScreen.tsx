@@ -6,6 +6,7 @@ import { Icon } from 'react-native-paper';
 import { FeedbackState } from '@/components/FeedbackState';
 import { CourtPass } from '@/components/rally/CourtPass';
 import { Screen } from '@/components/Screen';
+import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useSession } from '@/features/auth/SessionProvider';
 import { messageInboxKey, messagesApi } from '@/features/messages/api';
 import { formatVnd } from '@/features/venues/searchLogic';
@@ -14,12 +15,13 @@ import { usePageLayout } from '@/theme/usePageLayout';
 import { useBookingDetail } from './useBookingDetail';
 import { dateLabel, timeLabel, vietnamDateKey } from './time';
 
-const statuses = { CONFIRMED: 'Đã xác nhận', CANCELLED: 'Đã hủy', PENDING_PAYMENT: 'Chờ thanh toán' };
-const paymentStatuses = { PENDING: 'Chờ thanh toán', PAID: 'Đã thanh toán', EXPIRED: 'Hết hạn' };
+const statuses = { CONFIRMED: 'bookings.statusConfirmed', CANCELLED: 'bookings.statusCancelled', PENDING_PAYMENT: 'bookings.statusPending' };
+const paymentStatuses = { PENDING: 'bookings.statusPending', PAID: 'bookingDetail.paid', EXPIRED: 'bookingDetail.expired' };
 
 export function BookingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const c = useDesignColors();
+  const { t } = useOptionalTranslation();
   const { column, compact } = usePageLayout();
   const query = useBookingDetail(id);
   const booking = query.data;
@@ -27,21 +29,21 @@ export function BookingDetailScreen() {
   const client = useQueryClient();
   const chat = useMutation({
     mutationFn: () => messagesApi.openVenue(session!.accessToken, booking!.venueId!),
-    onError: error => Alert.alert('Không thể mở hội thoại', error.message),
+    onError: () => Alert.alert(t('bookingDetail.chatError'), t('venues.chatError')),
   });
   const phone = booking?.contactPhone?.trim();
   function contact() {
     if (phone) void Linking.openURL('tel:' + phone.replace(/[^+0-9]/g, '')).catch(() =>
-      Alert.alert('Liên hệ cơ sở', phone));
+      Alert.alert(t('bookingDetail.contact'), phone));
   }
   const start = booking && new Date(booking.startAt);
   const rows = booking && start ? [
-    ['Mã đặt sân', booking.bookingCode],
-    ['Ngày', (vietnamDateKey(start) === vietnamDateKey(new Date()) ? 'Hôm nay, ' : '') + dateLabel(booking.startAt)],
-    ['Khung giờ', `${timeLabel(booking.startAt)} – ${timeLabel(booking.endAt)}`],
-    ['Sân', booking.courtName],
-    ['Số tiền', booking.totalVnd ? formatVnd(booking.totalVnd) : 'Chưa cập nhật'],
-    ['Thanh toán', booking.paymentStatus ? paymentStatuses[booking.paymentStatus] : 'Chưa cập nhật'],
+    [t('bookingDetail.code'), booking.bookingCode],
+    [t('bookingDetail.date'), (vietnamDateKey(start) === vietnamDateKey(new Date()) ? t('bookings.today') + ', ' : '') + dateLabel(booking.startAt)],
+    [t('bookingDetail.time'), `${timeLabel(booking.startAt)} – ${timeLabel(booking.endAt)}`],
+    [t('bookingDetail.court'), booking.courtName],
+    [t('bookingDetail.amount'), booking.totalVnd ? formatVnd(booking.totalVnd) : t('bookingDetail.unknown')],
+    [t('bookingDetail.payment'), booking.paymentStatus ? t(paymentStatuses[booking.paymentStatus]) : t('bookingDetail.unknown')],
   ] : [];
   const allowed = booking?.canCancel === true;
   const footer = booking && Boolean(allowed || booking.canResumePayment || phone) && <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.line }}>
@@ -49,35 +51,35 @@ export function BookingDetailScreen() {
       {booking.canResumePayment ? (
         <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/booking/[bookingId]', params: { bookingId: id } })}
           style={[styles.button, { backgroundColor: c.accent }]}>
-          <Icon source="qrcode" size={20} color={c.onAccent} /><Text style={[styles.value, { color: c.onAccent }]}>Thanh toán ngay</Text>
+          <Icon source="qrcode" size={20} color={c.onAccent} /><Text style={[styles.value, { color: c.onAccent }]}>{t('bookings.payNow')}</Text>
         </Pressable>
-      ) : allowed && <Pressable accessibilityRole="button" accessibilityLabel="Hủy lịch" onPress={() => router.push({ pathname: '/bookings/cancel/[id]', params: { id } })}
+      ) : allowed && <Pressable accessibilityRole="button" accessibilityLabel={t('bookingCancel.action')} onPress={() => router.push({ pathname: '/bookings/cancel/[id]', params: { id } })}
         style={[styles.button, { borderWidth: 1, borderColor: c.line }]}>
-        <Icon source="close" size={15} color={c.ink} /><Text style={[styles.value, { color: c.ink }]}>Hủy lịch</Text>
+        <Icon source="close" size={15} color={c.ink} /><Text style={[styles.value, { color: c.ink }]}>{t('bookingCancel.action')}</Text>
       </Pressable>}
       {!!phone && <Pressable accessibilityRole="button" onPress={contact}
         style={[styles.button, { backgroundColor: c.surface, flexShrink: 1 }]}>
-        <Icon source="phone-outline" size={15} color={c.ink} /><Text style={[styles.value, { color: c.ink }]}>Liên hệ cơ sở</Text>
+        <Icon source="phone-outline" size={15} color={c.ink} /><Text style={[styles.value, { color: c.ink }]}>{t('bookingDetail.contact')}</Text>
       </Pressable>}
     </View>
   </View>;
   return <Screen safeTop spacing={12} footer={footer}>
     <View style={[styles.row, { justifyContent: 'space-between' }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" hitSlop={6}
+      <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} hitSlop={6}
         onPress={() => router.canGoBack() ? router.back() : router.replace('/bookings')}
         style={[styles.back, { backgroundColor: c.surface }]}>
         <Icon source="arrow-left" size={17} color={c.ink} />
       </Pressable>
-      {booking && <Text style={[styles.badge, { backgroundColor: c.accentSoft, color: c.accent }]}>{statuses[booking.status]}</Text>}
+      {booking && <Text style={[styles.badge, { backgroundColor: c.accentSoft, color: c.accent }]}>{t(statuses[booking.status])}</Text>}
     </View>
     {booking ? <>
       <CourtPass expanded>
       <View style={{ gap: 6, padding: 16 }}>
         <Text accessibilityRole="header" style={[styles.title, { color: c.ink }]}>{booking.venueName}</Text>
-        <Text style={[styles.small, { color: c.muted }]}>{booking.address || 'Địa chỉ chưa cập nhật'}</Text>
+        <Text style={[styles.small, { color: c.muted }]}>{booking.address || t('bookingDetail.noAddress')}</Text>
       </View>
       <View style={[styles.panel, { backgroundColor: c.surface }]}>
-        <Text style={[styles.heading, { color: c.muted }]}>THÔNG TIN LỊCH</Text>
+        <Text style={[styles.heading, { color: c.muted }]}>{t('bookingDetail.info')}</Text>
         {rows.map(([label, value]) => <View key={label} style={[styles.row, { alignItems: 'flex-start' }]}>
           <Text style={[styles.label, { color: c.muted }]}>{label}</Text>
           <Text selectable style={[styles.value, { flex: 1, textAlign: 'right', color: c.ink }]}>{value}</Text>
@@ -86,12 +88,11 @@ export function BookingDetailScreen() {
       </CourtPass>
       <View style={[styles.policy, { backgroundColor: c.accentSoft }]}>
         <View style={styles.row}><Icon source="clock-outline" size={14} color={c.accent} />
-          <Text style={[styles.value, { color: c.accent }]}>Thông tin hủy lịch</Text></View>
+          <Text style={[styles.value, { color: c.accent }]}>{t('bookingCancel.policyTitle')}</Text></View>
         <Text style={[styles.small, { color: c.accent }]}>{
-          allowed ? 'Bạn có thể hủy toàn bộ lịch đặt. Sau khi hủy, các khung giờ sẽ được mở lại.'
-            : booking.status === 'CANCELLED' ? 'Lịch đặt này đã được hủy.'
-              : booking.status === 'PENDING_PAYMENT' ? 'Chỉ có thể hủy lịch đã xác nhận.'
-                : 'Lịch đã thanh toán qua ứng dụng chưa hỗ trợ hủy trực tiếp. Vui lòng liên hệ cơ sở.'
+          allowed ? t('bookingCancel.policy')
+            : booking.status === 'CANCELLED' ? t('bookingCancel.cancelled')
+              : t('bookingCancel.unavailable')
         }</Text>
       </View>
       {booking.venueId && session && <Pressable accessibilityRole="button" disabled={chat.isPending}
@@ -103,11 +104,11 @@ export function BookingDetailScreen() {
           },
         })}>
         <Icon source="chat-outline" size={18} color={c.accent} />
-        <Text style={[styles.value, { color: c.accent }]}>Nhắn tin cho chủ sân</Text>
+        <Text style={[styles.value, { color: c.accent }]}>{t('bookingDetail.chat')}</Text>
       </Pressable>}
       <View style={styles.row}><Icon source="phone-outline" size={13} color={c.muted} />
-        <Text selectable style={[styles.small, { flex: 1, color: c.muted }]}>Cần hỗ trợ? {phone || 'Cơ sở chưa cập nhật số điện thoại.'}</Text></View>
-    </> : query.isError ? <FeedbackState kind="error" message="Chưa tải được thông tin lịch đặt." onRetry={() => void query.refetch()} />
+        <Text selectable style={[styles.small, { flex: 1, color: c.muted }]}>{t('bookingDetail.support')} {phone || t('bookingDetail.noPhone')}</Text></View>
+    </> : query.isError ? <FeedbackState kind="error" message={t('bookingDetail.loadError')} onRetry={() => void query.refetch()} />
       : <FeedbackState kind="loading" />}
   </Screen>;
 }

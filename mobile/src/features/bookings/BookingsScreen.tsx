@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, StyleSheet, Text as NativeText, View } from 'react-native';
 import { MotionPressable as Pressable } from '@/components/Motion';
@@ -123,6 +123,11 @@ function PastCard({ item }: { item: Booking }) {
 }
 
 export function BookingsScreen() {
+  const { cancelledBookingId } = useLocalSearchParams<{ cancelledBookingId?: string }>();
+  return <BookingList key={cancelledBookingId ?? 'bookings'} />;
+}
+
+function BookingList() {
   const { session } = useSession();
   const [tab, setTab] = useState<Tab>('upcoming');
   const [pending, setPending] = useState(false);

@@ -43,6 +43,10 @@ Khung giờ hiệu lực là phần giao giữa giờ hoạt động của cơ s
 
 ### Lịch đặt sân cá nhân
 
+**Hủy lịch hiện hành:** `GET /api/v1/me/bookings/{bookingId}` trả `canCancel=true` khi đơn của khách đang ở trạng thái `CONFIRMED`, kể cả đơn đã thanh toán qua ứng dụng. `POST /api/v1/me/bookings/{bookingId}/cancel` dùng Bearer token, không cần body. Server khóa bản ghi của đúng khách, chuyển sang `CANCELLED`, ghi `cancelledAt` và giải phóng `booking_slots` trong cùng transaction; trả `200` cùng DTO chi tiết. Không áp dụng hạn 24 giờ. Không hoàn tiền: giữ nguyên `PaymentAttempt` ở `PAID`, giữ giao dịch và tổng tiền đã thu trong báo cáo. Không cần migration.
+
+Thiếu phiên trả `401`; không tìm thấy hoặc đơn thuộc người khác trả `404 RESOURCE_NOT_FOUND`; đã hủy trả `409 BOOKING_ALREADY_CANCELLED`; trạng thái khác `CONFIRMED` trả `409 BOOKING_NOT_CANCELLABLE`. Retry không đổi thời điểm hủy; mobile đọc lại chi tiết khi nhận `BOOKING_ALREADY_CANCELLED` để khôi phục sau khi mất phản hồi. Hủy xong về tab Sắp tới, loại khỏi lịch sắp tới/trang chủ và có trong tab Đã hủy. Checkout cũ không được khôi phục đơn khi retry giữ chỗ hoặc nhận lại webhook; chi tiết chủ sân vẫn đọc được đơn đã hủy và lịch sử thanh toán.
+
 **Đánh giá lượt chơi** dùng cùng Bearer token với lịch cá nhân.
 
 | Endpoint | Hành vi |

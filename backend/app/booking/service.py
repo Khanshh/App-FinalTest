@@ -72,9 +72,7 @@ def customer_booking_detail(
             CAN_RESUME_PAYMENT,
             cast(Booking.total_vnd, String).label("total_vnd"),
             payment_status,
-            and_(Booking.status == "CONFIRMED", Booking.idempotency_key.is_(None)).label(
-                "can_cancel"
-            ),
+            (Booking.status == "CONFIRMED").label("can_cancel"),
             courts,
         )
         .join_from(Booking, courts, courts.c.court_id == Booking.court_id)
@@ -104,10 +102,7 @@ def cancel_customer_booking(
         raise ApiProblem(409, "BOOKING_ALREADY_CANCELLED", "Lịch đặt này đã được hủy trước đó.")
     if booking.status != "CONFIRMED":
         raise ApiProblem(409, "BOOKING_NOT_CANCELLABLE", "Chỉ có thể hủy lịch đã xác nhận.")
-    if booking.idempotency_key is not None:
-        raise ApiProblem(
-            409, "BOOKING_NOT_CANCELLABLE", "Chưa hỗ trợ hủy lịch đã thanh toán qua ứng dụng."
-        )
+    # Cancellation releases occupancy only. Settled payments remain PAID: no refund.
     booking.status = "CANCELLED"
     booking.cancelled_at = now
     db.execute(

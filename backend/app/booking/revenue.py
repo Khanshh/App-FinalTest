@@ -78,7 +78,7 @@ def platform_revenue(
             PaymentAttempt.status == "PAID",
             PaymentAttempt.paid_at.is_not(None),
             PaymentAttempt.recipient_owner_id.is_(None),
-            Booking.status == "CONFIRMED",
+            Booking.status.in_(("CONFIRMED", "CANCELLED")),
         )
         .distinct(PaymentAttempt.booking_id)
         .order_by(PaymentAttempt.booking_id, PaymentAttempt.paid_at, PaymentAttempt.id)

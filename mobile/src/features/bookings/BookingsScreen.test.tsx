@@ -1,12 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { bookingsApi, type Booking } from './api';
 import { BookingsScreen } from './BookingsScreen';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn() }, usePathname: () => '/bookings' }));
+let mockCancelledBookingId: string | undefined;
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn() }, usePathname: () => '/bookings',
+  useLocalSearchParams: () => ({ cancelledBookingId: mockCancelledBookingId }),
+}));
 jest.mock('@/features/auth/SessionProvider', () => ({
   useSession: () => ({ session: { userId: 'user', accessToken: 'token' } }),
 }));
@@ -41,4 +45,35 @@ it('shows unpaid bookings, filters eligible past bookings and opens their review
     params: expect.objectContaining({ bookingId: 'booking', mode: 'write' }),
   }));
   list.mockRestore();
+});
+
+it('returns a retained bookings screen to Upcoming after cancellation and shows the booking under Cancelled', async () => {
+  mockCancelledBookingId = undefined;
+  let cancelled = false;
+  const item: Booking = {
+    id: 'cancelled-booking', courtName: 'Court 1', venueName: 'Cancelled venue',
+    startAt: '2026-12-30T07:00:00Z', endAt: '2026-12-30T08:00:00Z',
+    status: 'CANCELLED', cancelledAt: '2026-12-28T10:00:00Z', canReview: false, review: null,
+  };
+  const list = jest.spyOn(bookingsApi, 'list').mockImplementation(async (_, tab) => ({
+    items: cancelled && tab === 'cancelled' ? [item] : [],
+    page: 0, size: 20, totalElements: cancelled && tab === 'cancelled' ? 1 : 0, pendingReviewCount: 0,
+  }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const wrap = () => <QueryClientProvider client={client}><SafeAreaProvider>
+    <PaperProvider settings={{ icon: () => null }}><BookingsScreen /></PaperProvider>
+  </SafeAreaProvider></QueryClientProvider>;
+  const view = await render(wrap());
+  await fireEvent.press(screen.getByRole('tab', { name: 'Đã qua' }));
+  expect(screen.getByRole('tab', { name: 'Đã qua' })).toBeSelected();
+  cancelled = true;
+  mockCancelledBookingId = item.id;
+  await act(async () => { await client.invalidateQueries({ queryKey: ['bookings', 'user'] }); });
+  await view.rerender(wrap());
+  await waitFor(() => expect(screen.getByRole('tab', { name: 'Sắp tới' })).toBeSelected());
+  expect(screen.queryByText('Cancelled venue')).toBeNull();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Đã hủy' }));
+  expect(await screen.findByText('Cancelled venue')).toBeTruthy();
+  list.mockRestore();
+  mockCancelledBookingId = undefined;
 });

@@ -16,7 +16,11 @@ from app.account.service import ResourceNotFoundError
 from app.booking import sepay, service
 from app.booking.checkout import VIETNAM_TIME, get_checkout, hold
 from app.booking.models import Booking, BookingSlot, PaymentAttempt, PaymentEvent
-from app.booking.owner_service import get_owner_booking_detail, get_owner_venue_schedule
+from app.booking.owner_service import (
+    get_owner_booking_detail,
+    get_owner_venue_schedule,
+    owner_booking_customer,
+)
 from app.booking.revenue import platform_revenue
 from app.booking.schemas import HoldRequest, SepayTransfer
 from app.core.config import Settings, get_settings
@@ -372,12 +376,61 @@ def test_booking_checkout_concurrency_retry_and_reconciliation(
             paid_detail = service.customer_booking_detail(
                 db, winner, checkout.id, datetime.now(UTC)
             )
-            assert not paid_detail.can_cancel and not paid_detail.can_resume_payment
+            assert paid_detail.can_cancel and not paid_detail.can_resume_payment
             assert paid_detail.payment_status == "PAID" and paid_detail.total_vnd == "240000"
-            with pytest.raises(ApiProblem) as error:
-                service.cancel_customer_booking(db, winner, checkout.id, datetime.now(UTC))
-            assert error.value.code == "BOOKING_NOT_CANCELLABLE"
+            app.dependency_overrides[get_current_user] = lambda: User(id=other)
+            cancel_path = f"/api/v1/me/bookings/{checkout.id}/cancel"
+            assert client.post(cancel_path).status_code == 404
+            app.dependency_overrides[get_current_user] = lambda: User(id=winner)
+            cancelled = client.post(cancel_path)
+            assert cancelled.status_code == 200
+            assert cancelled.json()["status"] == "CANCELLED"
+            assert cancelled.json()["canCancel"] is False
+            assert cancelled.json()["paymentStatus"] == "PAID"
+            assert client.post(cancel_path).json()["code"] == "BOOKING_ALREADY_CANCELLED"
+            db.expire_all()
+            cancelled_at = db.get(Booking, checkout.id).cancelled_at
+            assert cancelled_at is not None
+            assert db.get(BookingSlot, checkout.id).released_at == cancelled_at
+            assert client.get("/api/v1/me/bookings").json()["items"] == []
+            cancelled_history = client.get("/api/v1/me/bookings", params={"tab": "cancelled"})
+            assert [item["id"] for item in cancelled_history.json()["items"]] == [str(checkout.id)]
+            assert cancelled_history.json()["items"][0]["cancelledAt"] is not None
+            availability = client.get(
+                f"/api/v1/courts/{court_id}/availability",
+                params={"date": starts.date().isoformat()},
+            )
+            assert (
+                next(
+                    slot for slot in availability.json()["slots"] if slot["startAt"] == held_start
+                )["available"]
+                is True
+            )
+            owner_cancelled = get_owner_booking_detail(db, owner, checkout.id)
+            assert owner_cancelled.status == "CANCELLED" and owner_cancelled.paymentStatus == "PAID"
+            assert owner_cancelled.timeline[-1].key == "CANCELLED"
+            assert owner_booking_customer(db, first, checkout.id, venue_id) == winner
+            assert owner_booking_customer(db, second, checkout.id, venue_id) is None
             db.rollback()
+            owner_schedule = get_owner_venue_schedule(
+                db, owner, venue_id, starts.date().isoformat(), court_id
+            )
+            assert (
+                next(slot for slot in owner_schedule.slots if slot.time == "09:00").status
+                == "AVAILABLE"
+            )
+            report = platform_revenue(
+                db, now=now, venue_id=venue_id, start=None, end=None, page=0, size=20
+            )
+            assert report.totalElements == 1 and report.totalVnd == "240000"
+            replay, created = hold(db, winner, "hold", body, settings)
+            assert not created and replay.status == "CANCELLED"
+            assert deliver(client, transfer).json() == {"success": True}
+            db.expire_all()
+            assert db.get(Booking, checkout.id).status == "CANCELLED"
+            assert db.get(Booking, checkout.id).cancelled_at == cancelled_at
+            rebooked, created = hold(db, other, "rebook-cancelled", body, settings)
+            assert created and rebooked.status == "HELD"
             assert db.get(PaymentEvent, event_id).result == "CONFIRMED"
             assert (
                 db.scalar(
