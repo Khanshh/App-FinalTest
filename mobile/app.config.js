@@ -54,7 +54,11 @@ const config = {
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   platforms: ['android', 'ios'],
-  extra: { androidPush: firebase, iosPush },
+  extra: {
+    androidPush: firebase,
+    iosPush,
+    eas: { projectId: '704a33e3-d083-4437-9d1b-b2f7cd641ee4' },
+  },
   ios: {
     bundleIdentifier: 'com.example.badminton.mobile',
     ...(iosPush ? { googleServicesFile: './GoogleService-Info.plist' } : {}),
