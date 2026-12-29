@@ -9,7 +9,7 @@ import { Screen } from '@/components/Screen';
 import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
 import { useSession } from '@/features/auth/SessionProvider';
 import { messageInboxKey, messagesApi } from '@/features/messages/api';
-import { formatVnd } from '@/features/venues/searchLogic';
+import { formatVnd } from '@/lib/format';
 import { detailHeading, fontFamily, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { useBookingDetail } from './useBookingDetail';
@@ -125,6 +125,5 @@ const styles = StyleSheet.create({
   small: { fontFamily: fontFamily.regular, fontSize: 13 },
   policy: { padding: 13, gap: 7, borderRadius: 14 },
   footer: { flexDirection: 'row', gap: 10, paddingVertical: 12 },
-  stacked: { flexDirection: 'column' },
   button: { flexGrow: 1, flexShrink: 1, minHeight: 50, padding: 8, gap: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
 });

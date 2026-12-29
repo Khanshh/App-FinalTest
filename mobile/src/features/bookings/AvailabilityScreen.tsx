@@ -12,7 +12,7 @@ import { FeedbackState } from '@/components/FeedbackState';
 import { Screen } from '@/components/Screen';
 import { ScreenActionBar } from '@/components/ScreenActionBar';
 import { fetchVenueDetail } from '@/features/venues/api';
-import { formatVnd } from '@/features/venues/searchLogic';
+import { formatVnd } from '@/lib/format';
 import type { VenueDetail } from '@/features/venues/types';
 import { detailHeading, fontFamily, fontSize, iconSize, radius, spacing, touchTarget, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';

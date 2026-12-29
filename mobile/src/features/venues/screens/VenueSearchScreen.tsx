@@ -27,7 +27,8 @@ import { usePageLayout } from '@/theme/usePageLayout';
 import { useVenueDistances } from '../useVenueDistances';
 import { CourtPhoto } from '../CourtPhoto';
 import { searchVenues } from '../api';
-import { countActiveFilters, formatVnd } from '../searchLogic';
+import { countActiveFilters } from '../searchLogic';
+import { formatVnd } from '@/lib/format';
 import {
   AMENITY_OPTIONS,
   DEFAULT_VENUE_FILTERS,

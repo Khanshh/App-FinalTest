@@ -11,6 +11,7 @@ import { pickImagesFromLibrary, takePhotoWithCamera } from '../mediaPicker';
 import { useSession } from '@/features/auth/SessionProvider';
 import { uploadSelection } from '@/lib/media';
 import { useOwner } from '../OwnerProvider';
+import { formatVndInput } from '../format';
 
 const MAX_COURT_IMAGES = 5;
 
@@ -20,12 +21,6 @@ const COURT_CATEGORIES = [
   { key: 'Thảm PVC', label: 'Thảm PVC' },
   { key: 'Sân VIP', label: 'Sân VIP' },
 ];
-
-function formatVndInput(raw: string): string {
-  const digits = raw.replace(/[^\d]/g, '');
-  if (!digits) return '';
-  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-}
 
 function parseHoursRange(raw: string): { openingHour: number; closingHour: number } | null {
   const match = raw.trim().match(/^(\d{1,2}):00\s*-\s*(\d{1,2}):00$/);

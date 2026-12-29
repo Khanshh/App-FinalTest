@@ -18,7 +18,7 @@ import {
   CheckoutDetails, PaymentAmount, PaymentDetails, QrCard, RoundIcon,
 } from './BookingLayout';
 import { parseBookingConfirmParams, type BookingConfirmParams } from './confirmRoute';
-import { formatVnd } from '@/features/venues/searchLogic';
+import { formatVnd } from '@/lib/format';
 
 const checkoutKey = (userId: string, id: string) => ['booking-checkout', userId, id];
 const subscribeToForeground = (onChange: () => void) => focusManager.subscribe(onChange);

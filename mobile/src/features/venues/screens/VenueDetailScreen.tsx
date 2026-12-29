@@ -25,7 +25,7 @@ import { usePageLayout } from '@/theme/usePageLayout';
 import { fetchVenueDetail, venueDetailKey } from '../api';
 import { VenueReviews } from '../VenueReviews';
 import { CourtPhoto } from '../CourtPhoto';
-import { formatVnd } from '../searchLogic';
+import { formatVnd } from '@/lib/format';
 
 const amenityDetails: Record<string, { icon: string; label: string }> = {
   wifi: { icon: 'wifi', label: 'venues.wifi' },

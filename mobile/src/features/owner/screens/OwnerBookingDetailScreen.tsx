@@ -11,18 +11,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { messagesApi, messageInboxKey } from '@/features/messages/api';
 import { useOwner } from '../OwnerProvider';
 import { useSession } from '@/features/auth/SessionProvider';
+import { formatVnd } from '../format';
 
 function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return 'KH';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-function formatVnd(value: string): string {
-  const digits = value.replace(/[^\d]/g, '');
-  if (!digits) return '0đ';
-  return `${digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}đ`;
 }
 
 function formatDisplayDate(iso: string): string {

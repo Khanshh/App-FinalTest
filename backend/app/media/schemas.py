@@ -2,7 +2,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
-from app.chat.schemas import to_camel
+from app.core.serialization import to_camel
 
 
 class MediaResponse(BaseModel):

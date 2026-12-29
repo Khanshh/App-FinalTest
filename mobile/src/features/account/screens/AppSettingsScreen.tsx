@@ -207,5 +207,4 @@ const styles = StyleSheet.create({
   rowLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0, gap: spacing.md },
   rowRight: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: spacing.xs },
   permissionActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  logoutBtn: { borderRadius: radius.control, marginTop: spacing.xs },
 });

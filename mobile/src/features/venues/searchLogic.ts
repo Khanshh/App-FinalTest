@@ -1,5 +1,7 @@
 import type { PriceRangeKey, VenueSearchFilters, VenueSummary } from './types';
 
+export { formatVnd } from '@/lib/format';
+
 export function normalizeVietnamese(value: string): string {
   return value
     .normalize('NFD')
@@ -37,15 +39,6 @@ export function countActiveFilters(filters: VenueSearchFilters): number {
   if (filters.amenities.length > 0) count += filters.amenities.length;
   if (filters.availableOnly) count += 1;
   return count;
-}
-
-export function formatVnd(amount: string | number): string {
-  if (typeof amount === 'string' && /^-?(0|[1-9]\d*)$/.test(amount)) {
-    return `${amount.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}đ`;
-  }
-  const num = typeof amount === 'number' ? amount : Number(amount);
-  if (!Number.isFinite(num)) return `${amount}đ`;
-  return `${num.toLocaleString('vi-VN')}đ`;
 }
 
 function relevanceScore(venue: VenueSummary, normalizedQuery: string): number {

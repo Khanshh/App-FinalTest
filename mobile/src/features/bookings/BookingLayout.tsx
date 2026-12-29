@@ -8,7 +8,7 @@ import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { Screen } from '@/components/Screen';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { detailHeading, fontFamily, useDesignColors } from '@/theme/theme';
-import { formatVnd } from '@/features/venues/searchLogic';
+import { formatVnd } from '@/lib/format';
 import type { BookingQuote, Checkout } from './api';
 import { dateLabel, timeLabel } from './time';
 

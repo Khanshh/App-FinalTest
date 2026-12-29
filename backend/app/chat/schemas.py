@@ -1,13 +1,10 @@
-import re
 from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-
-def to_camel(value: str) -> str:
-    return re.sub(r"_([a-z])", lambda match: match.group(1).upper(), value)
+from app.core.serialization import to_camel
 
 
 class ApiSchema(BaseModel):

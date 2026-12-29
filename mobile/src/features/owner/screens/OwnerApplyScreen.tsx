@@ -18,14 +18,9 @@ import {
 } from '../mediaPicker';
 import { useOwner } from '../OwnerProvider';
 import type { OwnerApplication } from '../types';
+import { formatVndInput } from '../format';
 
 const MAX_ATTACHMENTS = 10;
-
-function formatVndInput(raw: string): string {
-  const digits = raw.replace(/[^\d]/g, '');
-  if (!digits) return '';
-  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-}
 
 function toPickedList(uris: string[]): PickedAttachment[] {
   return uris.map((uri) => {

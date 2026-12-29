@@ -8,12 +8,7 @@ import { usePageLayout } from '@/theme/usePageLayout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useOwner } from '../OwnerProvider';
-
-function formatVnd(value: string): string {
-  const digits = value.replace(/[^\d]/g, '');
-  if (!digits) return '0đ';
-  return `${digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}đ`;
-}
+import { formatVnd } from '../format';
 
 function formatDateTime(iso: string): string {
   const date = new Date(iso);

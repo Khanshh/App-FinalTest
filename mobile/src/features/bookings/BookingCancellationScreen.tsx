@@ -7,7 +7,7 @@ import { FeedbackState } from '@/components/FeedbackState';
 import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
 import { useOptionalTranslation } from '@/features/account/PreferencesProvider';
-import { formatVnd } from '@/features/venues/searchLogic';
+import { formatVnd } from '@/lib/format';
 import { fontFamily, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
 import { dateLabel, timeLabel as time, vietnamDateKey } from './time';

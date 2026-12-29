@@ -265,7 +265,6 @@ export function AccountScreen({ forcedRole }: { forcedRole?: AccountRoleView }) 
 const styles = StyleSheet.create({
   topHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   topActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  iconButton: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   heading: { ...pageHeading, flexShrink: 1 },
   bold: { fontFamily: fontFamily.semibold },
   card: { borderRadius: 16, overflow: 'hidden' },

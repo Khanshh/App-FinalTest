@@ -20,7 +20,7 @@ import { dateLabel, timeLabel, vietnamDateKey } from '@/features/bookings/time';
 import { NotificationBell } from '@/features/notifications/NotificationBell';
 import { CourtPhoto } from '@/features/venues/CourtPhoto';
 import { searchVenues } from '@/features/venues/api';
-import { formatVnd } from '@/features/venues/searchLogic';
+import { formatVnd } from '@/lib/format';
 import { DEFAULT_VENUE_FILTERS } from '@/features/venues/types';
 import { fontFamily, courtMint, useDesignColors } from '@/theme/theme';
 import { usePageLayout } from '@/theme/usePageLayout';
