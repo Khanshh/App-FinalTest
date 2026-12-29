@@ -1,15 +1,15 @@
 import json
 import unicodedata
 from dataclasses import dataclass
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from app.booking.availability import available_counts_today
 from app.identity.otp import utc_now
-from app.media.images import image_file, image_id
+from app.media.images import court_cover_response, image_file, image_id
 from app.reviews.service import venue_ratings
 from app.venue.models import Court, Venue
 from app.venue.schemas import (
@@ -191,6 +191,14 @@ def _venue_metrics(
     }
 
 
+def _court_photo_url(court_id: UUID, asset_id: UUID) -> str:
+    return f"/api/v1/venues/courts/{court_id}/images/{asset_id}"
+
+
+def _cover_thumbnail_id(asset_id: UUID) -> UUID:
+    return uuid5(NAMESPACE_URL, f"shuttle/court-cover/{asset_id}")
+
+
 def _court_photos(court: Court) -> dict[UUID, str]:
     try:
         photos = json.loads(court.image_urls or "[]")
@@ -199,21 +207,30 @@ def _court_photos(court: Court) -> dict[UUID, str]:
     if not isinstance(photos, list):
         return {}
     return {
-        asset_id: f"/api/v1/venues/courts/{court.id}/images/{asset_id}"
+        asset_id: _court_photo_url(court.id, asset_id)
         for url in photos
         if isinstance(url, str) and (asset_id := image_id(url))
     }
 
 
-def public_court_photo(db: Session, court_id: UUID, asset_id: UUID) -> FileResponse:
+def public_court_photo(db: Session, court_id: UUID, asset_id: UUID) -> Response:
     court, venue = get_public_court(db, court_id)
-    if asset_id not in _court_photos(court):
-        raise VenueNotFoundError
-    return image_file(db, venue.owner_id, asset_id, "court")
+    photos = _court_photos(court)
+    if asset_id in photos:
+        return image_file(db, venue.owner_id, asset_id, "court")
+    for original_id in photos:
+        if asset_id == _cover_thumbnail_id(original_id):
+            return court_cover_response(db, venue.owner_id, original_id)
+    raise VenueNotFoundError
 
 
 def _build_summary(
-    venue: Venue, courts: list[Court], query: str, metrics: _Metrics
+    venue: Venue,
+    courts: list[Court],
+    query: str,
+    metrics: _Metrics,
+    *,
+    thumbnail_cover: bool = False,
 ) -> PublicVenueSummaryDto:
     prices = [court.hourly_price_vnd for court in courts]
     q_norm = _normalize_vi(query) if query else ""
@@ -223,7 +240,16 @@ def _build_summary(
         else []
     )
     return PublicVenueSummaryDto(
-        coverUrl=next((url for court in courts for url in _court_photos(court).values()), None),
+        coverUrl=next(
+            (
+                _court_photo_url(court.id, _cover_thumbnail_id(asset_id))
+                if thumbnail_cover
+                else url
+                for court in courts
+                for asset_id, url in _court_photos(court).items()
+            ),
+            None,
+        ),
         id=venue.id,
         name=venue.name,
         address=venue.address or "",
@@ -357,7 +383,7 @@ def search_public_venues(db: Session, params: VenueSearchParams) -> VenueSearchP
     start = params.page * params.size
     end = start + params.size
     page_items = [
-        _build_summary(venue, courts, query, metrics[venue.id])
+        _build_summary(venue, courts, query, metrics[venue.id], thumbnail_cover=True)
         for venue, courts, _ in candidates[start:end]
     ]
     return VenueSearchPageDto(

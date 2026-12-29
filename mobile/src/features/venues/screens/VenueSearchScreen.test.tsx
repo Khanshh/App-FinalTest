@@ -66,6 +66,20 @@ describe('VenueSearchScreen', () => {
     });
   });
 
+  it('counts all matching venues without mounting the entire list at once', async () => {
+    searchVenues.mockResolvedValue(Array.from({ length: 58 }, (_, index) => ({
+      ...DEMO_VENUES[0],
+      id: `venue-${index + 1}`,
+      name: `Sân ${index + 1}`,
+    })));
+
+    await renderSearch();
+
+    expect(await screen.findByText('Sân 1')).toBeTruthy();
+    expect(screen.getByText('58 cơ sở phù hợp')).toBeTruthy();
+    expect(screen.queryByText('Sân 58')).toBeNull();
+  });
+
   it('filters unknown directory distances using the handset and reuses resolved addresses', async () => {
     searchVenues.mockResolvedValue(DEMO_VENUES.slice(0, 2).map(row => ({ ...row, distanceKm: 0 })));
     jest.mocked(Location.geocodeAsync)

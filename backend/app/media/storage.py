@@ -1,10 +1,11 @@
 import os
 import warnings
+from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 
 import av
-from PIL import Image
+from PIL import Image, ImageOps
 
 from app.core.config import PROJECT_DIR, get_settings
 
@@ -63,6 +64,16 @@ def validate_image(data: bytes) -> str:
         raise InvalidImage from exc
 
     return IMAGE_SIGNATURES[signature_format.lower()][2]
+
+
+@lru_cache(maxsize=128)
+def court_cover_thumbnail(path: Path) -> bytes:
+    with Image.open(path) as image:
+        ImageOps.exif_transpose(image, in_place=True)
+        image.thumbnail((480, 270), Image.Resampling.LANCZOS)
+        with BytesIO() as output:
+            image.save(output, format="WEBP", quality=75)
+            return output.getvalue()
 
 
 def valid_mp4_video(data: bytes) -> bool:

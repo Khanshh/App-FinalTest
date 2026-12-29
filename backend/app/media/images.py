@@ -4,16 +4,17 @@ from pathlib import Path
 from typing import Literal
 from uuid import UUID
 
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.problems import ApiProblem
 from app.media.models import MediaAsset
-from app.media.storage import asset_path
+from app.media.storage import asset_path, court_cover_thumbnail
 
 ImagePurpose = Literal["avatar", "court", "application"]
 MEDIA_PREFIX = "/api/v1/media/"
+_IMAGE_HEADERS = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
 
 
 def image_id(url: str | None) -> UUID | None:
@@ -65,12 +66,24 @@ def require_images(db: Session, owner_id: UUID, urls: list[str], purpose: ImageP
     )
 
 
-def image_file(db: Session, owner_id: UUID, asset_id: UUID, purpose: ImagePurpose) -> FileResponse:
+def _find_image(
+    db: Session, owner_id: UUID, asset_id: UUID, purpose: ImagePurpose
+) -> tuple[MediaAsset, Path]:
     asset = db.scalar(_images(owner_id, purpose).where(MediaAsset.id == asset_id))
     if asset is None or not (path := _stored_file(asset)).is_file():
         raise ApiProblem(404, "RESOURCE_NOT_FOUND", "Không tìm thấy ảnh.")
-    return FileResponse(
-        path,
-        media_type=asset.mime_type,
-        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
-    )
+    return asset, path
+
+
+def image_file(db: Session, owner_id: UUID, asset_id: UUID, purpose: ImagePurpose) -> FileResponse:
+    asset, path = _find_image(db, owner_id, asset_id, purpose)
+    return FileResponse(path, media_type=asset.mime_type, headers=_IMAGE_HEADERS)
+
+
+def court_cover_response(db: Session, owner_id: UUID, asset_id: UUID) -> Response:
+    _, path = _find_image(db, owner_id, asset_id, "court")
+    try:
+        data = court_cover_thumbnail(path)
+    except (OSError, ValueError) as exc:
+        raise ApiProblem(503, "MEDIA_UNAVAILABLE", "Tạm thời chưa thể tải ảnh bìa sân.") from exc
+    return Response(data, media_type="image/webp", headers=_IMAGE_HEADERS)

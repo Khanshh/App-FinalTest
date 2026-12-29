@@ -8,14 +8,25 @@ import { usePageLayout } from '@/theme/usePageLayout';
 interface ScreenProps {
   footer?: ReactNode;
   onScroll?: ScrollViewProps['onScroll'];
+  renderScrollView?: (props: ScrollViewProps) => ReactNode;
   safeTop?: boolean;
   spacing?: number;
 }
 
-export function Screen({ children, footer, onScroll, safeTop = false, spacing }: PropsWithChildren<ScreenProps>) {
+export function Screen({
+  children, footer, onScroll, renderScrollView, safeTop = false, spacing,
+}: PropsWithChildren<ScreenProps>) {
   const { column, gap } = usePageLayout({ spacing });
   const paperTheme = useTheme();
   const edges: Edge[] = safeTop ? ['top', 'left', 'right', 'bottom'] : ['left', 'right', 'bottom'];
+  const scrollProps: ScrollViewProps = {
+    onScroll,
+    scrollEventThrottle: onScroll ? 16 : undefined,
+    style: styles.container,
+    showsVerticalScrollIndicator: false,
+    keyboardShouldPersistTaps: 'handled',
+    contentContainerStyle: [column, { paddingTop: safeTop ? 8 : 16, paddingBottom: 28, gap }],
+  };
 
   return (
     <SafeAreaView
@@ -23,16 +34,9 @@ export function Screen({ children, footer, onScroll, safeTop = false, spacing }:
       edges={edges}
     >
       <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Animated.ScrollView
-          onScroll={onScroll}
-          scrollEventThrottle={onScroll ? 16 : undefined}
-          style={styles.container}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[column, { paddingTop: safeTop ? 8 : 16, paddingBottom: 28, gap }]}
-        >
-          {children}
-        </Animated.ScrollView>
+        {renderScrollView
+          ? renderScrollView(scrollProps)
+          : <Animated.ScrollView {...scrollProps}>{children}</Animated.ScrollView>}
         {footer}
       </KeyboardAvoidingView>
     </SafeAreaView>

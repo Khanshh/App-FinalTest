@@ -28,7 +28,7 @@ export function CourtPhoto({ url, name, size = 74, wide = false, expandable = fa
   }
 
   const image = <Image key={source.uri} accessibilityLabel={t('venues.photo') + ' ' + name} source={source}
-    resizeMode="contain" style={styles.image} onError={() => setFailed(source.uri)} />;
+    resizeMethod="resize" resizeMode="contain" style={styles.image} onError={() => setFailed(source.uri)} />;
   if (!expandable) return <View style={frame}>{image}</View>;
   return (
     <Pressable style={frame} accessibilityRole="button" accessibilityLabel={t('venues.viewPhoto') + ' ' + name}

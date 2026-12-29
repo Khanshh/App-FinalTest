@@ -114,7 +114,7 @@ def test_mobile_submission_admin_review_and_owner_access(admin_account, tmp_path
 
     monkeypatch.setattr(get_settings(), "media_storage_dir", tmp_path)
     data = BytesIO()
-    Image.new("RGB", (10, 10), "green").save(data, format="PNG")
+    Image.new("RGB", (1600, 900), "green").save(data, format="PNG")
     photo = data.getvalue()
 
     def upload(headers, purpose):
@@ -221,12 +221,22 @@ def test_mobile_submission_admin_review_and_owner_access(admin_account, tmp_path
     cover = public["coverUrl"]
     assert cover and client.get(cover).content == photo
     assert any(c["imageUrls"] == [cover] for c in public["courts"])
+    venue_list = client.get("/api/v1/venues", params={"q": public["name"]}).json()
+    thumbnail = next(row["coverUrl"] for row in venue_list["items"] if row["id"] == venue_id)
+    assert thumbnail.rsplit("/", 1)[0] == cover.rsplit("/", 1)[0]
+    assert thumbnail != cover
+    thumbnail_response = client.get(thumbnail)
+    assert thumbnail_response.status_code == 200
+    assert thumbnail_response.headers["content-type"] == "image/webp"
+    with Image.open(BytesIO(thumbnail_response.content)) as image:
+        assert image.size == (480, 270)
     assert client.get(cover.rsplit("/", 1)[0] + "/" + avatar.split("/")[-1]).status_code == 404
     updated = client.patch(
         path + "/" + added.json()["id"], headers=customer, json={"imageUrls": []}
     )
     assert updated.status_code == 200
     assert client.get(cover).status_code == 404
+    assert client.get(thumbnail).status_code == 404
     assert client.patch(f"{mobile}/{app_id}", headers=customer, json=changes).status_code == 400
     reviews = client.get(detail, headers=admin).json()["reviews"]
     assert sorted(row["decision"] for row in reviews) == ["APPROVED", "REJECTED"]

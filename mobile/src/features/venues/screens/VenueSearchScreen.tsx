@@ -1,7 +1,7 @@
 import { PhotoAnchor, useTransitions } from '@/components/rally/Transitions';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ComponentProps } from 'react';
-import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Linking, ScrollView, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   ActivityIndicator,
@@ -35,6 +35,7 @@ import {
   type CourtType,
   type PriceRangeKey,
   type VenueSearchFilters,
+  type VenueSummary,
   type VenueSort,
 } from '../types';
 
@@ -88,8 +89,12 @@ function ChoiceChip({ selected, ...props }: ComponentProps<typeof Chip>) {
   );
 }
 
+function VenueSeparator() {
+  return <View style={styles.venueSeparator} />;
+}
+
 export function VenueSearchScreen() {
-  const { compact } = usePageLayout();
+  const { compact, gap } = usePageLayout();
   const router = useRouter();
   const theme = useTheme();
   const transitions = useTransitions();
@@ -146,8 +151,113 @@ export function VenueSearchScreen() {
     });
   }
 
-  return (
-    <Screen safeTop footer={<BottomNav isGuest={!session} />}>
+  function renderVenue({ item: venue }: ListRenderItemInfo<VenueSummary>) {
+    function openVenue() {
+      transitions?.start({ id: venue.id, name: venue.name, url: venue.coverUrl });
+      router.push({ pathname: '/venues/[id]', params: { id: venue.id } });
+    }
+
+    return (
+      <Card
+        mode="outlined"
+        style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
+        onPress={openVenue}
+      >
+        <PhotoAnchor id={venue.id}><CourtPhoto name={venue.name} url={venue.coverUrl} wide /></PhotoAnchor>
+        <Card.Content style={styles.cardContent}>
+          <View style={[styles.venueTopRow, compact && { flexDirection: 'column' }]}>
+            <View style={compact ? { width: '100%' } : styles.flexOne}>
+              <Text variant="titleMedium" style={[styles.bold, styles.venueName]}>
+                {venue.name}
+              </Text>
+
+              <View style={styles.metaRow}>
+                <Icon source="map-marker-outline" size={14} color={theme.colors.onSurfaceVariant} />
+                <Text
+                  variant="bodySmall"
+                  style={[styles.flexOne, { color: theme.colors.onSurfaceVariant }]}
+                >
+                  {venue.address}
+                </Text>
+              </View>
+
+              <Text variant="labelMedium" style={{ color: theme.colors.primary, marginTop: 2 }}>
+                {Number.isFinite(venue.distanceKm) && (byDistance || venue.distanceKm > 0) ? `${venue.distanceKm.toFixed(1)} km · ` : ''}{courtTypeLabel(venue.courtType, t)}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.tagRow}>
+            {venue.reviewCount > 0 && (
+              <View style={styles.ratingBadge}>
+                <Icon source="star" size={14} color={theme.colors.primary} />
+                <Text variant="labelMedium" style={styles.bold}>
+                  {venue.rating.toFixed(1)}
+                </Text>
+                <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                  ({venue.reviewCount})
+                </Text>
+              </View>
+            )}
+            <Text variant="labelMedium"
+              style={{
+                paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8,
+                color: venue.availableSlotsToday > 0 ? theme.colors.primary : theme.colors.onSurfaceVariant,
+                backgroundColor:
+                  venue.availableSlotsToday > 0
+                    ? theme.colors.primaryContainer
+                    : theme.colors.surfaceVariant,
+              }}
+            >
+              {venue.availableSlotsToday > 0
+                ? `Còn ${venue.availableSlotsToday} khung hôm nay`
+                : 'Hết lịch hôm nay'}
+            </Text>
+          </View>
+
+          {venue.matchedCourtNames.length > 0 ? (
+            <Text variant="labelMedium" style={{ color: theme.colors.primary }}>
+              Khớp sân: {venue.matchedCourtNames.join(', ')}
+            </Text>
+          ) : null}
+
+          {venue.amenities.length > 0 && (
+            <Text
+              variant="bodySmall"
+              numberOfLines={1}
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
+              {venue.amenities.join(' · ')}
+            </Text>
+          )}
+
+          <Divider />
+
+          <View style={styles.rowBetween}>
+            <View style={styles.rate}>
+              <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                {venue.activeCourtCount} sân · {venue.openingTime} – {venue.closingTime}
+              </Text>
+              <Text variant="titleMedium" style={[styles.bold, { color: theme.colors.primary }]}>
+                Từ {formatVnd(venue.minPriceVnd)}/giờ
+              </Text>
+            </View>
+            <Button
+              mode="contained-tonal"
+              contentStyle={styles.action}
+              compact
+              onPress={openVenue}
+            >
+              Xem sân
+            </Button>
+          </View>
+        </Card.Content>
+      </Card>
+    );
+  }
+
+  const header = (
+    <>
       <Text style={[styles.heading, { color: theme.colors.onBackground }]}>
         {t('venues.title')}
       </Text>
@@ -227,169 +337,85 @@ export function VenueSearchScreen() {
           </Button>
         ) : null}
       </View>
+    </>
+  );
 
-      {search.isPending ? (
-        <View style={styles.centerState}>
-          <ActivityIndicator size="large" accessibilityLabel={t('venues.loading')} />
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            {t('venues.loading')}
-          </Text>
-        </View>
-      ) : search.isError ? (
-        <Card
-          mode="outlined"
-          style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
-        >
-          <Card.Content style={styles.centerState}>
-            <Icon source="alert-circle-outline" size={36} color={theme.colors.error} />
-            <Text variant="bodyMedium" style={{ color: theme.colors.onSurface, textAlign: 'center' }}>
-              {t('venues.loadError')}
-            </Text>
-            <Button mode="contained" style={styles.retry} contentStyle={styles.action} onPress={() => void search.refetch()}>
-              {t('home.retry')}
-            </Button>
-          </Card.Content>
-        </Card>
-      ) : locationFailed ? (
-        <View style={styles.centerState}>
-          <Text accessibilityRole="alert" style={{ textAlign: 'center' }}>
-            {t(distance.error === 'permission' ? 'venues.permissionRequired' : 'venues.locationFailed')}
-          </Text>
-          <Button onPress={() => void distance.retry?.()}>{t('home.retry')}</Button>
-          {distance.error === 'permission' && (
-            <Button onPress={() => void Linking.openSettings()}>{t('common.openSettings')}</Button>
-          )}
-        </View>
-      ) : distance.pending && !venues.length ? (
-        <ActivityIndicator accessibilityLabel={t('venues.searching')} />
-      ) : venues.length === 0 ? (
-        <Card
-          mode="outlined"
-          style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
-        >
-          <Card.Content style={styles.centerState}>
-            <Icon source="magnify-close" size={38} color={theme.colors.onSurfaceVariant} />
-            <Text variant="titleMedium" style={styles.bold}>
-              {t(distance.missing ? 'venues.noKnownMatches' : 'venues.emptyTitle')}
-            </Text>
-            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>
-              {t('venues.emptySub')}
-            </Text>
-            <Button mode="outlined" onPress={resetAllFilters}>
-              {t('venues.resetFilters')}
-            </Button>
-          </Card.Content>
-        </Card>
-      ) : (
-        <View style={styles.listGap}>
-          {venues.map((venue) => (
-            <Card
-              key={venue.id}
-              mode="outlined"
-              style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
-              onPress={() => {
-                transitions?.start({ id: venue.id, name: venue.name, url: venue.coverUrl });
-                router.push({ pathname: '/venues/[id]', params: { id: venue.id } });
-              }}
-            >
-              <PhotoAnchor id={venue.id}><CourtPhoto name={venue.name} url={venue.coverUrl} wide /></PhotoAnchor>
-              <Card.Content style={styles.cardContent}>
-                <View style={[styles.venueTopRow, compact && { flexDirection: 'column' }]}>
-
-                  <View style={compact ? { width: '100%' } : styles.flexOne}>
-                    <Text variant="titleMedium" style={[styles.bold, styles.venueName]}>
-                      {venue.name}
-                    </Text>
-
-                    <View style={styles.metaRow}>
-                      <Icon source="map-marker-outline" size={14} color={theme.colors.onSurfaceVariant} />
-                      <Text
-                        variant="bodySmall"
-                        style={[styles.flexOne, { color: theme.colors.onSurfaceVariant }]}
-                      >
-                        {venue.address}
-                      </Text>
-                    </View>
-
-                    <Text variant="labelMedium" style={{ color: theme.colors.primary, marginTop: 2 }}>
-                      {Number.isFinite(venue.distanceKm) && (byDistance || venue.distanceKm > 0) ? `${venue.distanceKm.toFixed(1)} km · ` : ''}{courtTypeLabel(venue.courtType, t)}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.tagRow}>
-                  {venue.reviewCount > 0 && (
-                    <View style={styles.ratingBadge}>
-                      <Icon source="star" size={14} color={theme.colors.primary} />
-                      <Text variant="labelMedium" style={styles.bold}>
-                        {venue.rating.toFixed(1)}
-                      </Text>
-                      <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-                        ({venue.reviewCount})
-                      </Text>
-                    </View>
-                  )}
-                  <Text variant="labelMedium"
-                    style={{
-                      paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8,
-                      color: venue.availableSlotsToday > 0 ? theme.colors.primary : theme.colors.onSurfaceVariant,
-                      backgroundColor:
-                        venue.availableSlotsToday > 0
-                          ? theme.colors.primaryContainer
-                          : theme.colors.surfaceVariant,
-                    }}
-                  >
-                    {venue.availableSlotsToday > 0
-                      ? `Còn ${venue.availableSlotsToday} khung hôm nay`
-                      : 'Hết lịch hôm nay'}
-                  </Text>
-                </View>
-
-                {venue.matchedCourtNames.length > 0 ? (
-                  <Text variant="labelMedium" style={{ color: theme.colors.primary }}>
-                    Khớp sân: {venue.matchedCourtNames.join(', ')}
-                  </Text>
-                ) : null}
-
-                {venue.amenities.length > 0 && (
-                  <Text
-                    variant="bodySmall"
-                    numberOfLines={1}
-                    style={{ color: theme.colors.onSurfaceVariant }}
-                  >
-                    {venue.amenities.join(' · ')}
-                  </Text>
-                )}
-
-                <Divider />
-
-                <View style={styles.rowBetween}>
-                  <View style={styles.rate}>
-                    <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-                      {venue.activeCourtCount} sân · {venue.openingTime} – {venue.closingTime}
-                    </Text>
-                    <Text variant="titleMedium" style={[styles.bold, { color: theme.colors.primary }]}>
-                      Từ {formatVnd(venue.minPriceVnd)}/giờ
-                    </Text>
-                  </View>
-                  <Button
-                    mode="contained-tonal"
-                    contentStyle={styles.action}
-                    compact
-                    onPress={() => {
-                transitions?.start({ id: venue.id, name: venue.name, url: venue.coverUrl });
-                router.push({ pathname: '/venues/[id]', params: { id: venue.id } });
-              }}
-                  >
-                    Xem sân
-                  </Button>
-                </View>
-              </Card.Content>
-            </Card>
-          ))}
-        </View>
+  const emptyState = search.isPending ? (
+    <View style={styles.centerState}>
+      <ActivityIndicator size="large" accessibilityLabel={t('venues.loading')} />
+      <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+        {t('venues.loading')}
+      </Text>
+    </View>
+  ) : search.isError ? (
+    <Card
+      mode="outlined"
+      style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
+    >
+      <Card.Content style={styles.centerState}>
+        <Icon source="alert-circle-outline" size={36} color={theme.colors.error} />
+        <Text variant="bodyMedium" style={{ color: theme.colors.onSurface, textAlign: 'center' }}>
+          {t('venues.loadError')}
+        </Text>
+        <Button mode="contained" style={styles.retry} contentStyle={styles.action} onPress={() => void search.refetch()}>
+          {t('home.retry')}
+        </Button>
+      </Card.Content>
+    </Card>
+  ) : locationFailed ? (
+    <View style={styles.centerState}>
+      <Text accessibilityRole="alert" style={{ textAlign: 'center' }}>
+        {t(distance.error === 'permission' ? 'venues.permissionRequired' : 'venues.locationFailed')}
+      </Text>
+      <Button onPress={() => void distance.retry?.()}>{t('home.retry')}</Button>
+      {distance.error === 'permission' && (
+        <Button onPress={() => void Linking.openSettings()}>{t('common.openSettings')}</Button>
       )}
+    </View>
+  ) : distance.pending && !venues.length ? (
+    <ActivityIndicator accessibilityLabel={t('venues.searching')} />
+  ) : (
+    <Card
+      mode="outlined"
+      style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
+    >
+      <Card.Content style={styles.centerState}>
+        <Icon source="magnify-close" size={38} color={theme.colors.onSurfaceVariant} />
+        <Text variant="titleMedium" style={styles.bold}>
+          {t(distance.missing ? 'venues.noKnownMatches' : 'venues.emptyTitle')}
+        </Text>
+        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>
+          {t('venues.emptySub')}
+        </Text>
+        <Button mode="outlined" onPress={resetAllFilters}>
+          {t('venues.resetFilters')}
+        </Button>
+      </Card.Content>
+    </Card>
+  );
 
+  return (
+    <>
+      <Screen
+        safeTop
+        footer={<BottomNav isGuest={!session} />}
+        renderScrollView={(scrollProps) => (
+          <FlatList
+            {...scrollProps}
+            contentContainerStyle={[scrollProps.contentContainerStyle, styles.listContent]}
+            data={search.isError || locationFailed ? [] : venues}
+            keyExtractor={(venue) => venue.id}
+            renderItem={renderVenue}
+            initialNumToRender={4}
+            maxToRenderPerBatch={4}
+            windowSize={5}
+            ItemSeparatorComponent={VenueSeparator}
+            ListHeaderComponent={header}
+            ListHeaderComponentStyle={{ gap, marginBottom: gap }}
+            ListEmptyComponent={emptyState}
+          />
+        )}
+      />
       {filterModalOpen && <FilterSheet close={() => setFilterModalOpen(false)}
         reset={resetAllFilters} apply={applyDraftFilters}>
               <Text variant="titleMedium" style={styles.bold}>
@@ -480,7 +506,7 @@ export function VenueSearchScreen() {
                 />
               </View>
       </FilterSheet>}
-    </Screen>
+    </>
   );
 }
 
@@ -514,7 +540,8 @@ const styles = StyleSheet.create({
   chipRow: { flexDirection: 'row', gap: spacing.sm, paddingVertical: 2 },
   summaryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   centerState: { alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
-  listGap: { gap: spacing.md },
+  listContent: { gap: 0 },
+  venueSeparator: { height: spacing.md },
   card: { borderRadius: 16, overflow: 'hidden' },
   cardContent: { gap: 12, paddingTop: 16 },
   venueTopRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
