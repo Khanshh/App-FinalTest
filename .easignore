@@ -1,0 +1,48 @@
+# EAS archives from the Git root. Only the standalone Expo app is needed.
+/*
+!/mobile
+
+# Generated native projects, dependencies and local build output
+/mobile/android
+/mobile/ios
+node_modules
+.expo
+.expo-shared
+.npm
+.eslintcache
+*.tsbuildinfo
+coverage
+dist
+target
+.gradle
+local.properties
+*.log
+*.apk
+*.aab
+*.ipa
+
+# Local configuration, signing material and credentials
+.env
+.env.*
+!/mobile/.env.example
+google-services.json
+GoogleService-Info.plist
+*firebase-adminsdk*.json
+firebase-service-account*.json
+firebase-admin*.json
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+
+# Editor and OS files
+.idea
+.vscode
+*.iml
+.DS_Store
+Thumbs.db
+Desktop.ini
+*~
+*.swp
+*.swo
