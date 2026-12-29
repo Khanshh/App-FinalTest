@@ -48,6 +48,7 @@ function withIosFirebase(config) {
 const config = {
   name: 'SHUTTLE',
   slug: 'badminton-mobile',
+  icon: './assets/shuttle-icon.png',
   version: '0.1.0',
   scheme: 'sancau',
   orientation: 'portrait',
@@ -59,6 +60,10 @@ const config = {
     ...(iosPush ? { googleServicesFile: './GoogleService-Info.plist' } : {}),
   },
   android: {
+    adaptiveIcon: {
+      foregroundImage: './assets/shuttle-foreground.png',
+      backgroundColor: '#033E34',
+    },
     ...(firebase ? { googleServicesFile } : {}),
     package: androidPackage,
   },
